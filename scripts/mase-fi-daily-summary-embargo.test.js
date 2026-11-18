@@ -32,8 +32,6 @@ const run = (env = {}) =>
     UPDATES_FILE: file,
     SHOWCASE_API: 'http://127.0.0.1:1/x',
     SHOWCASE_EXTRA: extraFile,
-    HELM_ENV: join(dir, 'nonexistent.env'),
-    NTFY_TOKEN: '',
     ...env,
   });
 

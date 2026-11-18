@@ -1,7 +1,7 @@
 // Golden-file tests for mase-fi-daily-summary: per-project grouping and the
 // single-vs-multi-commit branch, the fallback/skip paths, and the in-lock write
 // guards. `claude -p` is stubbed via CLAUDE_BIN; the showcase API is unreachable and
-// ntfy has no token, so every run is hermetic. clean_lines() lives in the -clean
+// the notifier is a no-op stub, so every run is hermetic. clean_lines() lives in the -clean
 // suite, the ntfy alerts (compact, on_exit, token handling) in the -alerts suite.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
@@ -33,13 +33,11 @@ const dailies = () => readJson(file).entries.filter((e) => e.category === 'daily
 
 // Base env: point every external dependency at a dead end so the script can only
 // touch our fixture — unreachable showcase API (internal .projects refresh
-// no-ops), missing HELM_ENV + empty NTFY_TOKEN (ntfy can find no token → no push).
+// no-ops), a no-op default NOTIFY_CMD (no push).
 const baseEnv = () => ({
   UPDATES_FILE: file,
   SHOWCASE_API: 'http://127.0.0.1:1/x',
   SHOWCASE_EXTRA: extraFile,
-  HELM_ENV: join(dir, 'nonexistent.env'),
-  NTFY_TOKEN: '',
 });
 /** @param {Record<string, string>} [env] */
 const run = (env = {}) => runScript('mase-fi-daily-summary', [], { ...baseEnv(), ...env });

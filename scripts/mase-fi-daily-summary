@@ -8,7 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 # Shared updates.json lock + install (with_updates_lock, write_updates_json).
 source "$SCRIPT_DIR/updates-write.sh"
-# ntfy_send + run_compact, then clean_lines / truncate_summary / generate_summary.
+# notify_send + run_compact, then clean_lines / truncate_summary / generate_summary.
 source "$SCRIPT_DIR/daily-summary-notify.sh"
 source "$SCRIPT_DIR/daily-summary-generate.sh"
 
@@ -25,8 +25,7 @@ CLAUDE_TIMEOUT="${CLAUDE_TIMEOUT:-120}"
 # day from flooding #home. Not derived from commit count — a 60-commit refactor
 # sweep is still one line, a feature-packed day earns several.
 MAX_LINES="${MAX_LINES:-3}"
-NTFY_URL="${NTFY_URL:-https://ntfy.mase.fi/kelo}"
-HELM_ENV="${HELM_ENV:-/home/mase/Projects/helm/.env}"
+NOTIFY_CMD="${NOTIFY_CMD:-mase-notify}"
 # Run claude from a throwaway empty dir. A project checkout would auto-load that
 # repo's CLAUDE.md into the prompt. Removed in the exit trap.
 CLAUDE_CWD="$(mktemp -d)"
@@ -49,7 +48,7 @@ on_exit() {
   [[ -n "${CLAUDE_CWD:-}" && -d "${CLAUDE_CWD:-}" ]] && rm -rf "$CLAUDE_CWD"
   [[ -n "${WORK_DIR:-}" && -d "${WORK_DIR:-}" ]] && rm -rf "$WORK_DIR"
   if [[ $rc -ne 0 ]]; then
-    ntfy_send "mase.fi daily-summary FAILED (exit $rc)" \
+    notify_send "mase.fi daily-summary FAILED (exit $rc)" \
       "${TODAY}: daily-summary aborted (exit $rc) — check: journalctl --user -u mase-fi-daily-summary"
   fi
 }
@@ -68,7 +67,7 @@ purge_rc=0
 "${PURGE_BIN:-$SCRIPT_DIR/mase-fi-purge-private}" || purge_rc=$?
 if [[ "$purge_rc" -ne 0 ]]; then
   echo "purge failed (non-fatal, exit $purge_rc)" >&2
-  ntfy_send "mase.fi purge FAILED (exit $purge_rc)" \
+  notify_send "mase.fi purge FAILED (exit $purge_rc)" \
     "${TODAY}: private rows were not removed from the feed — check: journalctl --user -u mase-fi-daily-summary"
 fi
 
@@ -161,16 +160,16 @@ echo "Created $DAILY_COUNT daily summary entries for $TODAY"
 # A project skipped for an embargo is the gate working. One skipped because the gate
 # could not ask helm is a lost daily entry, so that count is alerted.
 if [[ "$UNCHECKED_COUNT" -gt 0 ]]; then
-    ntfy_send "mase.fi daily-summary degraded" \
+    notify_send "mase.fi daily-summary degraded" \
         "${TODAY}: ${UNCHECKED_COUNT} project(s) got no daily entry — their feed embargo could not be checked (is helm up?)"
-    echo "${UNCHECKED_COUNT} project(s) skipped: feed embargo could not be checked — ntfy sent"
+    echo "${UNCHECKED_COUNT} project(s) skipped: feed embargo could not be checked — alert sent"
 fi
 
 # One consolidated alert if any summarized project got no daily entry, rather than
 # per-project spam. The run still succeeded, so this is informational. A rerun
 # does not retry: the idempotency check skips once any daily for today exists.
 if [[ "$FALLBACK_COUNT" -gt 0 ]]; then
-    ntfy_send "mase.fi daily-summary degraded" \
+    notify_send "mase.fi daily-summary degraded" \
         "${TODAY}: ${FALLBACK_COUNT}/${SUMMARIZED_COUNT} summarized project(s) got no daily entry — claude -p failed, timed out, or returned nothing usable"
-    echo "Degraded run: ${FALLBACK_COUNT}/${SUMMARIZED_COUNT} projects got no summary — ntfy sent"
+    echo "Degraded run: ${FALLBACK_COUNT}/${SUMMARIZED_COUNT} projects got no summary — alert sent"
 fi

@@ -1,7 +1,7 @@
 // Shared harness for the content-pipeline script tests.
 // Runs the REAL scripts against a throwaway updates.json fixture via their env
 // overrides (UPDATES_FILE / SHOWCASE_API / PRIVATE_API / BACKUP_DIR / PURGE_BIN /
-// SHOWCASE_EXTRA / CLAUDE_BIN / HELM_BIN / NTFY_URL), so the
+// SHOWCASE_EXTRA / CLAUDE_BIN / HELM_BIN / NOTIFY_CMD), so the
 // tests exercise the actual jq programs end-to-end (golden-file style) rather
 // than reimplementing them.
 import process from 'node:process';
@@ -61,10 +61,8 @@ const hermeticDefaults = {
   PRIVATE_API: () => UNREACHABLE,
   BACKUP_DIR: () => join(tmpdir(), `mase-fi-test-${process.pid}-purge-backups`),
   PURGE_BIN: () => writeOkStub(tmpdir(), `mase-fi-test-purge-${process.pid}`),
-  NTFY_URL: () => UNREACHABLE,
-  NTFY_TOKEN: () => '',
-  // ntfy_send falls back to helm's .env for a token; a missing file means none.
-  HELM_ENV: () => join(tmpdir(), `mase-fi-test-${process.pid}-nonexistent.env`),
+  // notify_send spawns this instead of mase-notify; the stand-in delivers nothing.
+  NOTIFY_CMD: () => writeOkStub(tmpdir(), `mase-fi-test-notify-${process.pid}`),
   ARCHIVE_FILE: () => undefined,
 };
 

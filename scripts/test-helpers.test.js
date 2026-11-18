@@ -1,15 +1,14 @@
 // Tests for the script-test harness itself: runScript must never let a pipeline
-// script reach the live store, the claude CLI, the showcase API or ntfy by omission.
+// script reach the live store, the claude CLI, the showcase API or mase-notify by omission.
 import { describe, it, expect, afterEach } from 'vitest';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { runScript, scriptEnv } from './test-helpers.js';
 
 const LIVE_VARS = [
   'UPDATES_FILE', 'ARCHIVE_FILE', 'CLAUDE_BIN', 'SHOWCASE_API', 'PRIVATE_API',
-  'BACKUP_DIR', 'PURGE_BIN', 'NTFY_URL', 'NTFY_TOKEN', 'HELM_ENV',
+  'BACKUP_DIR', 'PURGE_BIN', 'NOTIFY_CMD',
 ];
 // A name that resolves to no script: if the guard ever regresses, bash fails on the
 // missing file instead of a real pipeline script running against the live store.
@@ -55,9 +54,8 @@ describe('scriptEnv', () => {
     expect(def(e.BACKUP_DIR).startsWith(tmpdir())).toBe(true);
     expect(e.BACKUP_DIR).not.toContain('/var/lib/mase-fi');
     expect(spawnSync(def(e.PURGE_BIN), [], { encoding: 'utf8' }).status).toBe(0);
-    expect(e.NTFY_URL).toBe('http://127.0.0.1:1/');
-    expect(e.NTFY_TOKEN).toBe('');
-    expect(existsSync(def(e.HELM_ENV))).toBe(false);
+    expect(def(e.NOTIFY_CMD).startsWith(tmpdir())).toBe(true);
+    expect(spawnSync(def(e.NOTIFY_CMD), ['t', 'b'], { encoding: 'utf8' }).status).toBe(0);
     expect(def(e.UPDATES_LOCK).startsWith(tmpdir())).toBe(true);
     expect(def(e.HELM_BIN).startsWith(tmpdir())).toBe(true);
     expect(def(e.CLAUDE_BIN).startsWith(tmpdir())).toBe(true);
@@ -76,9 +74,7 @@ describe('scriptEnv', () => {
     process.env.PRIVATE_API = 'http://localhost:9754/api/projects/private';
     process.env.BACKUP_DIR = '/var/lib/mase-fi/backups';
     process.env.PURGE_BIN = '/home/mase/Projects/mase.fi/scripts/mase-fi-purge-private';
-    process.env.NTFY_URL = 'https://ntfy.mase.fi/kelo';
-    process.env.NTFY_TOKEN = 'live-token';
-    process.env.HELM_ENV = '/home/mase/Projects/helm/.env';
+    process.env.NOTIFY_CMD = '/usr/local/bin/mase-notify';
     process.env.ARCHIVE_FILE = '/var/lib/mase-fi/updates-archive.json';
     const e = env();
     expect(e.CLAUDE_BIN).not.toBe('/home/mase/.local/bin/claude');
@@ -86,16 +82,13 @@ describe('scriptEnv', () => {
     expect(e.PRIVATE_API).toBe('http://127.0.0.1:1/');
     expect(e.BACKUP_DIR).not.toBe('/var/lib/mase-fi/backups');
     expect(e.PURGE_BIN).not.toBe('/home/mase/Projects/mase.fi/scripts/mase-fi-purge-private');
-    expect(e.NTFY_URL).toBe('http://127.0.0.1:1/');
-    expect(e.NTFY_TOKEN).toBe('');
-    expect(e.HELM_ENV).not.toBe('/home/mase/Projects/helm/.env');
+    expect(e.NOTIFY_CMD).not.toBe('/usr/local/bin/mase-notify');
     expect('ARCHIVE_FILE' in e).toBe(false);
   });
 
   it('a value the test passes wins over the hermetic default', () => {
-    const e = env({ SHOWCASE_API: 'http://127.0.0.1:1/x', NTFY_TOKEN: 't', ARCHIVE_FILE: '/x/a.json' });
+    const e = env({ SHOWCASE_API: 'http://127.0.0.1:1/x', ARCHIVE_FILE: '/x/a.json' });
     expect(e.SHOWCASE_API).toBe('http://127.0.0.1:1/x');
-    expect(e.NTFY_TOKEN).toBe('t');
     expect(e.ARCHIVE_FILE).toBe('/x/a.json');
   });
 });

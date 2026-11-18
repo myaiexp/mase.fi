@@ -29,13 +29,11 @@ const dailies = () => readJson(file).entries.filter((e) => e.category === 'daily
 
 // Base env: point every external dependency at a dead end so the script can only
 // touch our fixture — unreachable showcase API (internal .projects refresh
-// no-ops), missing HELM_ENV + empty NTFY_TOKEN (ntfy can find no token → no push).
+// no-ops), a no-op default NOTIFY_CMD (no push).
 const baseEnv = () => ({
   UPDATES_FILE: file,
   SHOWCASE_API: 'http://127.0.0.1:1/x',
   SHOWCASE_EXTRA: extraFile,
-  HELM_ENV: join(dir, 'nonexistent.env'),
-  NTFY_TOKEN: '',
 });
 /** @param {Record<string, string>} [env] */
 const run = (env = {}) => runScript('mase-fi-daily-summary', [], { ...baseEnv(), ...env });

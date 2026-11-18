@@ -1,14 +1,13 @@
-// Golden-file tests for mase-fi-daily-summary's ntfy alerts: the compact FAILED/degraded
+// Golden-file tests for mase-fi-daily-summary's alerts: the compact FAILED/degraded
 // pushes, the degraded-run pushes (summaries claude failed, which post no daily, projects
 // whose feed embargo could not be checked), the on_exit FAILED push on a hard abort, and
-// ntfy_send's token handling (stdin not argv, the HELM_ENV fallback, the CR/LF strip). A recording fake curl
-// stands in for ntfy; `claude -p` is stubbed via CLAUDE_BIN and the showcase API is
+// the notify transport (argv to mase-notify, best-effort on failure). A recording fake
+// mase-notify (NOTIFY_CMD) stands in for the real one; `claude -p` is stubbed via CLAUDE_BIN and the showcase API is
 // unreachable, so every run is hermetic.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import process from 'node:process';
 import { join } from 'node:path';
-import { chmodSync, existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeClaudeStub, writeHelmStub } from './test-helpers.js';
+import { chmodSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, SCRIPTS_DIR, writeClaudeStub, writeHelmStub } from './test-helpers.js';
 
 // Each run spawns the whole script (jq, curl, the compactor, the stubs): ~2s alone on
 // the VPS, and past vitest's 5s default once the other script suites run beside it.
@@ -33,38 +32,34 @@ const seed = (entries) => writeJson(file, { entries, projects: [] });
 const log = (project, text, date = TODAY) => ({ date, project, text, category: 'log' });
 const dailies = () => readJson(file).entries.filter((e) => e.category === 'daily');
 
-// Base env: unreachable showcase API (the .projects refresh no-ops), missing HELM_ENV
-// + empty NTFY_TOKEN. Each test layers fakeCurl's env (token + ntfy URL) on top.
+// Base env: unreachable showcase API (the .projects refresh no-ops). Each test layers
+// fakeNotify's env (NOTIFY_CMD pointing at a recording stub) on top.
 const baseEnv = () => ({
   UPDATES_FILE: file,
   SHOWCASE_API: 'http://127.0.0.1:1/x',
   SHOWCASE_EXTRA: extraFile,
-  HELM_ENV: join(dir, 'nonexistent.env'),
-  NTFY_TOKEN: '',
 });
 /** @param {Record<string, string>} [env] */
 const run = (env = {}) => runScript('mase-fi-daily-summary', [], { ...baseEnv(), ...env });
 
-// Fake curl first on PATH: records ntfy pushes (argv and stdin, where the headers
-// travel) and fails every other call, which the showcase refresh treats as helm
-// unreachable (.projects left alone).
-const fakeCurl = () => {
-  const bin = join(dir, 'bin');
-  const argv = join(dir, 'ntfy-argv');
-  const stdin = join(dir, 'ntfy-stdin');
-  mkdirSync(bin);
-  writeFileSync(join(bin, 'curl'), `#!/usr/bin/env bash
-case "$*" in *ntfy.test*) printf '%s\\n' "$*" >> ${JSON.stringify(argv)}; cat >> ${JSON.stringify(stdin)}; exit 0 ;; esac
-exit 7
+// Recording stand-in for mase-notify: appends "Title: <argv1>" and "Body: <argv2>"
+// per call, plus an "Argc" line so a stray extra argument shows. `exitCode` makes it
+// fail like an undelivered notify.
+/** @param {number} [exitCode] */
+const fakeNotify = (exitCode = 0) => {
+  const out = join(dir, 'notify-calls');
+  const cmd = join(dir, 'fake-mase-notify');
+  writeFileSync(cmd, `#!/usr/bin/env bash
+printf 'Argc: %s\\nTitle: %s\\nBody: %s\\n' "$#" "$1" "$2" >> ${JSON.stringify(out)}
+exit ${exitCode}
 `);
-  chmodSync(join(bin, 'curl'), 0o755);
-  /** @param {string} f */
-  const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+  chmodSync(cmd, 0o755);
+  const read = () => (existsSync(out) ? readFileSync(out, 'utf8') : '');
   return {
-    env: { PATH: `${bin}:${process.env.PATH}`, NTFY_TOKEN: 'test-token', NTFY_URL: 'http://ntfy.test/kelo' },
-    pushes: () => read(argv) + read(stdin),
-    argv: () => read(argv),
-    stdin: () => read(stdin),
+    env: { NOTIFY_CMD: cmd },
+    pushes: read,
+    argv: read,
+    stdin: read,
   };
 };
 // No log for today → the skip path, which still compacts.
@@ -84,7 +79,7 @@ afterEach(() => cleanup(dir));
 describe('mase-fi-daily-summary — private purge', () => {
   it('alerts and still exits 0 when the purge fails', () => {
     seedSkip();
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const stub = join(dir, 'purge-stub');
     writeFileSync(stub, '#!/usr/bin/env bash\nexit 1\n');
     chmodSync(stub, 0o755);
@@ -100,7 +95,7 @@ describe('mase-fi-daily-summary — compact alerts (finding #9443)', () => {
     const arch = join(dir, 'updates-archive.json');
     writeFileSync(arch, '{ torn');
     const before = readFileSync(file, 'utf8');
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run({ ...curl.env, ARCHIVE_FILE: arch });
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/not a valid .*archive/);
@@ -111,7 +106,7 @@ describe('mase-fi-daily-summary — compact alerts (finding #9443)', () => {
 
   it('pushes a degraded alert when the archive cannot be created', () => {
     seedSkip();
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run({ ...curl.env, ARCHIVE_FILE: join(dir, 'missing-dir', 'a.json') });
     expect(r.status).toBe(0);
     expect(curl.pushes()).toMatch(/compact degraded/);
@@ -120,7 +115,7 @@ describe('mase-fi-daily-summary — compact alerts (finding #9443)', () => {
 
   it('pushes nothing on a clean compact', () => {
     seedSkip();
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run(curl.env);
     expect(r.status).toBe(0);
     expect(curl.pushes()).toBe('');
@@ -129,7 +124,7 @@ describe('mase-fi-daily-summary — compact alerts (finding #9443)', () => {
 
   it('compacts on the write path too, after the day\'s summaries land', () => {
     seed([log('alpha', 'feat(alpha): only'), log('beta', 'ancient commit', '2026-01-01')]);
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run({ ...curl.env, CLAUDE_BIN: writeClaudeStub(dir, { exitCode: 1 }) });
     expect(r.status).toBe(0);
     expect(dailies()).toHaveLength(1);
@@ -142,12 +137,12 @@ describe('mase-fi-daily-summary — compact alerts (finding #9443)', () => {
 // push is the only signal, since stdout goes to a journal nobody is reading.
 describe('mase-fi-daily-summary — degraded-run alerts', () => {
   const DEGRADED = /^Title: mase\.fi daily-summary degraded$/gm;
-  /** @param {ReturnType<typeof fakeCurl>} curl */
+  /** @param {ReturnType<typeof fakeNotify>} curl */
   const titles = (curl) => curl.stdin().match(DEGRADED) ?? [];
 
   it('pushes one alert with the fallback ratio when claude fails', () => {
     seed([log('alpha', 'feat: one'), log('alpha', 'feat: two'), log('beta', 'fix: a'), log('beta', 'fix: b'), log('gamma', 'chore: solo')]);
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run({ ...curl.env, CLAUDE_BIN: writeClaudeStub(dir, { exitCode: 1 }) });
     expect(r.status).toBe(0);
     expect(dailies().map((e) => e.summary)).toEqual(['chore: solo']);
@@ -158,7 +153,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
 
   it('pushes an alert counting the projects whose feed embargo could not be checked', () => {
     seed([log('unreachable', 'feat: a thing'), log('alpha', 'feat(alpha): visible')]);
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run({ ...curl.env, HELM_BIN: writeHelmStub(dir, { unknown: ['unreachable'] }) });
     expect(r.status).toBe(0);
     expect(dailies().map((e) => e.project)).toEqual(['alpha']);
@@ -168,7 +163,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
 
   it('pushes both alerts when a run hits both', () => {
     seed([log('unreachable', 'feat: a thing'), log('alpha', 'feat: one'), log('alpha', 'feat: two')]);
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     run({
       ...curl.env,
       HELM_BIN: writeHelmStub(dir, { unknown: ['unreachable'] }),
@@ -182,7 +177,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
   // An embargoed project is the gate working, and a summary claude did write is not degraded.
   it('pushes nothing for an embargoed project or a summary that came back', () => {
     seed([log('held-back', 'feat: hidden'), log('alpha', 'feat: one'), log('alpha', 'feat: two')]);
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run({
       ...curl.env,
       HELM_BIN: writeHelmStub(dir, { embargoed: ['held-back'] }),
@@ -200,7 +195,7 @@ describe('mase-fi-daily-summary — hard-abort alert (on_exit)', () => {
   // only thing that turns that into a push instead of a silently stale homepage.
   it('pushes "daily-summary FAILED (exit N)" and leaves updates.json untouched', () => {
     writeFileSync(file, '{"entries":[1]}');
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     const r = run(curl.env);
     expect(r.status).not.toBe(0);
     expect(curl.pushes()).toMatch(new RegExp(`daily-summary FAILED \\(exit ${r.status}\\)`));
@@ -209,47 +204,46 @@ describe('mase-fi-daily-summary — hard-abort alert (on_exit)', () => {
 
   it('stays quiet on an intentional skip (exit 0)', () => {
     seedSkip();
-    const curl = fakeCurl();
+    const curl = fakeNotify();
     expect(run(curl.env).status).toBe(0);
     expect(curl.pushes()).not.toMatch(/daily-summary FAILED/);
   });
 });
 
-describe('mase-fi-daily-summary — ntfy token handling', () => {
-  // A torn archive forces a compact FAILED push, the cheapest way to reach ntfy_send.
+describe('mase-fi-daily-summary — notify transport', () => {
+  // A torn archive forces a compact FAILED push, the cheapest way to reach notify_send.
   const tornArchive = () => {
     const arch = join(dir, 'updates-archive.json');
     writeFileSync(arch, '{ torn');
     return arch;
   };
 
-  // argv is world-readable in /proc/<pid>/cmdline, so the token goes on stdin (finding #10177).
-  it('hands curl the bearer token on stdin, never argv', () => {
+  it('invokes the notify command with exactly title and body as argv', () => {
     seedSkip();
-    const curl = fakeCurl();
-    run({ ...curl.env, ARCHIVE_FILE: tornArchive() });
-    expect(curl.argv()).toMatch(/ntfy\.test/);
-    expect(curl.argv()).not.toMatch(/test-token/);
-    expect(curl.stdin()).toMatch(/^Authorization: Bearer test-token$/m);
+    const n = fakeNotify();
+    run({ ...n.env, ARCHIVE_FILE: tornArchive() });
+    expect(n.pushes()).toMatch(/^Argc: 2$/m);
+    expect(n.pushes()).toMatch(/^Title: mase\.fi compact FAILED \(exit \d+\)$/m);
+    expect(n.pushes()).toMatch(/^Body: .*updates\.json not compacted/m);
   });
 
-  // NTFY_TOKEN empty → the token comes from $HELM_ENV; its CRLF line ending is
-  // stripped, so no stray CR can split or inject a header.
-  it('falls back to NTFY_TOKEN in $HELM_ENV and strips its CR', () => {
+  it('survives a failing notify command: still exits 0 and logs it', () => {
     seedSkip();
-    const helmEnv = join(dir, 'helm.env');
-    writeFileSync(helmEnv, 'OTHER=x\r\nNTFY_TOKEN=tok\r\n');
-    const curl = fakeCurl();
-    run({ ...curl.env, NTFY_TOKEN: '', HELM_ENV: helmEnv, ARCHIVE_FILE: tornArchive() });
-    const stdin = curl.stdin();
-    expect(stdin).toMatch(/^Authorization: Bearer tok\nTitle: /);
-    expect(stdin).not.toContain('\r');
+    const n = fakeNotify(1);
+    const r = run({ ...n.env, ARCHIVE_FILE: tornArchive() });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/notify failed \(non-fatal\)/);
   });
 
-  it('sends nothing when neither NTFY_TOKEN nor $HELM_ENV holds a token', () => {
+  it('survives a missing notify command', () => {
     seedSkip();
-    const curl = fakeCurl();
-    run({ ...curl.env, NTFY_TOKEN: '', ARCHIVE_FILE: tornArchive() });
-    expect(curl.pushes()).toBe('');
+    const r = run({ NOTIFY_CMD: join(dir, 'does-not-exist'), ARCHIVE_FILE: tornArchive() });
+    expect(r.status).toBe(0);
+  });
+
+  it('keeps no ntfy URL or token handling in the script', () => {
+    for (const f of ['mase-fi-daily-summary', 'daily-summary-notify.sh']) {
+      expect(readFileSync(join(SCRIPTS_DIR, f), 'utf8')).not.toMatch(/ntfy|NTFY/i);
+    }
   });
 });
