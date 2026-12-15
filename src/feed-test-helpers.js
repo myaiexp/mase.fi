@@ -1,6 +1,7 @@
 // Shared jsdom harness for the feed windowing and archive-load tests
 import { vi } from 'vitest';
 import { dayOf } from './dates.js';
+import { appData, project } from './data-test-helpers.js';
 
 /** @import { AppData, Entry } from './types.js' */
 
@@ -50,17 +51,7 @@ export function makeData(n, perDay = 30, extra = []) {
     const min = String(i % perDay).padStart(2, '0');
     entries.push({ channel: 'activity', category: 'log', date: `2026-06-${day}T10:${min}`, nick: 'git', text: 'commit ' + i, projectSlug: undefined, projectChannel: undefined, seq: i });
   }
-  return {
-    meta: { server: 'mase.fi', bootTime: 0 },
-    projects: [],
-    entries: [...entries, ...extra],
-    demos: [],
-    stats: {},
-    hasArchive: false,
-    archiveLoaded: false,
-    loadFailed: false,
-    archiveFailed: false,
-  };
+  return appData({ entries: [...entries, ...extra] });
 }
 
 // makeData rows plus the archive flags renderFeed and loadArchive read.
@@ -69,7 +60,7 @@ export function archiveData(n) {
   const data = makeData(n);
   data.hasArchive = true;
   data.archiveLoaded = false;
-  data.projects = [{ name: 'Helm', channel: 'helm', slug: 'helm', description: '', links: [], heat: 0, lastActivity: 0 }];
+  data.projects = [project({ name: 'Helm', channel: 'helm', slug: 'helm' })];
   return data;
 }
 
@@ -110,16 +101,4 @@ export function removeFeedStubs() {
   Reflect.deleteProperty(globalThis, 'ResizeObserver');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-}
-
-/**
- * querySelector that throws when nothing matches, typed as HTMLElement.
- * @param {ParentNode} root
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function q(root, sel) {
-  const el = root.querySelector(sel);
-  if (!el) throw new Error(`no element matches ${sel}`);
-  return /** @type {HTMLElement} */ (el);
 }

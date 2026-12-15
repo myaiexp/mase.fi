@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 // base-context-menu rendering and viewport positioning
 import { describe, it, expect } from 'vitest';
-import {
-  installMenuHooks,
-  createMenu,
-  menuOf,
-  makeSampleItems,
-  stubRect,
-} from './context-menu-test-helpers.js';
+import { installMenuHooks, createMenu, menuOf, makeSampleItems } from './context-menu-test-helpers.js';
+import { stubRect } from '../../dom-test-helpers.js';
 
 describe('base-context-menu render', () => {
   installMenuHooks();

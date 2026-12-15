@@ -1,39 +1,19 @@
 // Shared fixtures for the channels routing tests: typed data builders, DOM skeleton, initChannels capture
 import { vi } from 'vitest';
+import { appData, project } from './data-test-helpers.js';
 /** @import { AppData, Project } from './types.js' */
 
 /**
- * A full Project from the few fields a test cares about.
+ * A routing-test Project: the slug defaults to the channel and heat sits mid-scale.
  * @param {Partial<Project> & { channel: string }} p
  * @returns {Project}
  */
 export function proj(p) {
-  return { name: undefined, slug: p.channel, description: '', links: [], heat: 0.5, lastActivity: 0, ...p };
-}
-
-/**
- * A full AppData around the given projects.
- * @param {Project[]} [projects]
- * @param {Partial<AppData>} [extra]
- * @returns {AppData}
- */
-export function appData(projects = [], extra = {}) {
-  return {
-    meta: { server: 'test', bootTime: 0 },
-    projects,
-    entries: [],
-    demos: [],
-    stats: {},
-    hasArchive: false,
-    archiveLoaded: false,
-    loadFailed: false,
-    archiveFailed: false,
-    ...extra,
-  };
+  return project({ slug: p.channel, heat: 0.5, ...p });
 }
 
 /** The one-project data set the navigate-direct tests rely on (home/explorer/activity). */
-export const seedData = () => appData([proj({ channel: 'explorer', description: 'explorer topic', heat: 0.7 })]);
+export const seedData = () => appData({ projects: [proj({ channel: 'explorer', description: 'explorer topic', heat: 0.7 })] });
 
 /** navigate() writes directly to these DOM nodes; recreate them each test. */
 export function setupDom() {
@@ -43,17 +23,6 @@ export function setupDom() {
     el.id = id;
     document.body.appendChild(el);
   }
-}
-
-/**
- * Element by id; throws when missing (the test asserts it exists).
- * @param {string} id
- * @returns {HTMLElement}
- */
-export function byId(id) {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`#${id} is missing`);
-  return node;
 }
 
 /**

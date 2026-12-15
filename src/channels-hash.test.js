@@ -4,7 +4,9 @@
 // an unknown hash and a late demos list. Routing/registry, navigate,
 // chHeat/chAccent, and initChannels tests live in channels.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { appData, seedData, setupDom, byId, initCapturing } from './channels-test-helpers.js';
+import { seedData, setupDom, initCapturing } from './channels-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { byId } from './dom-test-helpers.js';
 /** @import { AppData } from './types.js' */
 
 vi.mock('./data.js', () => ({ entriesFor: vi.fn(() => []) }));

@@ -1,16 +1,8 @@
 // @vitest-environment jsdom
 // <base-dropdown> open/close, select events, disabled items, flip and divider
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import {
-  createDropdown,
-  getTrigger,
-  q,
-  sq,
-  menuOf,
-  collectSelects,
-  stubRect,
-  unstubRect,
-} from './dropdown-test-helpers.js';
+import { createDropdown, getTrigger, menuOf, collectSelects } from './dropdown-test-helpers.js';
+import { $, $shadow, stubRect, unstubRect } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./dropdown.js');
@@ -42,7 +34,7 @@ describe('base-dropdown', () => {
 
     const received = collectSelects(el);
 
-    const item = q(el, 'base-dropdown-item');
+    const item = $('base-dropdown-item', el);
     item.click();
 
     expect(received).toHaveLength(1);
@@ -54,7 +46,7 @@ describe('base-dropdown', () => {
     getTrigger(el).click();
     expect(el.isOpen).toBe(true);
 
-    q(el, 'base-dropdown-item').click();
+    $('base-dropdown-item', el).click();
     expect(el.isOpen).toBe(false);
   });
 
@@ -83,7 +75,7 @@ describe('base-dropdown', () => {
 
     const received = collectSelects(el);
 
-    const item = q(el, 'base-dropdown-item');
+    const item = $('base-dropdown-item', el);
     item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(received).toHaveLength(1);
@@ -97,22 +89,22 @@ describe('base-dropdown', () => {
 
     const received = collectSelects(el);
 
-    q(el, 'base-dropdown-item').click();
+    $('base-dropdown-item', el).click();
     expect(received).toHaveLength(0);
   });
 
   it('disabled item stays open on click', () => {
     const el = createDropdown({ items: [{ value: 'nope', label: 'Nope', disabled: true }] });
     getTrigger(el).click();
-    q(el, 'base-dropdown-item').click();
+    $('base-dropdown-item', el).click();
     expect(el.isOpen).toBe(true);
   });
 
   it('variant="danger" item has danger class on inner span', () => {
     const el = createDropdown({ items: [{ value: 'del', label: 'Delete', variant: 'danger' }] });
-    const item = q(el, 'base-dropdown-item');
+    const item = $('base-dropdown-item', el);
     expect(item.getAttribute('variant')).toBe('danger');
-    const span = sq(item, 'span');
+    const span = $shadow('span', item);
     expect(span.classList.contains('danger')).toBe(true);
   });
 
@@ -155,9 +147,9 @@ describe('base-dropdown', () => {
       items: [{ value: 'a', label: 'A' }, 'divider', { value: 'b', label: 'B' }],
     });
 
-    const divider = q(el, 'base-dropdown-divider');
+    const divider = $('base-dropdown-divider', el);
     expect(divider).toBeTruthy();
-    const hr = sq(divider, 'hr');
+    const hr = $shadow('hr', divider);
     expect(hr).toBeTruthy();
   });
 

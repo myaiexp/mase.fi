@@ -1,22 +1,12 @@
 // @vitest-environment jsdom
 // <base-select> layout: menu auto-flip near the viewport bottom and intrinsic sizing
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getMenu, getTrigger, $ } from './select-test-helpers.js';
+import { createSelect, getMenu, getTrigger } from './select-test-helpers.js';
+import { $shadow, stubRect, unstubRect } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
 });
-
-/**
- * Stub the host rect; only top/bottom matter to the flip maths.
- * @param {HTMLElement} el
- * @param {{ top: number, bottom: number }} rect
- */
-function stubRect(el, { top, bottom }) {
-  el.getBoundingClientRect = () => ({
-    top, bottom, left: 0, right: 100, width: 100, height: 40, x: 0, y: top, toJSON: () => ({}),
-  });
-}
 
 describe('base-select auto-flip', () => {
   afterEach(() => { document.body.innerHTML = ''; });
@@ -31,8 +21,7 @@ describe('base-select auto-flip', () => {
 
     el.open();
     expect(getMenu(el).classList.contains('flip')).toBe(true);
-    // Drop the own-property stub so the prototype method is visible again.
-    Reflect.deleteProperty(el, 'getBoundingClientRect');
+    unstubRect(el);
   });
 
   it('no flip class when space available', () => {
@@ -45,8 +34,7 @@ describe('base-select auto-flip', () => {
 
     el.open();
     expect(getMenu(el).classList.contains('flip')).toBe(false);
-    // Drop the own-property stub so the prototype method is visible again.
-    Reflect.deleteProperty(el, 'getBoundingClientRect');
+    unstubRect(el);
   });
 });
 
@@ -58,7 +46,7 @@ describe('base-select intrinsic sizing', () => {
 
   /** @param {HTMLElement} el */
   function getSizer(el) {
-    return $(/** @type {ShadowRoot} */ (el.shadowRoot), '.sizer');
+    return $shadow('.sizer', el);
   }
 
   it('sizer mirrors every option label', () => {

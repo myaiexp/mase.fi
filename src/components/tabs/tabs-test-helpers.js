@@ -1,4 +1,5 @@
 // Shared jsdom mount and query helpers for the <base-tabs> test files
+import { $$shadow } from '../../dom-test-helpers.js';
 
 /**
  * @typedef {HTMLElement & {
@@ -28,30 +29,9 @@ export function createTabs(defs = []) {
   return { tabs, tabEls: /** @type {HTMLElement[]} */ (Array.from(tabs.querySelectorAll('base-tab'))) };
 }
 
-/**
- * Shadow-DOM query that throws when the element is missing.
- * @param {HTMLElement} tabs
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function shadowQ(tabs, sel) {
-  const found = /** @type {ShadowRoot} */ (tabs.shadowRoot).querySelector(sel);
-  if (!found) throw new Error(`${sel} missing`);
-  return /** @type {HTMLElement} */ (found);
-}
-
-/**
- * @param {HTMLElement} tabs
- * @param {string} sel
- * @returns {HTMLElement[]}
- */
-export function shadowAll(tabs, sel) {
-  return /** @type {HTMLElement[]} */ ([...(/** @type {ShadowRoot} */ (tabs.shadowRoot)).querySelectorAll(sel)]);
-}
-
 /** @param {HTMLElement} tabs */
 export function tabButtons(tabs) {
-  return shadowAll(tabs, '[role="tablist"] button');
+  return $$shadow('[role="tablist"] button', tabs);
 }
 
 /**

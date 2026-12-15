@@ -2,7 +2,9 @@
 // Slash commands: the easter-egg /help, /whoami, /clear, … surfaced in the "/"
 // popup (registry in slash-commands.js), driven through initCommand.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { appData, setupDom, setChannels, ch, type, items, byId, $ } from './command-test-helpers.js';
+import { setupDom, setChannels, ch, type, items } from './command-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { $, byId } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),
@@ -45,13 +47,13 @@ describe('slash commands', () => {
     const list = items();
     expect(list).toHaveLength(1);
     expect(list[0].classList.contains('is-cmd')).toBe(true);
-    expect($(list[0], '.cc-ch').textContent).toContain('whoami');
+    expect($('.cc-ch', list[0]).textContent).toContain('whoami');
   });
 
   // Commands match by name prefix, not the fuzzy subsequence channels use.
   const cmdLabels = () => items()
     .filter((el) => el.classList.contains('is-cmd'))
-    .map((el) => $(el, '.cc-ch').textContent);
+    .map((el) => $('.cc-ch', el).textContent);
 
   it('does not surface a command for a non-prefix subsequence ("/o" vs /whoami)', () => {
     type('/o');

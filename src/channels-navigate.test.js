@@ -2,7 +2,9 @@
 // navigate(): hash writing, unknown-id coercion, topic chrome, and the first-vs-switch render paths.
 // Registry, chHeat/chAccent and initChannels tests live in channels.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { appData, proj, seedData, setupDom, byId, initCapturing } from './channels-test-helpers.js';
+import { proj, seedData, setupDom, initCapturing } from './channels-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { byId } from './dom-test-helpers.js';
 /** @import { AppData } from './types.js' */
 
 // channels.js pulls in DOM-heavy renderers + a sibling data adapter. Stub them so
@@ -80,7 +82,7 @@ describe('navigate', () => {
   );
 
   it('a project really named "constructor" is still reachable', () => {
-    capture(appData([proj({ channel: 'constructor', description: 'c topic', heat: 0.5 })]));
+    capture(appData({ projects: [proj({ channel: 'constructor', description: 'c topic', heat: 0.5 })] }));
     channels.navigate('constructor');
     expect(channels.getCurrentChannelId()).toBe('constructor');
     expect(byId('topic-hash').textContent).toBe('#constructor');

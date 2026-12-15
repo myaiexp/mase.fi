@@ -116,29 +116,6 @@ export function removeNotFound() {
   document.body.replaceChildren();
 }
 
-/**
- * Element by id; throws when missing (the test asserts it exists).
- * @param {string} id
- * @returns {HTMLElement}
- */
-export function byId(id) {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`#${id} is missing`);
-  return node;
-}
-
-/**
- * First match of a selector; throws when missing (the test asserts it exists).
- * @param {string} selector
- * @param {ParentNode} [root]
- * @returns {HTMLElement}
- */
-export function pick(selector, root = document) {
-  const node = root.querySelector(selector);
-  if (!node) throw new Error(`${selector} is missing`);
-  return /** @type {HTMLElement} */ (node);
-}
-
 /** @type {Suggestion} The explorer suggestion the countdown/markup tests share. */
 export const PLAN = { target: '/explorer', targetLabel: '/explorer', targetCaption: 'map explorer' };
 

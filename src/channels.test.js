@@ -12,7 +12,8 @@
 // navigate() coercing unknown ids to 'home'. These tests cover the routing
 // fallbacks that actually exist.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { appData, proj, seedData, setupDom, initCapturing } from './channels-test-helpers.js';
+import { proj, seedData, setupDom, initCapturing } from './channels-test-helpers.js';
+import { appData } from './data-test-helpers.js';
 /** @import { AppData } from './types.js' */
 
 // channels.js pulls in DOM-heavy renderers + a sibling data adapter. Stub them so
@@ -62,7 +63,7 @@ describe('getCurrentChannelId', () => {
 
 describe('chHeat', () => {
   it('project channel returns its project.heat', () => {
-    capture(appData([proj({ channel: 'explorer', heat: 0.73 })]));
+    capture(appData({ projects: [proj({ channel: 'explorer', heat: 0.73 })] }));
     expect(channels.chHeat('explorer')).toBe(0.73);
   });
 
@@ -71,7 +72,7 @@ describe('chHeat', () => {
   });
 
   it('home present in registry but without a project → still 1.0', () => {
-    capture(appData([])); // home added as a project-less system channel
+    capture(appData()); // home added as a project-less system channel
     expect(channels.chHeat('home')).toBe(1.0);
   });
 
@@ -87,7 +88,7 @@ describe('chHeat', () => {
     // A project literally named "home" overwrites the system-home entry, so the
     // registry's home entry carries a project — chHeat must use project.heat,
     // proving the project check runs before the id === 'home' branch.
-    capture(appData([proj({ channel: 'home', heat: 0.2 })]));
+    capture(appData({ projects: [proj({ channel: 'home', heat: 0.2 })] }));
     expect(channels.chHeat('home')).toBe(0.2);
   });
 });
@@ -109,7 +110,7 @@ describe('chAccent', () => {
   });
 
   it('hotter channel yields higher lightness than a colder one', () => {
-    capture(appData([proj({ channel: 'hot', heat: 1 }), proj({ channel: 'cold', heat: 0 })]));
+    capture(appData({ projects: [proj({ channel: 'hot', heat: 1 }), proj({ channel: 'cold', heat: 0 })] }));
     const lightness = (/** @type {string} */ s) => parseFloat(/** @type {RegExpMatchArray} */ (s.match(/oklch\(([\d.]+)/))[1]);
     expect(lightness(channels.chAccent('hot'))).toBeGreaterThan(lightness(channels.chAccent('cold')));
   });
@@ -119,10 +120,10 @@ describe('chAccent', () => {
 
 describe('initChannels', () => {
   it('builds the channel registry as [home, ...projects, activity]', () => {
-    capture(appData([
+    capture(appData({ projects: [
       proj({ channel: 'a', description: 'da' }),
       proj({ channel: 'b', description: 'db' }),
-    ]));
+    ] }));
     expect(channels.getChannels().map((c) => c.id)).toEqual(['home', 'a', 'b', 'activity']);
     expect(channels.getChannels()[0]?.group).toBe('system');
     expect(channels.getChannels()[1]?.group).toBe('projects');
@@ -131,24 +132,24 @@ describe('initChannels', () => {
   });
 
   it('fills a blank topic from the name, then the channel', () => {
-    capture(appData([
+    capture(appData({ projects: [
       proj({ channel: 'helm', description: '', name: 'Helm' }),
       proj({ channel: 'bare', description: '' }),
-    ]));
+    ] }));
     expect(ch('helm').topic).toBe('Helm');
     expect(ch('bare').topic).toBe('bare');
   });
 
   it('re-init replaces the registry, dropping stale channels', () => {
-    capture(appData([proj({ channel: 'a', description: 'da' })]));
+    capture(appData({ projects: [proj({ channel: 'a', description: 'da' })] }));
     expect(channels.channelById('a')).toBeTruthy();
-    capture(appData([proj({ channel: 'b', description: 'db' })]));
+    capture(appData({ projects: [proj({ channel: 'b', description: 'db' })] }));
     expect(channels.channelById('a')).toBeUndefined(); // stale channel gone after rebuild
     expect(channels.channelById('b')).toBeTruthy();
   });
 
   it('wires hashchange so a hash change drives navigate(parseHash, fromHash)', () => {
-    const handler = capture(appData([proj({ channel: 'explorer', description: 'explorer topic' })]));
+    const handler = capture(appData({ projects: [proj({ channel: 'explorer', description: 'explorer topic' })] }));
     expect(typeof handler).toBe('function');
     window.history.replaceState(null, '', '#/explorer'); // browser would do this, then fire
     /** @type {() => void} */ (handler)();

@@ -4,7 +4,9 @@
 // feed:relayout re-apply. The lower-level applySearch(el, term) unit tests
 // against pretext-laid-out rows live in command-search.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { appData, setupDom, setChannels, ch, type, press, feedRow, byId, $ } from './command-test-helpers.js';
+import { setupDom, setChannels, ch, type, press, feedRow } from './command-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { $, byId } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),
@@ -59,7 +61,7 @@ describe('applySearch', () => {
     type('WORLD');
     const rows = [...document.querySelectorAll('.feed-row')];
     expect(rows[0].classList.contains('search-dim')).toBe(false);
-    expect($(rows[0], 'mark').textContent).toBe('world');
+    expect($('mark', rows[0]).textContent).toBe('world');
     expect(rows[1].classList.contains('search-dim')).toBe(true);
     expect(rows[1].querySelector('mark')).toBeNull();
   });
@@ -103,7 +105,7 @@ describe('applySearch', () => {
 
   function stripSearchMarkup() {
     for (const row of document.querySelectorAll('.feed-row')) {
-      const msg = $(row, '.msg');
+      const msg = $('.msg', row);
       msg.textContent = /** @type {HTMLElement} */ (row).dataset.raw ?? null;
       row.classList.remove('search-dim');
     }
@@ -119,7 +121,7 @@ describe('applySearch', () => {
 
     const rows = [...document.querySelectorAll('.feed-row')];
     expect(rows[0].classList.contains('search-dim')).toBe(false);
-    expect($(rows[0], 'mark').textContent).toBe('world');
+    expect($('mark', rows[0]).textContent).toBe('world');
     expect(rows[1].classList.contains('search-dim')).toBe(true);
     expect(rows[1].querySelector('mark')).toBeNull();
   });

@@ -1,5 +1,6 @@
 // Shared fixtures for the data adapter tests: normalized entries, fetch stubs
 import { vi } from 'vitest';
+import { emptyData } from './empty-data.js';
 
 /** @import { AppData, Entry, Project, Stats } from './types.js' */
 /** @typedef {Omit<Partial<AppData>, 'projects' | 'entries' | 'stats'> & { projects?: Partial<Project>[], entries?: Partial<Entry>[], stats?: Stats }} AppDataInit */
@@ -31,18 +32,8 @@ export function entry(category, channel, extra = {}) {
  * @returns {AppData}
  */
 export function appData(init = {}) {
-  return /** @type {AppData} */ ({
-    meta: { server: 'mase.fi', bootTime: 0 },
-    projects: [],
-    entries: [],
-    demos: [],
-    stats: {},
-    hasArchive: false,
-    archiveLoaded: false,
-    loadFailed: false,
-    archiveFailed: false,
-    ...init,
-  });
+  // A fixed meta keeps fixtures deterministic; emptyData stamps Date.now().
+  return /** @type {AppData} */ ({ ...emptyData([]), meta: { server: 'mase.fi', bootTime: 0 }, ...init });
 }
 
 /** @param {Partial<Project>} p @returns {Project} */

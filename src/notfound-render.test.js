@@ -4,7 +4,8 @@
 // ladder and countdown live in notfound-page.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderConfident, renderFuzzy, renderNone, applyRealStatus } from './notfound-page.js';
-import { installNotFound, removeNotFound, byId as $, pick, PLAN, candidate } from './notfound-test-helpers.js';
+import { installNotFound, removeNotFound, PLAN, candidate } from './notfound-test-helpers.js';
+import { $, byId } from './dom-test-helpers.js';
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 
 /** @type {NotFoundEnv['loc']} */
@@ -52,9 +53,9 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
   it('applyRealStatus restyles the page on a 403 and skips that probe in preview', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
     await applyRealStatus('/secret');
-    expect($('badge').textContent).toBe('HTTP 403');
-    expect($('ghost').textContent).toBe('403');
-    expect($('errline').textContent).toBe('error: forbidden');
+    expect(byId('badge').textContent).toBe('HTTP 403');
+    expect(byId('ghost').textContent).toBe('403');
+    expect(byId('errline').textContent).toBe('error: forbidden');
     expect(document.title).toBe('mase.fi — forbidden');
 
     loc.pathname = '/404.html';
@@ -66,10 +67,10 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
   it('renderConfident wires the suggestion and starts the countdown', () => {
     vi.useFakeTimers();
     renderConfident('/explorer/operator', { ...PLAN, state: 'confident', tail: '/operator', diff: true });
-    const link = pick('#sugg a.big');
+    const link = $('#sugg a.big');
     expect(link.getAttribute('href')).toBe('/explorer');
-    expect($('tailnote').hidden).toBe(false);
-    expect($('countbox').hidden).toBe(false);
+    expect(byId('tailnote').hidden).toBe(false);
+    expect(byId('countbox').hidden).toBe(false);
     vi.advanceTimersByTime(5000);
     expect(replace).toHaveBeenCalledWith('/explorer');
   });
@@ -78,10 +79,10 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     vi.useFakeTimers();
     const long = '/explorer/' + 'x'.repeat(190); // 200 chars
     renderConfident(long, { ...PLAN, state: 'confident', tail: long.slice(9), diff: true });
-    const shown = $('phead').textContent + $('ptail').textContent;
+    const shown = byId('phead').textContent + byId('ptail').textContent;
     expect(shown).toBe(long.slice(0, 160));
-    expect($('pellip').hidden).toBe(false);
-    const note = $('pnote');
+    expect(byId('pellip').hidden).toBe(false);
+    const note = byId('pnote');
     expect(note.hidden).toBe(false);
     expect(note.textContent).toContain('200 chars');
   });

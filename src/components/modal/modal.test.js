@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // <base-modal> tests: open/close, slots, backdrop/Escape dismissal, focus trap, close event
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
-import { createModal, shadowEl } from './modal-test-helpers.js';
+import { createModal } from './modal-test-helpers.js';
+import { $shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -47,7 +48,7 @@ describe('base-modal', () => {
     const modal = createModal();
     modal.open();
 
-    const backdrop = shadowEl(modal, '[data-backdrop]');
+    const backdrop = $shadow('[data-backdrop]', modal);
     expect(backdrop).toBeTruthy();
 
     backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -58,7 +59,7 @@ describe('base-modal', () => {
     const modal = createModal('<p>body text</p>');
     modal.open();
 
-    const content = shadowEl(modal, '[data-content]');
+    const content = $shadow('[data-content]', modal);
     expect(content).toBeTruthy();
 
     content.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -72,9 +73,9 @@ describe('base-modal', () => {
       <button slot="footer">OK</button>
     `);
 
-    const headerSlot = /** @type {HTMLSlotElement} */ (shadowEl(modal, 'slot[name="header"]'));
-    const defaultSlot = /** @type {HTMLSlotElement} */ (shadowEl(modal, 'slot:not([name])'));
-    const footerSlot = /** @type {HTMLSlotElement} */ (shadowEl(modal, 'slot[name="footer"]'));
+    const headerSlot = /** @type {HTMLSlotElement} */ ($shadow('slot[name="header"]', modal));
+    const defaultSlot = /** @type {HTMLSlotElement} */ ($shadow('slot:not([name])', modal));
+    const footerSlot = /** @type {HTMLSlotElement} */ ($shadow('slot[name="footer"]', modal));
 
     expect(headerSlot).toBeTruthy();
     expect(defaultSlot).toBeTruthy();

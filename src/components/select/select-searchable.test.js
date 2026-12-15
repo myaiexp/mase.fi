@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // <base-select searchable>: typed filtering, no-matches state, close/reset of the query
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getMenu, getTrigger, getOptions, $, $$ } from './select-test-helpers.js';
+import { createSelect, getMenu, getTrigger, getOptions } from './select-test-helpers.js';
+import { $, $$ } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -147,7 +148,7 @@ describe('base-select searchable', () => {
     input.value = 'carrot';
     input.dispatchEvent(new Event('input', { bubbles: true }));
 
-    const headers = $$(getMenu(el), '.group-header');
+    const headers = $$('.group-header', getMenu(el));
     expect(headers[0].style.display).toBe('none');
     expect(headers[1].style.display).not.toBe('none');
   });
@@ -160,7 +161,7 @@ describe('base-select searchable', () => {
     input.value = 'zzz';
     input.dispatchEvent(new Event('input', { bubbles: true }));
 
-    const noMatch = $(getMenu(el), '.no-matches');
+    const noMatch = $('.no-matches', getMenu(el));
     expect(noMatch.style.display).not.toBe('none');
   });
 
@@ -172,7 +173,7 @@ describe('base-select searchable', () => {
     input.value = 'zzz';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     expect(el.isOpen).toBe(true);
-    expect($(getMenu(el), '.no-matches').style.display).not.toBe('none');
+    expect($('.no-matches', getMenu(el)).style.display).not.toBe('none');
 
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
     expect(el.isOpen).toBe(false);
@@ -255,7 +256,7 @@ describe('base-select searchable', () => {
     // Filter abandoned: every option visible again (incl. the selected Apple,
     // which the restored input now displays) and no-matches stays hidden.
     expect(getOptions(el).filter(o => o.style.display !== 'none')).toHaveLength(2);
-    expect($(getMenu(el), '.no-matches').style.display).toBe('none');
+    expect($('.no-matches', getMenu(el)).style.display).toBe('none');
   });
 
   it('close resets hidden group headers after a filtered search', () => {
@@ -268,7 +269,7 @@ describe('base-select searchable', () => {
     const input = getTrigger(el);
     input.value = 'carrot';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    const headers = $$(getMenu(el), '.group-header');
+    const headers = $$('.group-header', getMenu(el));
     expect(headers[0].style.display).toBe('none');
 
     el.close();

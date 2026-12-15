@@ -4,31 +4,9 @@
 // and per-test dynamic re-import — those must live in the importing file for
 // vitest to hoist and apply them.
 
-/** @import { AppData, Channel, Entry } from './types.js' */
+import { $$, byId } from './dom-test-helpers.js';
+/** @import { Channel, Entry } from './types.js' */
 /** @typedef {{ getChannels: import('vitest').Mock<() => Channel[]> }} MockRegistry */
-
-/**
- * Element by id; throws when missing (a missing element was already a failure).
- * @param {string} id
- * @returns {HTMLElement}
- */
-export function byId(id) {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`#${id} missing`);
-  return el;
-}
-
-/**
- * querySelector that throws when nothing matches.
- * @param {ParentNode} root
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function $(root, sel) {
-  const el = root.querySelector(sel);
-  if (!el) throw new Error(`${sel} missing`);
-  return /** @type {HTMLElement} */ (el);
-}
 
 // The DOM nodes initCommand resolves by id. cmd-input is the only <input>.
 export function setupDom() {
@@ -73,16 +51,7 @@ export function type(value) {
 }
 
 export const cc = () => byId('cmd-complete');
-export const items = () => /** @type {HTMLElement[]} */ ([...cc().querySelectorAll('.cc-item')]);
-
-/**
- * Minimal AppData for initCommand; the tests only fill the fields they read.
- * @param {Partial<AppData>} [partial]
- * @returns {AppData}
- */
-export function appData(partial = {}) {
-  return /** @type {AppData} */ (/** @type {unknown} */ (partial)); // partial shape is on purpose
-}
+export const items = () => $$('.cc-item', cc());
 
 /**
  * Stub entries carrying only a date, for the mocked entriesFor.

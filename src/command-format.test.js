@@ -2,7 +2,9 @@
 // formatRelativeActivity: the autocomplete popup's .cc-last "time since" column,
 // driven through initCommand with data.entriesFor mocked per test.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { appData, entriesAt, setupDom, setChannels, ch, type, items, $ } from './command-test-helpers.js';
+import { entriesAt, setupDom, setChannels, ch, type, items } from './command-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { $ } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),
@@ -39,7 +41,7 @@ describe('formatRelativeActivity (cc-last column)', () => {
 
   function lastCell() {
     type('/home');
-    return $(items()[0], '.cc-last').textContent;
+    return $('.cc-last', items()[0]).textContent;
   }
 
   /** @param {string} iso */

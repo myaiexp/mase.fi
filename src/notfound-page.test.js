@@ -4,7 +4,8 @@
 // notfound-render.test.js; the start() ladder end to end in notfound-start.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { effectivePath, startCountdown, probePrefixes } from './notfound-page.js';
-import { installNotFound, removeNotFound, stubReducedMotion, byId as $, PLAN } from './notfound-test-helpers.js';
+import { installNotFound, removeNotFound, stubReducedMotion, PLAN } from './notfound-test-helpers.js';
+import { byId } from './dom-test-helpers.js';
 
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 
@@ -95,25 +96,25 @@ describe('startCountdown', () => {
     vi.useFakeTimers();
     const link = document.createElement('a');
     link.href = '/explorer';
-    $('sugg').append(link);
+    byId('sugg').append(link);
     startCountdown(PLAN, link);
 
     link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect($('countbox').hidden).toBe(false);
-    expect($('cancelnote').hidden).toBe(true);
+    expect(byId('countbox').hidden).toBe(false);
+    expect(byId('cancelnote').hidden).toBe(true);
     expect(replace).not.toHaveBeenCalled();
 
-    $('gobtn').click();
+    byId('gobtn').click();
     expect(replace).toHaveBeenCalledWith('/explorer');
-    expect($('cancelnote').hidden).toBe(true);
+    expect(byId('cancelnote').hidden).toBe(true);
   });
 
   it('cancels on any other click, keydown, or wheel and does not redirect', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect($('countbox').hidden).toBe(true);
-    expect($('cancelnote').hidden).toBe(false);
+    expect(byId('countbox').hidden).toBe(true);
+    expect(byId('cancelnote').hidden).toBe(false);
     vi.advanceTimersByTime(5000);
     expect(replace).not.toHaveBeenCalled();
   });
@@ -130,30 +131,30 @@ describe('startCountdown', () => {
     expect(replace).toHaveBeenCalledOnce();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    $('staybtn').click();
-    expect($('cancelnote').hidden).toBe(true);
+    byId('staybtn').click();
+    expect(byId('cancelnote').hidden).toBe(true);
     expect(replace).toHaveBeenCalledOnce();
   });
 
   it('#gobtn goes now, once: the timer never fires a second replace() and later input does not cancel', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
-    $('gobtn').click();
-    $('gobtn').click();
+    byId('gobtn').click();
+    byId('gobtn').click();
     expect(replace).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(5000);
     expect(replace).toHaveBeenCalledOnce();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     document.body.dispatchEvent(new Event('touchstart', { bubbles: true }));
-    expect($('cancelnote').hidden).toBe(true);
+    expect(byId('cancelnote').hidden).toBe(true);
   });
 
   it('any key other than Enter cancels', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect($('countbox').hidden).toBe(true);
-    expect($('cancelnote').hidden).toBe(false);
+    expect(byId('countbox').hidden).toBe(true);
+    expect(byId('cancelnote').hidden).toBe(false);
     vi.advanceTimersByTime(5000);
     expect(replace).not.toHaveBeenCalled();
   });
@@ -162,7 +163,7 @@ describe('startCountdown', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
     document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
-    expect($('countbox').hidden).toBe(true);
+    expect(byId('countbox').hidden).toBe(true);
     vi.advanceTimersByTime(5000);
     expect(replace).not.toHaveBeenCalled();
   });
@@ -175,8 +176,8 @@ describe('startCountdown', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', [mod]: true, bubbles: true }));
     }
     expect(replace).not.toHaveBeenCalled();
-    expect($('countbox').hidden).toBe(false);
-    expect($('cancelnote').hidden).toBe(true);
+    expect(byId('countbox').hidden).toBe(false);
+    expect(byId('cancelnote').hidden).toBe(true);
     vi.advanceTimersByTime(5000);
     expect(replace).toHaveBeenCalledWith('/explorer');
   });
@@ -185,8 +186,8 @@ describe('startCountdown', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
     document.body.dispatchEvent(new Event('touchstart', { bubbles: true }));
-    expect($('countbox').hidden).toBe(true);
-    expect($('cancelnote').hidden).toBe(false);
+    expect(byId('countbox').hidden).toBe(true);
+    expect(byId('cancelnote').hidden).toBe(false);
     vi.advanceTimersByTime(5000);
     expect(replace).not.toHaveBeenCalled();
   });
@@ -195,25 +196,25 @@ describe('startCountdown', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
     vi.advanceTimersByTime(2000);
-    expect($('cnum').textContent).toBe('3');
-    const segs = [...$('csegs').children];
+    expect(byId('cnum').textContent).toBe('3');
+    const segs = [...byId('csegs').children];
     expect(segs.map((s) => s.classList.contains('on'))).toEqual([true, true, true, false, false]);
-    expect($('drain').style.width).toBe('60%');
+    expect(byId('drain').style.width).toBe('60%');
   });
 
   it('reduced-motion shows buttons with no timer and never auto-redirects', () => {
     stubReducedMotion(true);
     vi.useFakeTimers();
     startCountdown(PLAN, null);
-    expect($('clabel').textContent).toBe('go now or stay');
-    expect($('cnum').hidden).toBe(true);
-    expect($('csegs').hidden).toBe(true);
-    expect($('drain').hidden).toBe(true);
-    expect($('countbox').hidden).toBe(false);
+    expect(byId('clabel').textContent).toBe('go now or stay');
+    expect(byId('cnum').hidden).toBe(true);
+    expect(byId('csegs').hidden).toBe(true);
+    expect(byId('drain').hidden).toBe(true);
+    expect(byId('countbox').hidden).toBe(false);
     vi.advanceTimersByTime(5000);
     expect(replace).not.toHaveBeenCalled();
-    $('staybtn').click();
-    expect($('countbox').hidden).toBe(true);
+    byId('staybtn').click();
+    expect(byId('countbox').hidden).toBe(true);
   });
 
   it('refuses to replace() an off-origin target when the timer expires', () => {
@@ -223,6 +224,6 @@ describe('startCountdown', () => {
     expect(replace).not.toHaveBeenCalled();
     // The refused go() must still end the timer, not tick on below zero.
     vi.advanceTimersByTime(3000);
-    expect($('cnum').textContent).toBe('1');
+    expect(byId('cnum').textContent).toBe('1');
   });
 });
