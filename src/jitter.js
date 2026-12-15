@@ -14,18 +14,18 @@ export function clearJitter() {
   timers = [];
 }
 
-/** Play jitter on a list of row elements. Each gets 2–3 scrambled frames before settling.
+/** Play jitter on a list of { row } pairs from buildRows. Each row gets 2–3 scrambled frames before settling.
  *  The frames overwrite .msg in place, and `settle(row)` rebuilds it when the row's
  *  animation ends. It is rebuilt rather than restored from a copy taken here: a
  *  copy would undo a resize relayout or a search highlight that reached the row
  *  mid-animation. */
 /**
- * @param {{ row: HTMLElement }[]} rowEls
+ * @param {{ row: HTMLElement }[]} rowEntries
  * @param {(row: HTMLElement) => void} settle
  */
-export function playJitter(rowEls, settle) {
+export function playJitter(rowEntries, settle) {
   if (prefersReducedMotion()) return;
-  rowEls.forEach(({ row }, i) => {
+  rowEntries.forEach(({ row }, i) => {
     const msgEl = /** @type {HTMLElement} */ (row.querySelector('.msg'));
     const nickEl = /** @type {HTMLElement} */ (row.querySelector('.nick'));
     const originalText = /** @type {string} */ (msgEl.textContent);

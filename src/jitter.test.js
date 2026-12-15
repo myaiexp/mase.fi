@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Unit tests for playJitter(rowEls) — the modem-decode arrival animation.
+// Unit tests for playJitter(rowEntries) — the modem-decode arrival animation.
 // Pins the accessibility guard: when prefers-reduced-motion is set, playJitter()
 // early-exits with zero side effects (no classes, no animationDelay, no DOM
 // mutation, no timers). The contrasting motion-allowed case proves the animated
