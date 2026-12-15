@@ -8,12 +8,9 @@ source "$SCRIPT_DIR/updates-write.sh"
 source "$SCRIPT_DIR/updates-compact.sh"
 
 UPDATES_FILE="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
-ARCHIVE_FILE="${ARCHIVE_FILE:-$(dirname "$UPDATES_FILE")/updates-archive.json}"
-# Hot-file retention for `log` entries (finding #8804). Heat (30d) and the 28d
-# sparkbar stay in-window.
-LOG_HOT_DAYS="${LOG_HOT_DAYS:-90}"
-TODAY="${TODAY:-$(TZ="Europe/Helsinki" date +%Y-%m-%d)}"
-CUTOFF="$(hot_cutoff "$TODAY" "$LOG_HOT_DAYS")"
+# ARCHIVE_FILE, LOG_HOT_DAYS (hot-file retention for `log` entries, finding
+# #8804), TODAY and COMPACT_CUTOFF — shared with mase-fi-purge-private.
+compact_settings
 
 if [[ ! -f "$UPDATES_FILE" ]]; then
   echo "No updates.json at $UPDATES_FILE" >&2
@@ -22,13 +19,13 @@ fi
 
 rc=0
 run_under_updates_lock "$UPDATES_FILE" "not compacted" \
-  compact_and_install "$UPDATES_FILE" "$ARCHIVE_FILE" "$CUTOFF" || rc=$?
+  compact_and_install "$UPDATES_FILE" "$ARCHIVE_FILE" "$COMPACT_CUTOFF" || rc=$?
 
 # compact_and_install: 0 compacted, 3 degraded (logs kept in the hot file),
 # anything else failed — a busy lock or malformed updates.json included. Both
 # non-zero cases exit non-zero so a caller notices.
 case "$rc" in
-  0) echo "Compacted $UPDATES_FILE (cutoff $CUTOFF, archive $ARCHIVE_FILE)" ;;
+  0) echo "Compacted $UPDATES_FILE (cutoff $COMPACT_CUTOFF, archive $ARCHIVE_FILE)" ;;
   3) echo "Compacted $UPDATES_FILE without archiving — cannot create $ARCHIVE_FILE, logs kept in the hot file" >&2
      exit 3 ;;
   *) echo "Compact failed (exit $rc) — $UPDATES_FILE not compacted" >&2

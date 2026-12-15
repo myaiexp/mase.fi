@@ -7,7 +7,8 @@
 # lock steps (open, flock, in-lock is_updates_json gate) and is the only place
 # they are written; with_updates_lock adds the single-file read-modify-write on top;
 # write_updates_json is the final validate + install step. Compaction's
-# transform lives in updates-compact.sh, sourced only by mase-fi-compact-updates.
+# transform and two-file install live in updates-compact.sh, which
+# mase-fi-compact-updates and mase-fi-purge-private source after this file.
 #
 # Lock path is shared with helm/scripts/deploy's commit-logger. It stays at the
 # well-known /tmp name so sudo -u mase (no XDG_RUNTIME_DIR) and a session deploy

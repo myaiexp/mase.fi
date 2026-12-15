@@ -2,10 +2,29 @@
 # Compaction transform for updates.json: strip commits[], archive old logs.
 #
 # Sourced by mase-fi-compact-updates and mase-fi-purge-private after
-# updates-write.sh (compact_and_install installs with its write_updates_json).
+# updates-write.sh, whose is_updates_json and write_updates_json this file calls.
 # Compaction writes two files — the hot updates.json and updates-archive.json —
 # so it runs compact_and_install under run_under_updates_lock rather than
 # with_updates_lock's single-candidate read-modify-write.
+
+# The archive a missing updates-archive.json stands for.
+EMPTY_ARCHIVE_JSON='{"entries":[]}'
+
+# compact_settings — call after UPDATES_FILE is set.
+#
+# Sets ARCHIVE_FILE (default: updates-archive.json beside UPDATES_FILE),
+# LOG_HOT_DAYS (default 90; heat's 30d and the 28d sparkbar stay in-window) and
+# TODAY (default: the Helsinki date), each overridable from the environment, and
+# COMPACT_CUTOFF, the first day a log stays hot. A purge re-ages logs as part
+# of its compact, so both writers read the window from here: two copies of the
+# 90 could drift and age logs at a different cutoff than the nightly compact.
+compact_settings() {
+  : "${UPDATES_FILE:?compact_settings: UPDATES_FILE must be set first}"
+  ARCHIVE_FILE="${ARCHIVE_FILE:-$(dirname "$UPDATES_FILE")/updates-archive.json}"
+  LOG_HOT_DAYS="${LOG_HOT_DAYS:-90}"
+  TODAY="${TODAY:-$(TZ="Europe/Helsinki" date +%Y-%m-%d)}"
+  COMPACT_CUTOFF="$(hot_cutoff "$TODAY" "$LOG_HOT_DAYS")" || return 1
+}
 
 # hot_cutoff <today YYYY-MM-DD> <days>
 # First day that stays in the hot file. Both callers share this so a purge and
@@ -23,21 +42,21 @@ hot_cutoff() {
 # An empty <cutoff> archives nothing: no string sorts below "", so every log —
 # undated ones included — stays in the hot file.
 # <archive_src> that is "" or missing is treated as {entries:[]}. One that exists
-# but is not {entries:[...]} fails the compact: production writes the archive by
+# but is not {entries:[...]} (is_updates_json) fails the compact: production writes the archive by
 # in-place cp, so an interrupted run can leave it torn, and treating that as
 # empty would overwrite every archived log with only tonight's newly aged ones.
 compact_updates_json() {
   local hot_src="$1" arch_src="$2" hot_dst="$3" arch_dst="$4" cutoff="$5"
   local arch_for_jq empty_arch="" combined=""
   if [[ -n "$arch_src" && -e "$arch_src" ]]; then
-    if ! jq -e 'type == "object" and ((.entries | type) == "array")' "$arch_src" >/dev/null 2>&1; then
+    if ! is_updates_json "$arch_src"; then
       echo "compact: $arch_src is not a valid {entries:[...]} archive — refusing to compact (it may hold archived history)" >&2
       return 1
     fi
     arch_for_jq="$arch_src"
   else
     empty_arch="$(mktemp)" || return 1
-    printf '%s\n' '{"entries":[]}' > "$empty_arch"
+    printf '%s\n' "$EMPTY_ARCHIVE_JSON" > "$empty_arch"
     arch_for_jq="$empty_arch"
   fi
   combined="$(mktemp)" || { rm -f "$empty_arch"; return 1; }
@@ -103,11 +122,7 @@ compact_updates_json() {
 #      stripped and stats written but every log stays in the hot file
 #   *  failed: see stderr. Never loses a log (install order below).
 #
-# Install order is archive first, then hot. The archive write only adds rows
-# and is idempotent (unique_by(log_key)), so if the hot install fails after it
-# the aged logs just sit in both files until the next compact, and the client's
-# loadArchive dedupes them. Hot first would strip them from updates.json before
-# the archive held them, losing them for good if the archive install then failed.
+# Installs through install_compacted (archive first, then hot; see there).
 # An existing archive that cannot be parsed or written is a failure, not the
 # degraded path: it may hold history that a hot-only rewrite would stop counting.
 compact_and_install() {
@@ -120,7 +135,7 @@ compact_and_install() {
 
   local split=1
   if [[ ! -f "$arch" ]]; then
-    if ! printf '%s\n' '{"entries":[]}' > "$arch" 2>/dev/null; then
+    if ! printf '%s\n' "$EMPTY_ARCHIVE_JSON" > "$arch" 2>/dev/null; then
       echo "compact: cannot create $arch — stripping commits, leaving logs in the hot file" >&2
       split=0
     fi
@@ -142,19 +157,38 @@ compact_and_install() {
     return 3
   fi
 
+  local rc=0
   if ! compact_updates_json "$hot" "$arch" "$hot_tmp" "$arch_tmp" "$cutoff"; then
-    rm -f "$hot_tmp" "$arch_tmp"
-    return 1
+    rc=1
+  elif ! install_compacted compact "$hot_tmp" "$arch_tmp" "$hot" "$arch"; then
+    rc=1
   fi
+  rm -f "$hot_tmp" "$arch_tmp"
+  return "$rc"
+}
+
+# install_compacted <label> <hot_tmp> <arch_tmp> <hot> <arch>
+#
+# Installs a compact_updates_json output pair, archive first, then hot. The one
+# place that order is written; compact_and_install and mase-fi-purge-private
+# both install through here. <label> prefixes the stderr lines.
+#
+# Why archive first: a compact's archive write only adds rows and is idempotent
+# (unique_by(log_key)), so if the hot install fails after it the aged logs sit
+# in both files until the next run, and the client's loadArchive dedupes them.
+# Hot first would strip them from updates.json before the archive held them,
+# losing them for good if the archive install then failed. A purge's archive
+# write only removes rows, so the same failure leaves the purged rows in the
+# hot file until the next run, which removes them again. A missing <arch> is
+# created; one that cannot be written fails, never a hot-only install.
+install_compacted() {
+  local label="$1" hot_tmp="$2" arch_tmp="$3" hot="$4" arch="$5"
   if ! write_updates_json "$arch_tmp" "$arch"; then
-    echo "compact: archive install failed ($arch) — $hot left untouched" >&2
-    rm -f "$hot_tmp" "$arch_tmp"
+    echo "$label: archive install failed ($arch) — $hot left untouched" >&2
     return 1
   fi
   if ! write_updates_json "$hot_tmp" "$hot"; then
-    echo "compact: archive updated but hot install failed ($hot) — aged logs stay in both files until the next compact" >&2
-    rm -f "$hot_tmp" "$arch_tmp"
+    echo "$label: archive updated but hot install failed ($hot) — rows this run moved or removed are still in the hot file until the next run" >&2
     return 1
   fi
-  rm -f "$hot_tmp" "$arch_tmp"
 }

@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup(dir));
 
-// source updates-compact.sh and call compact_updates_json
+// source updates-compact.sh (after updates-write.sh, its is_updates_json) and call compact_updates_json
 /**
  * @param {string} hot
  * @param {string} arch
@@ -37,7 +37,7 @@ afterEach(() => cleanup(dir));
 function compactViaShell(hot, arch, hotOut, archOut, cutoff) {
   const script = `
     set -e
-    source "${join(SCRIPTS_DIR, 'updates-compact.sh')}"
+    source "${join(SCRIPTS_DIR, 'updates-write.sh')}"; source "${join(SCRIPTS_DIR, 'updates-compact.sh')}"
     compact_updates_json "$1" "$2" "$3" "$4" "$5"
   `;
   return spawnSync('bash', ['-c', script, '--', hot, arch, hotOut, archOut, cutoff], {
@@ -177,7 +177,7 @@ describe('compact_updates_json — refuses an archive it cannot parse (finding #
 describe('hot_cutoff', () => {
   it('is today minus the retention window, in Helsinki', () => {
     const r = spawnSync('bash', ['-c', `
-      source "${join(SCRIPTS_DIR, 'updates-compact.sh')}"
+      source "${join(SCRIPTS_DIR, 'updates-write.sh')}"; source "${join(SCRIPTS_DIR, 'updates-compact.sh')}"
       hot_cutoff "$1" "$2"
     `, '--', '2026-10-11', '90'], { encoding: 'utf8' });
     expect(r.status).toBe(0);
