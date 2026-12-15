@@ -49,7 +49,7 @@ export function makeData(n, perDay = 30, extra = []) {
   for (let i = 0; i < n; i++) {
     const day = String(1 + Math.floor(i / perDay)).padStart(2, '0');
     const min = String(i % perDay).padStart(2, '0');
-    entries.push({ channel: 'activity', category: 'log', date: `2026-06-${day}T10:${min}`, nick: 'git', text: 'commit ' + i, projectSlug: undefined, projectChannel: undefined, seq: i });
+    entries.push({ channel: 'activity', category: 'log', date: `2026-06-${day}T10:${min}`, nick: 'git', text: 'commit ' + i, projectRef: undefined, projectChannel: undefined, seq: i });
   }
   return appData({ entries: [...entries, ...extra] });
 }

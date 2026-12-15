@@ -1,6 +1,6 @@
 // Lazy-load archived log entries into an already-normalized data object
 /** @import { AppData, Entry, RawEntry } from './types.js' */
-import { buildSlugToChannel, isRawEntry, normalizeEntry } from './data-normalize.js';
+import { buildRefToChannel, isRawEntry, normalizeEntry } from './data-normalize.js';
 import { fetchJson } from './fetch-json.js';
 import { compareEntries } from './entry-order.js';
 
@@ -12,7 +12,7 @@ const ARCHIVE_URL = '/updates-archive.json';
 const inflight = new WeakMap();
 
 /** @param {Entry} e */
-const entryKey = (e) => `${e.date}\0${e.projectSlug || ''}\0${e.text}`;
+const entryKey = (e) => `${e.date}\0${e.projectRef || ''}\0${e.text}`;
 
 // The archive holds only logs, but a stray non-log row must not merge — it would
 // surface in #home or a project channel. Malformed rows (isRawEntry) are dropped
@@ -23,15 +23,15 @@ const entryKey = (e) => `${e.date}\0${e.projectSlug || ''}\0${e.text}`;
 // re-sorts it by unique_by(log_key) — and nothing here can recover it.
 /**
  * @param {unknown[]} rawEntries
- * @param {Map<string, string>} slugToChannel
+ * @param {Map<string, string>} refToChannel
  * @param {number} seqBase
  * @returns {Entry[]}
  */
-function normalizeArchivedLogs(rawEntries, slugToChannel, seqBase) {
+function normalizeArchivedLogs(rawEntries, refToChannel, seqBase) {
   // A log row always routes (category fallback → activity), so normalizeEntry never returns null here.
   return /** @type {Entry[]} */ (rawEntries
     .filter((e) => isRawEntry(e) && e.category === 'log')
-    .map((e, i) => normalizeEntry(/** @type {RawEntry} */ (e), slugToChannel, seqBase + i)));
+    .map((e, i) => normalizeEntry(/** @type {RawEntry} */ (e), refToChannel, seqBase + i)));
 }
 
 /** One past the largest seq in memory (0 when empty). @param {Entry[]} entries */
@@ -48,7 +48,7 @@ async function fetchAndMerge(data) {
     // A payload without an entries array is a failure, not an empty merge:
     // marking it loaded would drop stats.archivedLogs from the totals.
     if (!Array.isArray(raw?.entries)) throw new Error(ARCHIVE_URL + ' has no entries array');
-    const archived = normalizeArchivedLogs(/** @type {unknown[]} */ (raw.entries), buildSlugToChannel(data.projects), nextSeq(data.entries));
+    const archived = normalizeArchivedLogs(/** @type {unknown[]} */ (raw.entries), buildRefToChannel(data.projects), nextSeq(data.entries));
     const seen = new Set(data.entries.map(entryKey));
     const extra = archived.filter((e) => !seen.has(entryKey(e)));
     if (extra.length) {

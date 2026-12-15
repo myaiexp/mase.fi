@@ -1,7 +1,7 @@
 // All-history entry and commit aggregates behind the pinned cards
 /** @import { AppData, Entry, Project } from './types.js' */
 import { dayOf, entryNow, parseEntryDate, utcDayStart } from './dates.js';
-import { entrySlug } from './data-normalize.js';
+import { buildRefToChannel, projectRefKey } from './data-normalize.js';
 import { compareEntries } from './entry-order.js';
 
 /**
@@ -96,11 +96,13 @@ function logRange(data, first, last) {
 /**
  * All-history commit count for one project channel, by the same cut rule as
  * allHistoryLogs: the channel's log rows in memory, plus archivedByProject's
- * compact-time count of archived rows when the archive is not merged. Archive
- * keys are raw entry.project strings, slugged by entrySlug and matched against
- * the normalized project's routing slug (project.slug) the way normalizeEntry
- * routes rows. A compact from before archivedByProject existed falls back to
- * its commitsByProject snapshot, keyed by slug, then by channel.
+ * compact-time count of archived rows when the archive is not merged. A compact
+ * from before archivedByProject existed falls back to its commitsByProject
+ * snapshot of all logs. Both maps are keyed by raw entry.project refs, so a key
+ * counts for the project it resolves to through buildRefToChannel — the
+ * routing normalizeEntry gives the same rows once they load — and every key
+ * that resolves here is summed (a slug-stamped and an alias-stamped key are
+ * distinct rows).
  * @param {Project} project
  * @param {AppData} data
  * @returns {number}
@@ -108,16 +110,17 @@ function logRange(data, first, last) {
 export function commitsForProject(project, data) {
   const inMemory = data.entries.filter((e) => e.channel === project.channel && e.category === 'log').length;
   if (data.archiveLoaded) return inMemory;
-  const archived = data.stats.archivedByProject;
-  if (archived) {
-    let total = inMemory;
-    for (const [key, n] of Object.entries(archived)) {
-      if (entrySlug(key) === project.slug && Number.isFinite(n)) total += n;
+  const refToChannel = buildRefToChannel(data.projects);
+  /** @param {Record<string, number> | undefined} counts @returns {number | undefined} */
+  const routedCount = (counts) => {
+    if (!counts) return undefined;
+    let total;
+    for (const [ref, n] of Object.entries(counts)) {
+      if (Number.isFinite(n) && refToChannel.get(projectRefKey(ref)) === project.channel) total = (total || 0) + n;
     }
     return total;
-  }
-  const byProject = data.stats.commitsByProject;
-  if (Number.isFinite(byProject?.[project.slug])) return /** @type {Record<string, number>} */ (byProject)[project.slug];
-  if (Number.isFinite(byProject?.[project.channel])) return /** @type {Record<string, number>} */ (byProject)[project.channel];
-  return inMemory;
+  };
+  const archived = data.stats.archivedByProject;
+  if (archived) return inMemory + (routedCount(archived) || 0);
+  return routedCount(data.stats.commitsByProject) ?? inMemory;
 }

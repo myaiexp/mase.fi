@@ -21,7 +21,7 @@ function buildItems(row, font) {
   /** @type {(RichInlineItem & { kind?: string })[]} */
   const items = [];
   const text = row.dataset.raw || '';
-  const project = row.dataset.projectSlug || '';
+  const project = row.dataset.projectRef || '';
 
   if (project) {
     items.push({ kind: 'chip', text: '#' + project, font, break: 'never', extraWidth: CHIP_GAP_PX });
@@ -68,10 +68,10 @@ function renderFragment(parent, frag, items, chipTarget) {
  */
 function renderFallback(msg, row) {
   msg.textContent = '';
-  if (row.dataset.projectSlug) {
+  if (row.dataset.projectRef) {
     const pill = document.createElement('span');
     pill.className = 'proj-pill';
-    pill.textContent = '#' + row.dataset.projectSlug;
+    pill.textContent = '#' + row.dataset.projectRef;
     if (row.dataset.targetChannel) pill.dataset.targetChannel = row.dataset.targetChannel;
     msg.appendChild(pill);
   }

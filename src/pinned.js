@@ -98,7 +98,7 @@ function pinnedHome(data) {
   // Every dynamic value (date slices + project) is escapeHtml'd; the accent span
   // is a static wrapper.
   const lastStr = last
-    ? `${escapeHtml(dayOf(last.date))} \xb7 ${escapeHtml(timeOf(last.date))} \xb7 <span class="accent">${escapeHtml(last.projectSlug || '—')}</span>`
+    ? `${escapeHtml(dayOf(last.date))} \xb7 ${escapeHtml(timeOf(last.date))} \xb7 <span class="accent">${escapeHtml(last.projectRef || '—')}</span>`
     : '—';
   return pinCard({
     meta: [['modes', '+ntr'], ['users', '1'], ['since', since]],

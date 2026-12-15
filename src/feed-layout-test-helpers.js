@@ -12,7 +12,7 @@ export function makeRow({ raw = '', project = '', target = '', feature = false }
   row.className = 'feed-row';
   if (feature) row.classList.add('cat-feature');
   if (raw) row.dataset.raw = raw;
-  if (project) row.dataset.projectSlug = project;
+  if (project) row.dataset.projectRef = project;
   if (target) row.dataset.targetChannel = target;
   const msg = document.createElement('span');
   msg.className = 'msg';

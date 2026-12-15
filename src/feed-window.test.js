@@ -94,15 +94,15 @@ describe('renderFeed chip navigation', () => {
   /** @type {typeof import('./feed-layout.js').layoutRow} */
   let layoutRow;
 
-  /** @param {{ projectSlug?: string, projectChannel?: string, text?: string }} fields @returns {Entry} */
-  function chipEntry({ projectSlug, projectChannel, text = 'commit' }) {
+  /** @param {{ projectRef?: string, projectChannel?: string, text?: string }} fields @returns {Entry} */
+  function chipEntry({ projectRef, projectChannel, text = 'commit' }) {
     return {
       channel: 'activity',
       category: 'log',
       date: '2026-06-01T10:00',
       nick: 'git',
       text,
-      projectSlug,
+      projectRef,
       projectChannel,
       seq: 0,
     };
@@ -123,7 +123,7 @@ describe('renderFeed chip navigation', () => {
 
   it('navigates to the mapped channel when a data-target-channel chip is clicked', () => {
     const navigate = vi.fn();
-    renderFeed('activity', makeData(0, 30, [chipEntry({ projectSlug: 'explorer', projectChannel: 'explorer' })]), { immediate: true, navigate });
+    renderFeed('activity', makeData(0, 30, [chipEntry({ projectRef: 'explorer', projectChannel: 'explorer' })]), { immediate: true, navigate });
     materializePills();
 
     const pill = document.querySelector('.proj-pill[data-target-channel]');
@@ -136,7 +136,7 @@ describe('renderFeed chip navigation', () => {
 
   it('does not navigate when an unmapped pill (no data-target-channel) is clicked', () => {
     const navigate = vi.fn();
-    renderFeed('activity', makeData(0, 30, [chipEntry({ projectSlug: 'secret-tool' })]), { immediate: true, navigate });
+    renderFeed('activity', makeData(0, 30, [chipEntry({ projectRef: 'secret-tool' })]), { immediate: true, navigate });
     materializePills();
 
     const pill = document.querySelector('.proj-pill');
@@ -148,7 +148,7 @@ describe('renderFeed chip navigation', () => {
 
   it('does not stack click listeners across re-renders of the same feed', () => {
     const navigate = vi.fn();
-    const data = makeData(0, 30, [chipEntry({ projectSlug: 'explorer', projectChannel: 'explorer' })]);
+    const data = makeData(0, 30, [chipEntry({ projectRef: 'explorer', projectChannel: 'explorer' })]);
     renderFeed('activity', data, { immediate: true, navigate });
     materializePills();
     renderFeed('activity', data, { immediate: true, navigate });

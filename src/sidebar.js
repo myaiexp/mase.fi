@@ -30,12 +30,13 @@ function chanRow(c) {
  * @returns {(c: Channel) => boolean}
  */
 function projectsWithEntries(entries) {
-  const keys = new Set();
+  // projectChannel is the resolved route (normalizeEntry), so it alone decides:
+  // a ref that equals some project's slug may still route to another channel.
+  const routed = new Set();
   for (const e of entries || []) {
-    if (e.projectChannel) keys.add('ch:' + e.projectChannel);
-    if (e.projectSlug) keys.add('slug:' + e.projectSlug);
+    if (e.projectChannel) routed.add(e.projectChannel);
   }
-  return (c) => keys.has('ch:' + c.id) || (!!c.project?.slug && keys.has('slug:' + c.project.slug));
+  return (c) => routed.has(c.id);
 }
 
 /**

@@ -18,14 +18,15 @@ export function isRawProject(p) {
 
 /**
  * A project's routing slug: a non-empty string `slug`, otherwise `channel`,
- * lowercased. Entries reference a project by this value, matched
- * case-insensitively.
+ * lowercased. The primary key buildRefToChannel files the project under; an
+ * entry's project ref may equally be the channel alias, so never compare a ref
+ * to this directly — resolve the ref through buildRefToChannel.
  * @param {Pick<RawProject, 'slug' | 'channel'>} p
  * @returns {string}
  */
 export function projectSlug(p) {
   // A truthy non-string slug (1, true) must not win `||`: the typeof check
-  // would then return '' and buildSlugToChannel would drop the project, so
+  // would then return '' and buildRefToChannel would drop the project, so
   // its entries miss the channel and fall through to the category route.
   const slug = typeof p.slug === 'string' ? p.slug : '';
   const raw = slug || p.channel;
@@ -33,60 +34,63 @@ export function projectSlug(p) {
 }
 
 /**
- * An entry's project slug: its raw `project` string lowercased, '' when absent.
- * The entry-side half of the match projectSlug sets up — normalizeEntry and the
- * archive-count keys (commitsForProject) both resolve through it.
+ * The lookup key for a raw `project` reference (an entry's `project`, or a
+ * stats key that counts entries by it): lowercased, '' when absent. A ref is
+ * whatever the writer stamped — a project's slug or its channel name — and
+ * resolves to a channel through buildRefToChannel.
  * @param {string | null | undefined} project
  * @returns {string}
  */
-export function entrySlug(project) {
+export function projectRefKey(project) {
   return (project || '').toLowerCase();
 }
 
-/** Build the entry-slug → channel lookup over (raw or normalized) projects.
- *  The slug is the primary key. When channel differs, it is a second key,
+/** Build the project-ref → channel lookup over (raw or normalized) projects.
+ *  Each project's slug (projectSlug) is its primary key. When channel differs, it is a second key,
  *  unless some project's slug already owns that string — the slug owner wins
  *  and the alias is skipped rather than stealing the other channel.
  *  @param {Pick<RawProject, 'slug' | 'channel'>[] | null | undefined} projects
  *  @returns {Map<string, string>} */
-export function buildSlugToChannel(projects) {
+export function buildRefToChannel(projects) {
   /** @type {Map<string, string>} */
-  const slugToChannel = new Map();
+  const refToChannel = new Map();
   const list = projects || [];
   for (const p of list) {
     const slug = projectSlug(p);
-    if (slug) slugToChannel.set(slug, p.channel);
+    if (slug) refToChannel.set(slug, p.channel);
   }
   for (const p of list) {
     const channelKey = typeof p.channel === 'string' ? p.channel.toLowerCase() : '';
-    if (channelKey && !slugToChannel.has(channelKey)) {
-      slugToChannel.set(channelKey, p.channel);
+    if (channelKey && !refToChannel.has(channelKey)) {
+      refToChannel.set(channelKey, p.channel);
     }
   }
-  return slugToChannel;
+  return refToChannel;
 }
 
 /**
  * Pick a nick for an entry based on category.
  * - log → 'git' (commit firehose)
- * - anything else with a project → the project slug: #home reads as a
+ * - anything else with a project → the project ref: #home reads as a
  *   per-project standup (each project "speaks" its own colour-coded line; nick
  *   colours are name-hashed), and a project channel's daily summaries and
  *   feature entries all speak as that project.
  * - project-less → 'mase'.
  * @param {string | undefined} category
- * @param {string | undefined} slug
+ * @param {string | undefined} ref
  * @returns {string}
  */
-export function pickNick(category, slug) {
+export function pickNick(category, ref) {
   if (category === 'log') return 'git';
-  return slug || 'mase';
+  return ref || 'mase';
 }
 
 /**
  * Normalize one raw entry into the UI shape:
- *   - projectSlug:    the raw `project` lowercased (a string, not a project object)
- *   - projectChannel: the sidebar channel that slug maps to, or undefined — the
+ *   - projectRef:     the raw `project` lowercased (projectRefKey) — the slug
+ *                     or channel alias the writer stamped, not necessarily the
+ *                     project's `slug`
+ *   - projectChannel: the channel that ref resolves to, or undefined — the
  *                     target of the feed's clickable #project chip
  *   - channel:        where the row routes — projectChannel, else the category
  *                     fallback (daily→home, log→activity)
@@ -96,13 +100,13 @@ export function pickNick(category, slug) {
  * shape is built — the hot path and the archive merge both call it, so archived
  * rows can't drift.
  * @param {RawEntry} e
- * @param {Map<string, string>} slugToChannel
+ * @param {Map<string, string>} refToChannel
  * @param {number} seq
  * @returns {Entry | null}
  */
-export function normalizeEntry(e, slugToChannel, seq) {
-  const slug = entrySlug(e.project);
-  const projectChannel = slugToChannel.get(slug);
+export function normalizeEntry(e, refToChannel, seq) {
+  const ref = projectRefKey(e.project);
+  const projectChannel = refToChannel.get(ref);
   const channel = projectChannel
     || (e.category === 'daily' ? 'home' : e.category === 'log' ? 'activity' : null);
   if (!channel) return null;
@@ -110,9 +114,9 @@ export function normalizeEntry(e, slugToChannel, seq) {
     channel,
     category: e.category,
     date: normalizeDate(e.date),
-    nick: pickNick(e.category, slug),
+    nick: pickNick(e.category, ref),
     text: e.text || e.summary || '',
-    projectSlug: slug || undefined,
+    projectRef: ref || undefined,
     projectChannel,
     seq,
   };

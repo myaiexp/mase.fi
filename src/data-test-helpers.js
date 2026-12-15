@@ -5,7 +5,7 @@ import { emptyData } from './empty-data.js';
 /** @import { AppData, Entry, Project, Stats } from './types.js' */
 /** @typedef {Omit<Partial<AppData>, 'projects' | 'entries' | 'stats'> & { projects?: Partial<Project>[], entries?: Partial<Entry>[], stats?: Stats }} AppDataInit */
 
-// A normalized entry as produced by fetchData(): { channel, category, date, nick, text, projectSlug? }.
+// A normalized entry as produced by fetchData(): { channel, category, date, nick, text, projectRef? }.
 /**
  * @param {string} category
  * @param {string} channel
@@ -19,7 +19,7 @@ export function entry(category, channel, extra = {}) {
     date: '2026-01-01T00:00',
     nick: category === 'log' ? 'git' : 'mase',
     text: 't',
-    projectSlug: undefined,
+    projectRef: undefined,
     projectChannel: undefined,
     seq: 0,
     ...extra,

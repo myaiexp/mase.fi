@@ -54,7 +54,7 @@ describe('sidebar and tabs', () => {
     // projectsWithEntries), so diet-app needs one to get a row.
     const data = appData({
       projects,
-      entries: [{ channel: 'diet-app', category: undefined, date: '', nick: '', text: '', projectChannel: 'diet-app', projectSlug: 'diet-app', seq: 0 }],
+      entries: [{ channel: 'diet-app', category: undefined, date: '', nick: '', text: '', projectChannel: 'diet-app', projectRef: 'diet-app', seq: 0 }],
     });
     buildRegistry(data);
     renderChanlist(data, () => {});

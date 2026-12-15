@@ -24,13 +24,15 @@ describe('sidebar hides empty projects', () => {
   const data = appData({
     projects: [
       { channel: 'routed', slug: 'routed', heat: 0.5 },
-      { channel: 'by-slug', slug: 'byslug', heat: 0.5 },
+      { channel: 'by-alias', slug: 'alias-slug', heat: 0.5 },
+      // Shares 'routed' as its slug; normalizeEntry sends the rows to 'routed'.
+      { channel: 'shadowed', slug: 'routed', heat: 0 },
       { channel: 'empty', slug: 'empty', heat: 0 },
     ],
     entries: [
-      entry('daily', 'routed', { projectSlug: 'routed', projectChannel: 'routed' }),
-      // A row carrying the slug but no projectChannel still counts for the project.
-      entry('log', 'activity', { projectSlug: 'byslug' }),
+      entry('daily', 'routed', { projectRef: 'routed', projectChannel: 'routed' }),
+      // Stamped with the channel name, not the slug: listed by where it routes.
+      entry('log', 'activity', { projectRef: 'by-alias', projectChannel: 'by-alias' }),
       entry('daily', 'home'),
     ],
   });
@@ -41,8 +43,8 @@ describe('sidebar hides empty projects', () => {
     renderChanlist(data, () => {});
   });
 
-  it('lists projects with any loaded entry, by projectChannel or slug', () => {
-    expect(sidebarIds()).toEqual(['home', 'activity', 'routed', 'by-slug']);
+  it('lists a project only when a loaded entry routes to its channel', () => {
+    expect(sidebarIds()).toEqual(['home', 'activity', 'routed', 'by-alias']);
   });
 
   it('keeps the empty project in the registry and the tab bar', () => {

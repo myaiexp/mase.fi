@@ -132,7 +132,7 @@ describe('renderFeed archive lazy-load', () => {
 // land in the hot file. Finding #13254.
 describe('renderFeed when archived rows sort among the materialized rows', () => {
   /** @param {string} date @param {string} text @returns {Entry} */
-  const hotRow = (date, text) => ({ channel: 'activity', category: 'log', date, nick: 'git', text, projectSlug: undefined, projectChannel: undefined, seq: 0 });
+  const hotRow = (date, text) => ({ channel: 'activity', category: 'log', date, nick: 'git', text, projectRef: undefined, projectChannel: undefined, seq: 0 });
   /** @param {...[string, string]} rows */
   const stubArchive = (...rows) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,

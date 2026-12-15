@@ -40,15 +40,15 @@ describe('loadArchive', () => {
     const data = appData({
       projects: [{ name: 'Helm', channel: 'helm', slug: 'helm' }],
       entries: [
-        entry('log', 'activity', { date: '2026-08-20T10:00', text: 'already-hot', projectSlug: 'helm' }),
-        entry('log', 'activity', { date: '2026-09-01T10:00', text: 'recent', projectSlug: 'helm' }),
+        entry('log', 'activity', { date: '2026-08-20T10:00', text: 'already-hot', projectRef: 'helm' }),
+        entry('log', 'activity', { date: '2026-09-01T10:00', text: 'recent', projectRef: 'helm' }),
       ],
       hasArchive: true,
     });
     await loadArchive(data);
     expect(data.archiveLoaded).toBe(true);
     expect(data.entries.map((e) => e.text)).toEqual(['ancient', 'already-hot', 'recent']);
-    expect(data.entries[0]).toMatchObject({ category: 'log', nick: 'git', projectSlug: 'helm' });
+    expect(data.entries[0]).toMatchObject({ category: 'log', nick: 'git', projectRef: 'helm' });
   });
 
   // A failed load must not set archiveLoaded: logStats (behind both pinned cards)
@@ -119,10 +119,10 @@ describe('loadArchive', () => {
     });
     await loadArchive(data);
     const [mapped, unmapped, bare] = data.entries;
-    expect(mapped).toMatchObject({ channel: 'exp', projectChannel: 'exp', projectSlug: 'explorer', nick: 'git', category: 'log' });
-    expect(unmapped).toMatchObject({ channel: 'activity', projectSlug: 'secret-tool' });
+    expect(mapped).toMatchObject({ channel: 'exp', projectChannel: 'exp', projectRef: 'explorer', nick: 'git', category: 'log' });
+    expect(unmapped).toMatchObject({ channel: 'activity', projectRef: 'secret-tool' });
     expect(unmapped.projectChannel).toBeUndefined();
-    expect(bare).toMatchObject({ channel: 'activity', projectSlug: undefined, text: 'no-project' });
+    expect(bare).toMatchObject({ channel: 'activity', projectRef: undefined, text: 'no-project' });
     expect(entriesFor('activity', data)).toHaveLength(3);
   });
 

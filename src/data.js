@@ -3,7 +3,7 @@
 import { projectLink } from './project-link.js';
 import { entryNow, parseEntryDate } from './dates.js';
 import { fetchDemos, raceTimeout, DEMOS_GRACE_MS } from './data-demos.js';
-import { buildSlugToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlug } from './data-normalize.js';
+import { buildRefToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlug } from './data-normalize.js';
 import { fetchJson } from './fetch-json.js';
 import { compareEntries } from './entry-order.js';
 import { emptyData } from './empty-data.js';
@@ -38,7 +38,7 @@ function withPendingDemos(data, demoFields) {
  *
  * The real /updates.json carries a different shape — see docs/content-pipeline.md — so we map here.
  *  - entry.category → category
- *  - entry.project → channel / projectSlug / projectChannel (a non-empty string slug, otherwise channel)
+ *  - entry.project → projectRef (lowercased) → projectChannel / channel via buildRefToChannel
  *  - entry.text || entry.summary → text
  *  - project.heat is computed from last-30d entry count, normalized 0..1
  *  - project.links is synthesized from the raw project.url (http(s) or same-origin only)
@@ -66,8 +66,8 @@ export async function fetchData() {
     const skipped = projectRows.length - rawProjects.length + entryRows.length - rawEntries.length;
     if (skipped) console.warn(`fetchData: skipped ${skipped} malformed row(s) in ${SOURCE_URL}`);
 
-    const slugToChannel = buildSlugToChannel(rawProjects);
-    const entries = normalizeEntries(rawEntries, slugToChannel);
+    const refToChannel = buildRefToChannel(rawProjects);
+    const entries = normalizeEntries(rawEntries, refToChannel);
     const { counts, lastActivity } = aggregateActivity(entries);
     const projects = normalizeProjects(rawProjects, counts, lastActivity);
     const stats = normalizeStats(raw.stats);
@@ -181,14 +181,14 @@ function normalizeProjects(rawProjects, counts, lastActivity) {
  * index), drop unroutable entries, and sort ascending by compareEntries. Entries keep the project's
  * own `channel`; the #activity firehose re-selects all `log` entries separately in
  * entriesFor(), so there's no duplication to strip here.
- * Pure over (rawEntries, slugToChannel).
+ * Pure over (rawEntries, refToChannel).
  * @param {RawEntry[]} rawEntries
- * @param {Map<string, string>} slugToChannel
+ * @param {Map<string, string>} refToChannel
  * @returns {Entry[]}
  */
-function normalizeEntries(rawEntries, slugToChannel) {
+function normalizeEntries(rawEntries, refToChannel) {
   return rawEntries
-    .map((e, i) => normalizeEntry(e, slugToChannel, i))
+    .map((e, i) => normalizeEntry(e, refToChannel, i))
     .filter((e) => e !== null)
     .sort(compareEntries);
 }

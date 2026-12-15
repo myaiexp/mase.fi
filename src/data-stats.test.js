@@ -136,15 +136,18 @@ describe('commitsForProject', () => {
   ];
   const project = proj({ slug: 'helm-app', channel: 'helm' });
 
-  it('reads commitsByProject by slug first', () => {
-    const data = appData({ entries: hot(), stats: { commitsByProject: { 'helm-app': 42, helm: 7 } } });
-    expect(commitsForProject(project, data)).toBe(42);
+  // Snapshot keys are raw entry.project strings: a slug-stamped and an
+  // alias-stamped key are distinct rows of the same project, so both count.
+  it('sums every commitsByProject key that routes to the project', () => {
+    const data = appData({ projects: [project], entries: hot(), stats: { commitsByProject: { 'helm-app': 42, helm: 7, other: 5 } } });
+    expect(commitsForProject(project, data)).toBe(49);
   });
 
-  it('falls back to the channel key when the slug has no count', () => {
-    const data = appData({ entries: hot(), stats: { commitsByProject: { helm: 7 } } });
+  it('counts a channel-stamped snapshot key', () => {
+    const data = appData({ projects: [project], entries: hot(), stats: { commitsByProject: { helm: 7 } } });
     expect(commitsForProject(project, data)).toBe(7);
-    expect(commitsForProject(proj({ channel: 'helm' }), data)).toBe(7);
+    const bare = proj({ channel: 'helm' });
+    expect(commitsForProject(bare, { ...data, projects: [bare] })).toBe(7);
   });
 
   it('counts the project channel log rows in memory without a stat', () => {
@@ -152,10 +155,11 @@ describe('commitsForProject', () => {
   });
 
   it('ignores non-numeric counts and inherited keys', () => {
-    const data = appData({ entries: hot(), stats: /** @type {any} */ ({ commitsByProject: { 'helm-app': 'x', helm: null } }) /* bad counts on purpose */ });
+    const data = appData({ projects: [project], entries: hot(), stats: /** @type {any} */ ({ commitsByProject: { 'helm-app': 'x', helm: null } }) /* bad counts on purpose */ });
     expect(commitsForProject(project, data)).toBe(2);
-    const inherited = appData({ entries: hot(), stats: { commitsByProject: {} } });
-    expect(commitsForProject(proj({ slug: 'constructor', channel: 'toString' }), inherited)).toBe(0);
+    const odd = proj({ slug: 'constructor', channel: 'toString' });
+    const inherited = appData({ projects: [odd], entries: hot(), stats: { commitsByProject: {} } });
+    expect(commitsForProject(odd, inherited)).toBe(0);
   });
 });
 
@@ -171,32 +175,44 @@ describe('commitsForProject — live between compacts (idea #4713)', () => {
   const project = proj({ slug: 'helm', channel: 'helm' });
 
   it('adds the archived count to the project log rows in memory', () => {
-    const data = appData({ entries: hot(), stats: { archivedByProject: { helm: 40 }, commitsByProject: { helm: 42 } } });
+    const data = appData({ projects: [project], entries: hot(), stats: { archivedByProject: { helm: 40 }, commitsByProject: { helm: 42 } } });
     expect(commitsForProject(project, data)).toBe(43);
   });
 
   it('matches archive keys case-insensitively against the routing slug', () => {
-    const data = appData({ entries: hot(), stats: { archivedByProject: { Helm: 10, helm: 5, other: 9 } } });
+    const data = appData({ projects: [project], entries: hot(), stats: { archivedByProject: { Helm: 10, helm: 5, other: 9 } } });
     expect(commitsForProject(project, data)).toBe(18);
   });
 
-  it('routes by slug, not channel, when the project has its own slug', () => {
-    const data = appData({ entries: hot(), stats: { archivedByProject: { 'helm-app': 10, helm: 99 } } });
-    expect(commitsForProject(proj({ slug: 'helm-app', channel: 'helm' }), data)).toBe(13);
+  // normalizeEntry routes a row stamped with the channel name to the project, so
+  // once the archive merges those rows count in memory; before the merge their
+  // archived count must already be included, or the total jumps on scroll-up.
+  it('counts archive keys stamped with the channel alias', () => {
+    const own = proj({ slug: 'helm-app', channel: 'helm' });
+    const data = appData({ projects: [own], entries: hot(), stats: { archivedByProject: { 'helm-app': 10, helm: 99 } } });
+    expect(commitsForProject(own, data)).toBe(112);
+  });
+
+  it('leaves an alias key to the project whose slug owns it', () => {
+    const own = proj({ slug: 'helm-app', channel: 'helm' });
+    const legacy = proj({ slug: 'helm', channel: 'helm-legacy' });
+    const data = appData({ projects: [own, legacy], entries: hot(), stats: { archivedByProject: { 'helm-app': 10, helm: 99 } } });
+    expect(commitsForProject(own, data)).toBe(13);
+    expect(commitsForProject(legacy, data)).toBe(99);
   });
 
   it('counts only memory once the archive is merged', () => {
-    const data = appData({ entries: hot(), archiveLoaded: true, stats: { archivedByProject: { helm: 40 } } });
+    const data = appData({ projects: [project], entries: hot(), archiveLoaded: true, stats: { archivedByProject: { helm: 40 } } });
     expect(commitsForProject(project, data)).toBe(3);
   });
 
   it('treats a project absent from the archive as zero archived', () => {
-    const data = appData({ entries: hot(), stats: { archivedByProject: {} } });
+    const data = appData({ projects: [project], entries: hot(), stats: { archivedByProject: {} } });
     expect(commitsForProject(project, data)).toBe(3);
   });
 
   it('ignores non-numeric archived counts', () => {
-    const data = appData({ entries: hot(), stats: /** @type {any} */ ({ archivedByProject: { helm: 'x', HELM: 2 } }) /* bad count on purpose */ });
+    const data = appData({ projects: [project], entries: hot(), stats: /** @type {any} */ ({ archivedByProject: { helm: 'x', HELM: 2 } }) /* bad count on purpose */ });
     expect(commitsForProject(project, data)).toBe(5);
   });
 });

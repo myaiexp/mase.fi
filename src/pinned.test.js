@@ -65,8 +65,8 @@ describe('renderPinned — home', () => {
       stats: {},
       projects: [{ channel: 'explorer' }, { channel: 'porssi' }],
       entries: [
-        logEntry({ date: '2026-01-01T08:00', projectSlug: 'explorer' }),
-        logEntry({ date: '2026-03-20T09:00', projectSlug: 'porssi' }), // newest → last push
+        logEntry({ date: '2026-01-01T08:00', projectRef: 'explorer' }),
+        logEntry({ date: '2026-03-20T09:00', projectRef: 'porssi' }), // newest → last push
       ],
     };
     renderPinned('home', appData(data));
@@ -93,10 +93,10 @@ describe('renderPinned — home', () => {
     const since = () => $('.ch-meta:nth-child(3)', pinnedEl()).textContent;
     renderPinned('home', appData({
       stats: { logFirst: '2026-03-05' }, projects: [],
-      entries: [logEntry({ date: '2026-08-01T08:00', projectSlug: 'x' })],
+      entries: [logEntry({ date: '2026-08-01T08:00', projectRef: 'x' })],
     }));
     expect(since()).toBe('since2026-03');
-    renderPinned('home', appData({ stats: {}, projects: [], entries: [logEntry({ date: '2026-08-01T08:00', projectSlug: 'x' })] }));
+    renderPinned('home', appData({ stats: {}, projects: [], entries: [logEntry({ date: '2026-08-01T08:00', projectRef: 'x' })] }));
     expect(since()).toBe('since2026-08');
     renderPinned('home', appData({ projects: [], entries: [], stats: {} }));
     expect(since()).toBe('since—');
@@ -106,7 +106,7 @@ describe('renderPinned — home', () => {
     const data = {
       stats: {},
       projects: [{ channel: 'x' }],
-      entries: [logEntry({ date: '2026-05-01T08:00', projectSlug: '<script>alert(1)</script>' })],
+      entries: [logEntry({ date: '2026-05-01T08:00', projectRef: '<script>alert(1)</script>' })],
     };
     renderPinned('home', appData(data));
     expect(pinnedEl().querySelector('script')).toBeNull();
@@ -121,7 +121,7 @@ describe('renderPinned — home', () => {
     const data = {
       stats: {},
       projects: [],
-      entries: [logEntry({ date: '<s>day</s>T<u/>xy', projectSlug: 'x' })],
+      entries: [logEntry({ date: '<s>day</s>T<u/>xy', projectRef: 'x' })],
     };
     renderPinned('home', appData(data));
     expect(pinnedEl().querySelector('s')).toBeNull();

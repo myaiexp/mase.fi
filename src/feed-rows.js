@@ -49,10 +49,10 @@ function populateRow(row, e, channelId) {
 
   row.replaceChildren(ts, nick, msg);
   row.dataset.raw = e.text;
-  if (channelId === 'activity' && e.projectSlug) {
-    row.dataset.projectSlug = e.projectSlug;
+  if (channelId === 'activity' && e.projectRef) {
+    row.dataset.projectRef = e.projectRef;
     // Mapped chips are real links into the sidebar's channel list; unmapped
-    // chips (slugs without a sidebar channel) render as labels. feed-layout
+    // chips (refs that resolve to no channel) render as labels. feed-layout
     // reads this to pick the right styling and click affordance.
     if (e.projectChannel) row.dataset.targetChannel = e.projectChannel;
   }

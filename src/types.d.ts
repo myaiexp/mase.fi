@@ -30,7 +30,7 @@ export interface Entry {
   date: string;
   nick: string;
   text: string;
-  projectSlug: string | undefined;
+  projectRef: string | undefined;
   projectChannel: string | undefined;
   /** The row's index in its source file; orders same-date rows (compareEntries). */
   seq: number;
