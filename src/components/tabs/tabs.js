@@ -188,7 +188,7 @@ class BaseTabs extends HTMLElement {
 customElements.define('base-tabs', BaseTabs);
 
 // <base-tab> is a simple container; the parent <base-tabs> owns all display
-// logic (show/hide via _applyActive), so no connection-time work is needed here.
+// logic (show/hide via #applyActive), so no connection-time work is needed here.
 class BaseTab extends HTMLElement {
   static observedAttributes = ['label', 'active', 'disabled'];
 

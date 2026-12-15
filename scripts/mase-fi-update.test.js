@@ -192,6 +192,18 @@ describe('mase-fi-update — per-project feed embargo', () => {
     expect(readFileSync(file, 'utf8')).toBe(before);
   });
 
+  it('refuses, within HELM_TIMEOUT, when helm never answers', () => {
+    seed(existing);
+    const before = readFileSync(file, 'utf8');
+    const HELM_BIN = writeHelmStub(dir, { hanging: ['p'] });
+    const started = Date.now();
+    const r = update(['p', 'a new thing'], { HELM_BIN, HELM_TIMEOUT: '1' });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/cannot check the feed embargo/);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+  }, 40_000);
+
   it('refuses when the helm CLI is missing', () => {
     seed(existing);
     const before = readFileSync(file, 'utf8');

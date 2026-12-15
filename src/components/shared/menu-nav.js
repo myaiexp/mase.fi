@@ -1,8 +1,8 @@
 // Shared keyboard highlight stepping for overlay menus (wrap + skip disabled)
 
 // Steps `idx` by `direction` (+1/-1) and wraps around the ends of a list of
-// `len` items. Shared by base-select and base-context-menu so the off-by-one
-// edge handling lives in one tested place. Callers guarantee len > 0; an
+// `len` items. Called by base-select, base-dropdown and nextEnabledIndex below,
+// so the off-by-one edge handling lives in one tested place. Callers guarantee len > 0; an
 // initial idx of -1 (nothing highlighted) lands on the first/last item.
 /**
  * @param {number} idx

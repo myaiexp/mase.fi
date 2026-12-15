@@ -3,7 +3,7 @@
 #
 # The daily-summary pipeline summarizes each multi-commit project-day with one
 # `claude -p --model sonnet` call. `claude -p` is the full Claude Code CLI, so
-# even trimmed (see generate_summary in mase-fi-daily-summary) each call carries
+# even trimmed (see generate_summary in daily-summary-generate.sh) each call carries
 # some ambient context of its own beyond the summary prompt, plus cache
 # write/read behaviour that depends on run spacing. So this tool measures both:
 #
@@ -16,7 +16,7 @@
 #
 # Days come from the `log` entries (hot updates.json + the archive), grouped by
 # date and project the way the pipeline groups them. The prompt is read from
-# daily-summary-prompt.txt, the file mase-fi-daily-summary uses.
+# daily-summary-prompt.txt, the file generate_summary (daily-summary-generate.sh) reads.
 #
 # Usage: estimate-backfill-tokens.py [--sample N] [--calib N] [--no-empirical]
 
@@ -40,7 +40,7 @@ SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 ARCHIVE = os.environ.get(
     "ARCHIVE_FILE", os.path.join(os.path.dirname(UPDATES), "updates-archive.json")
 )
-# Same trimming flags as generate_summary in mase-fi-daily-summary — keep in step.
+# Same trimming flags as generate_summary in daily-summary-generate.sh — keep in step.
 CLAUDE_FLAGS = ["--model", "sonnet", "--tools", "", "--setting-sources", "",
                 "--strict-mcp-config", "--effort", "low"]
 

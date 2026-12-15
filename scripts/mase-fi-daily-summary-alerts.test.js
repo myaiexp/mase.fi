@@ -235,6 +235,20 @@ describe('mase-fi-daily-summary — notify transport', () => {
     expect(r.stderr).toMatch(/notify failed \(non-fatal\)/);
   });
 
+  it('gives up on a notify command that never returns after NOTIFY_TIMEOUT', () => {
+    seedSkip();
+    // sleep runs as a child of the stub, not exec'd: the timeout must reach the
+    // whole process tree, as with the real mase-notify → helm → curl chain.
+    const cmd = join(dir, 'hanging-mase-notify');
+    writeFileSync(cmd, '#!/usr/bin/env bash\nsleep 30\nexit 0\n');
+    chmodSync(cmd, 0o755);
+    const started = Date.now();
+    const r = run({ NOTIFY_CMD: cmd, NOTIFY_TIMEOUT: '1', ARCHIVE_FILE: tornArchive() });
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/notify failed \(non-fatal\)/);
+  }, 40_000);
+
   it('survives a missing notify command', () => {
     seedSkip();
     const r = run({ NOTIFY_CMD: join(dir, 'does-not-exist'), ARCHIVE_FILE: tornArchive() });

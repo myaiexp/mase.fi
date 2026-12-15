@@ -190,14 +190,15 @@ export function readClaudeArgv(dir) {
 // Write an executable stub standing in for the helm CLI (HELM_BIN), which the writers
 // call as `helm project embargo <project>`. Projects named in `embargoed` get exit 3 with
 // a dated refusal, in `indefinite` exit 3 with the no-valid-date refusal, in `unknown`
-// exit 1 (helm could not answer); every other project is clear (exit 0). Each call's
-// argv is appended to `<stub>.calls`, read back with readHelmCalls.
+// exit 1 (helm could not answer), in `hanging` a 30s sleep in a child process (a helm
+// that accepted the call and never answered); every other project is clear (exit 0).
+// Each call's argv is appended to `<stub>.calls`, read back with readHelmCalls.
 /**
  * @param {string} dir
- * @param {{ embargoed?: string[], indefinite?: string[], unknown?: string[], name?: string }} [opts]
+ * @param {{ embargoed?: string[], indefinite?: string[], unknown?: string[], hanging?: string[], name?: string }} [opts]
  * @returns {string}
  */
-export function writeHelmStub(dir, { embargoed = [], indefinite = [], unknown = [], name = 'helm-stub' } = {}) {
+export function writeHelmStub(dir, { embargoed = [], indefinite = [], unknown = [], hanging = [], name = 'helm-stub' } = {}) {
   const path = join(dir, name);
   /** @type {(names: string[], body: string) => string} */
   const arm = (names, body) => (names.length ? `  ${names.join('|')}) ${body} ;;\n` : '');
@@ -207,7 +208,10 @@ case "\${3:-}" in
 ${arm(embargoed, 'echo "$3: feed embargo until 2099-01-01 (/srv/$3/.embargo)"; exit 3')}${arm(
     indefinite,
     'echo "$3: feed embargo, indefinitely — /srv/$3/.embargo has no YYYY-MM-DD date on its first non-comment line"; exit 3',
-  )}${arm(unknown, `echo "Error: cannot determine $3's feed embargo — helm is unreachable" >&2; exit 1`)}esac
+  )}${arm(unknown, `echo "Error: cannot determine $3's feed embargo — helm is unreachable" >&2; exit 1`)}${arm(
+    hanging,
+    'sleep 30; exit 0',
+  )}esac
 echo "$3: no feed embargo"
 `;
   writeFileSync(path, body);

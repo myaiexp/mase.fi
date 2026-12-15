@@ -26,6 +26,7 @@ CLAUDE_TIMEOUT="${CLAUDE_TIMEOUT:-120}"
 # sweep is still one line, a feature-packed day earns several.
 MAX_LINES="${MAX_LINES:-3}"
 NOTIFY_CMD="${NOTIFY_CMD:-mase-notify}"
+NOTIFY_TIMEOUT="${NOTIFY_TIMEOUT:-30}"
 # Run claude from a throwaway empty dir. A project checkout would auto-load that
 # repo's CLAUDE.md into the prompt. Removed in the exit trap.
 CLAUDE_CWD="$(mktemp -d)"

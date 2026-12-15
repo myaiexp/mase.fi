@@ -1,14 +1,16 @@
 # Alert + non-fatal compact wrapper sourced by mase-fi-daily-summary
 #
-# Reads the caller's NOTIFY_CMD, UPDATES_FILE, TODAY, WORK_DIR and SCRIPT_DIR.
+# Reads the caller's NOTIFY_CMD, NOTIFY_TIMEOUT, UPDATES_FILE, TODAY, WORK_DIR and SCRIPT_DIR.
 
 # Best-effort alert through `mase-notify` (helm's notify command; delivery, token
 # handling and fallbacks live there). Spawned with argv, never a shell string.
 # Isolated in a subshell so `set +e` and any failing command here can't propagate
 # into the script's `set -e`; a non-zero exit is logged to stderr, never fatal.
+# Time-boxed: on_exit calls this from the EXIT trap, so a hung notify would keep
+# the run, and the timer that starts the next one, from ever finishing.
 notify_send() (
   set +e
-  "$NOTIFY_CMD" "$1" "$2" >/dev/null 2>&1 \
+  timeout -k 5 "$NOTIFY_TIMEOUT" "$NOTIFY_CMD" "$1" "$2" >/dev/null 2>&1 \
     || echo "notify failed (non-fatal): $1" >&2
   exit 0
 )

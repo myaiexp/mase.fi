@@ -42,9 +42,10 @@ hot_cutoff() {
 # An empty <cutoff> archives nothing: no string sorts below "", so every log —
 # undated ones included — stays in the hot file.
 # <archive_src> that is "" or missing is treated as {entries:[]}. One that exists
-# but is not {entries:[...]} (is_updates_json) fails the compact: production writes the archive by
-# in-place cp, so an interrupted run can leave it torn, and treating that as
-# empty would overwrite every archived log with only tonight's newly aged ones.
+# but is not {entries:[...]} (is_updates_json) fails the compact: a torn or
+# hand-edited archive (write_updates_json's in-place fallback for a read-only dir,
+# an interrupted manual copy) still holds history, and treating it as empty would
+# overwrite every archived log with only tonight's newly aged ones.
 compact_updates_json() {
   local hot_src="$1" arch_src="$2" hot_dst="$3" arch_dst="$4" cutoff="$5"
   local arch_for_jq empty_arch="" combined=""

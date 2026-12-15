@@ -32,6 +32,9 @@ UPDATES_FILE_DEFAULT=/var/lib/mase-fi/updates.json
 # mase-fi-daily-summary: a systemd user unit and `sudo -u mase` both run without
 # ~/.local/bin on PATH. HELM_BIN overrides it for tests.
 HELM_BIN="${HELM_BIN:-/home/mase/.local/bin/helm}"
+# Seconds feed_embargo_gate waits for helm. A helm that accepts the call and never
+# answers would otherwise hang the nightly writer, and on_exit's alert with it.
+HELM_TIMEOUT="${HELM_TIMEOUT:-20}"
 
 # feed_embargo_gate <project>
 #
@@ -43,11 +46,13 @@ HELM_BIN="${HELM_BIN:-/home/mase/.local/bin/helm}"
 #
 #   Returns 0 ONLY when helm says the project is clear. 3 when it is embargoed, with
 #   helm's line (the file and its date) on stderr. 1 when the question could not be
-#   answered — helm down, missing, or too old to know the verb — because an unanswered
-#   question must not publish.
+#   answered — helm down, missing, too old to know the verb, or silent past
+#   HELM_TIMEOUT (timeout's 124/137) — because an unanswered question must not publish.
+#   timeout signals helm's whole process group, so a child still holding the
+#   $(...) pipe cannot keep the substitution open.
 feed_embargo_gate() {
   local project="$1" out rc=0
-  out="$("$HELM_BIN" project embargo "$project" 2>&1)" || rc=$?
+  out="$(timeout -k 5 "$HELM_TIMEOUT" "$HELM_BIN" project embargo "$project" 2>&1)" || rc=$?
   case "$rc" in
     0) return 0 ;;
     3) echo "Feed embargo — not written: $out" >&2
@@ -102,7 +107,7 @@ is_updates_json() {
 #
 #   Runs `<fn> [args...]` while holding the updates.json flock, after checking
 #   <target> is well-formed JSON. The one owner of ensure_updates_lock,
-#   flock -w 30 on fd 9, the in-lock jq-empty gate, and the 9>> redirect
+#   flock -w 30 on fd 9, the in-lock is_updates_json gate, and the 9>> redirect
 #   (O_APPEND, never O_TRUNC) — every writer goes through here so the timeout,
 #   the open flags, and the gate cannot drift between them.
 #
@@ -181,9 +186,10 @@ _updates_rmw() {
 #     - dir writable  -> sibling mktemp + mv (rename(2)): tearless for readers,
 #                        an nginx GET always sees the whole old or whole new file.
 #     - dir read-only -> in-place cp (needs only file-write). nginx can briefly
-#                        read a partial file during the copy. Production's store dir
-#                        (UPDATES_FILE_DEFAULT) is mase-writable, so this branch
-#                        only runs for a target someone points elsewhere.
+#                        read a partial file during the copy. Production's store
+#                        dir (UPDATES_FILE_DEFAULT) is writable, so prod takes the
+#                        rename branch; this one runs only for a target pointed at
+#                        a read-only dir.
 #
 #   Returns non-zero WITHOUT touching the target if the candidate is invalid, so a
 #   caller's `&&` chain / set -e aborts loudly instead of shipping garbage.
@@ -205,6 +211,6 @@ write_updates_json() {
     rm -f "$sib"
     return 1
   fi
-  # Fallback: directory not writable (current prod). In-place, needs only file-write.
+  # Fallback for a read-only target dir (see the docstring): in-place, needs only file-write.
   cp "$candidate" "$target"
 }
