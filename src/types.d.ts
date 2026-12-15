@@ -82,10 +82,9 @@ export interface AppData {
 
 /** One registry channel (buildRegistry in registry.js). */
 export interface Channel {
+  /** The address: hash, data-ch, the "/" token. */
   id: string;
   group: 'system' | 'projects';
-  /** The address: hash, data-ch, the "/" token. */
-  label: string;
   /** The visible heading. */
   name: string;
   topic: string;

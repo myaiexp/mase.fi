@@ -17,7 +17,7 @@ let channels = [];
 let byId = new Map();
 
 /** The ordered channel list [home, ...projects, activity]. Frozen — read-only to callers.
- *  Each entry: { id, group, label (= id, the address), name (visible heading), topic, project? }. */
+ *  Each entry: { id (the address), group, name (visible heading), topic, project? }. */
 /** @returns {readonly Channel[]} */
 export function getChannels() {
   return channels;
@@ -55,17 +55,17 @@ export function buildRegistry(data) {
   // there are no live references to keep alive and no in-place surgery needed.
   /** @type {readonly Channel[]} */
   const built = Object.freeze([
-    { id: 'home', group: /** @type {const} */ ('system'), label: 'home', name: 'home', topic: 'daily logbook \xb7 appended nightly \xb7 autoscroll on' },
+    { id: 'home', group: /** @type {const} */ ('system'), name: 'home', topic: 'daily logbook \xb7 appended nightly \xb7 autoscroll on' },
     ...data.projects.map(p => ({
-      // id and label are the address (hash, data-ch, the "/" token); name is
+      // id is the address (hash, data-ch, the "/" token); name is
       // the visible heading. Only an empty or missing name falls back, no trim,
       // the same rule as the topic below.
-      id: p.channel, group: /** @type {const} */ ('projects'), label: p.channel, name: p.name || p.channel,
+      id: p.channel, group: /** @type {const} */ ('projects'), name: p.name || p.channel,
       // A blank showcase tagline would leave the topic bar empty after the
       // separator. The name, then the channel, is still a heading.
       topic: p.description || p.name || p.channel, project: p,
     })),
-    { id: 'activity', group: /** @type {const} */ ('system'), label: 'activity', name: 'activity', topic: 'raw commit stream across all projects' },
+    { id: 'activity', group: /** @type {const} */ ('system'), name: 'activity', topic: 'raw commit stream across all projects' },
   ]);
   channels = built;
   byId = new Map(channels.map(c => [c.id, c]));

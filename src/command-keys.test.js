@@ -33,7 +33,7 @@ beforeEach(async () => {
   registry = await import('./registry.js');
   channels = await import('./channels.js');
   command = await import('./command.js');
-  setChannels(registry, [ch('home'), ch('explorer', 'explorer', 'file explorer'), ch('activity')]);
+  setChannels(registry, [ch('home'), ch('explorer', 'file explorer'), ch('activity')]);
   command.initCommand(appData());
 });
 
@@ -107,7 +107,7 @@ describe('slash then help (leftover matches must not hijack Enter/Tab)', () => {
 });
 
 describe('Tab-complete', () => {
-  it('Tab rewrites the input to "/" plus the highlighted row label', () => {
+  it('Tab rewrites the input to "/" plus the highlighted row token', () => {
     const el = type('/exp');
     press(el, 'Tab');
     expect(el.value).toBe('/explorer');

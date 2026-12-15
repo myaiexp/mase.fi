@@ -50,7 +50,7 @@ beforeEach(async () => {
 
 describe('autocomplete render', () => {
   beforeEach(() => {
-    setChannels(registry, [ch('home'), ch('explorer', 'explorer', 'file explorer'), ch('activity')]);
+    setChannels(registry, [ch('home'), ch('explorer', 'file explorer'), ch('activity')]);
     command.initCommand(appData());
   });
 
@@ -68,7 +68,7 @@ describe('autocomplete render', () => {
   });
 
   it('escapes the channel topic into the description cell', () => {
-    setChannels(registry, [ch('explorer', 'explorer', 'a <b> topic')]);
+    setChannels(registry, [ch('explorer', 'a <b> topic')]);
     type('/exp');
     expect($('.cc-desc', items()[0]).innerHTML).toBe('a &lt;b&gt; topic');
   });
@@ -78,7 +78,7 @@ describe('autocomplete render', () => {
   // the attribute (sidebar already escapeHtml's the same field).
   it('escapes channel id in data-ch so quote/angle breakout cannot inject attrs', () => {
     const hostile = 'foo" onclick=alert(1) x="<img src=x onerror=1>';
-    setChannels(registry, [ch(hostile, 'foox', 'topic')]);
+    setChannels(registry, [ch(hostile, 'topic', 'foox')]);
     type('/foo');
     const item = items()[0];
     expect(item).toBeTruthy();

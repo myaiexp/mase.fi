@@ -29,13 +29,12 @@ export function setChannels(registry, list) {
 
 /**
  * @param {string} id
- * @param {string} [label]
  * @param {string} [topic]
  * @param {string} [name]
- * @returns {Pick<Channel, 'id' | 'label' | 'name' | 'topic'>}
+ * @returns {Pick<Channel, 'id' | 'name' | 'topic'>}
  */
-export function ch(id, label = id, topic = `${id} topic`, name = label) {
-  return { id, label, name, topic };
+export function ch(id, topic = `${id} topic`, name = id) {
+  return { id, name, topic };
 }
 
 // Type into the command input and fire the input event initCommand listens for.

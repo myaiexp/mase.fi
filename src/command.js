@@ -171,7 +171,7 @@ export function initCommand(loadedData) {
         e.preventDefault();
         const m = autocomplete.selected();
         if (!m) return;
-        $cmdInput.value = '/' + m.label;
+        $cmdInput.value = '/' + m.token;
         updateMode();
         return;
       }

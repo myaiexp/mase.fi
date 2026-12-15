@@ -26,8 +26,8 @@ function ch(/** @type {string} */ id) {
 describe('registry channel name', () => {
   beforeEach(() => buildRegistry(appData({ projects })));
 
-  it('uses a non-empty project name and keeps the channel as id and label', () => {
-    expect(channelById('diet-app')).toMatchObject({ id: 'diet-app', label: 'diet-app', name: 'Ruoka' });
+  it('uses a non-empty project name and keeps the channel as the id', () => {
+    expect(channelById('diet-app')).toMatchObject({ id: 'diet-app', name: 'Ruoka' });
   });
 
   it('falls back to the channel only for an empty or missing name, without trimming', () => {

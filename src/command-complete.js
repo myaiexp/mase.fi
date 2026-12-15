@@ -9,8 +9,9 @@ import { fuzzyScore, highlightFuzzy } from './command-fuzzy.js';
 import { optionAttrs, markListbox, markHelp, setActive, collapseCombobox } from './command-aria.js';
 
 /** @typedef {{name: string, desc: string, run: () => string | string[] | null | undefined}} Command */
-/** @typedef {{kind: 'channel', id: string, label: string, name: string, topic: string, score: number}} ChannelMatch */
-/** @typedef {{kind: 'cmd', cmd: Command, label: string, desc: string, score: number}} CmdMatch */
+/** @typedef {{kind: 'channel', id: string, token: string, name: string, topic: string, score: number}} ChannelMatch */
+/** @typedef {{kind: 'cmd', cmd: Command, token: string, desc: string, score: number}} CmdMatch */
+// token is what Tab writes after "/": the channel id or the command name.
 /** @typedef {ChannelMatch | CmdMatch} Match */
 
 const HELP_HTML = `
@@ -102,7 +103,7 @@ export function createAutocomplete({
   function renderItem(m, i, q) {
     const sel = i === selection.idx ? 'selected' : '';
     if (m.kind === 'cmd') {
-      const hit = highlightFuzzy(m.label, q);
+      const hit = highlightFuzzy(m.token, q);
       return `
       <div class="cc-item is-cmd ${sel}" data-i="${i}" ${optionAttrs(i, i === selection.idx)}>
         <div class="cc-ch"><span class="slash">/</span>${hit}</div>
@@ -112,7 +113,7 @@ export function createAutocomplete({
     }
     // A heading that differs from the id shows the id too: it is what the
     // hash and "/" accept, and it explains a match the name alone doesn't.
-    const idHtml = m.name === m.label ? '' : ` <span class="cc-id">${highlightFuzzy(m.label, q)}</span>`;
+    const idHtml = m.name === m.token ? '' : ` <span class="cc-id">${highlightFuzzy(m.token, q)}</span>`;
     return `
     <div class="cc-item ${sel}" data-ch="${escapeHtml(m.id)}" data-i="${i}" ${optionAttrs(i, i === selection.idx)} style="--ch-accent:${chAccent(m.id)}">
       <div class="cc-ch"><span class="hash">#</span>${highlightFuzzy(m.name, q)}${idHtml}</div>
@@ -128,8 +129,8 @@ export function createAutocomplete({
       // Scored by the visible name and the id, so "/diet-app" and "/ruoka" both
       // reach a channel headed Ruoka.
       .map(c => ({
-        kind: /** @type {const} */ ('channel'), id: c.id, label: c.label, name: c.name, topic: c.topic,
-        score: Math.max(fuzzyScore(c.name, q), fuzzyScore(c.label, q)),
+        kind: /** @type {const} */ ('channel'), id: c.id, token: c.id, name: c.name, topic: c.topic,
+        score: Math.max(fuzzyScore(c.name, q), fuzzyScore(c.id, q)),
       }))
       .filter(x => q === '' || x.score > 0);
     // Commands stay hidden on a bare "/" — easter eggs, surfaced only on a
@@ -139,7 +140,7 @@ export function createAutocomplete({
       ? []
       : getCommands()
         .filter(cmd => cmd.name.startsWith(q))
-        .map(cmd => ({ kind: /** @type {const} */ ('cmd'), cmd, label: cmd.name, desc: cmd.desc, score: fuzzyScore(cmd.name, q) }));
+        .map(cmd => ({ kind: /** @type {const} */ ('cmd'), cmd, token: cmd.name, desc: cmd.desc, score: fuzzyScore(cmd.name, q) }));
     const matches = [...chMatches, ...cmdMatches]
       .sort((a, b) => b.score - a.score)
       .slice(0, 8);
