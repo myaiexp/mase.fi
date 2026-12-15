@@ -36,14 +36,3 @@ export function throwOn(method, error) {
     throw error;
   });
 }
-
-/**
- * Element by id; throws when missing (the test asserts it exists).
- * @param {string} id
- * @returns {HTMLElement}
- */
-export function byId(id) {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`#${id} is missing`);
-  return node;
-}

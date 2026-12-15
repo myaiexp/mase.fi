@@ -15,7 +15,7 @@ vi.mock('@chenglou/pretext/rich-inline', () => ({
 import { walkRichInlineLineRanges, materializeRichInlineLineRange } from '@chenglou/pretext/rich-inline';
 import { layoutRow } from './feed-layout.js';
 import { applySearch } from './command-search.js';
-import { $ } from './command-test-helpers.js';
+import { $ } from './dom-test-helpers.js';
 
 // One pretext fragment; itemIndex points into buildItems' list [pill?, body].
 /**
@@ -71,7 +71,7 @@ describe('applySearch on laid-out feed rows', () => {
     const hit = addRow({ raw: 'Shipped the WORLD map', lines: [[frag(0, 'Shipped the WORLD map')]] });
     const miss = addRow({ raw: 'goodbye moon', lines: [[frag(0, 'goodbye moon')]] });
     applySearch(feed, 'world');
-    expect(shape($(hit, '.msg > .line'))).toEqual(['Shipped the ', '[WORLD]', ' map']);
+    expect(shape($('.msg > .line', hit))).toEqual(['Shipped the ', '[WORLD]', ' map']);
     expect(dimmed(hit)).toBe(false);
     expect(dimmed(miss)).toBe(true);
     expect(miss.querySelector('mark')).toBeNull();
@@ -80,7 +80,7 @@ describe('applySearch on laid-out feed rows', () => {
   it('wraps every hit in a text node, with and without text before it', () => {
     const row = addRow({ raw: 'ab x ab y ab z', lines: [[frag(0, 'ab x ab y ab z')]] });
     applySearch(feed, 'ab');
-    expect(shape($(row, '.line'))).toEqual(['[ab]', ' x ', '[ab]', ' y ', '[ab]', ' z']);
+    expect(shape($('.line', row))).toEqual(['[ab]', ' x ', '[ab]', ' y ', '[ab]', ' z']);
   });
 
   it('highlights inside the pill and a gap-offset body span, leaving elements intact', () => {
@@ -91,7 +91,7 @@ describe('applySearch on laid-out feed rows', () => {
       lines: [[frag(0, '#helm'), frag(1, 'fixed the helm tabs', 4)]],
     });
     applySearch(feed, 'helm');
-    const line = $(row, '.msg > .line');
+    const line = $('.msg > .line', row);
     const [pill, body] = line.children;
     expect(line.children).toHaveLength(2);
     expect(pill.className).toBe('proj-pill');
@@ -115,7 +115,7 @@ describe('applySearch on laid-out feed rows', () => {
     expect(feed.querySelector('mark')).toBeNull();
     expect(dimmed(hit)).toBe(false);
     expect(dimmed(miss)).toBe(false);
-    const line = $(hit, '.line');
+    const line = $('.line', hit);
     expect(line.childNodes).toHaveLength(1);
     expect(line.textContent).toBe('ab x ab');
   });
@@ -125,7 +125,7 @@ describe('applySearch on laid-out feed rows', () => {
     applySearch(feed, 'ab');
     // "b x" spans the first mark's edge; it only matches once that mark is unwrapped.
     applySearch(feed, 'b x');
-    expect(shape($(row, '.line'))).toEqual(['a', '[b x]', ' ab']);
+    expect(shape($('.line', row))).toEqual(['a', '[b x]', ' ab']);
   });
 
   it('skips rows without a .msg and dims a row with no data-raw', () => {

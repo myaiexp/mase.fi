@@ -13,7 +13,7 @@ const MAX_JITTER = 14;
 // caps the DOM build + pretext relayout to this many rows per channel switch,
 // so #activity's thousands of log entries don't force a full-history layout
 // pass on every switch and every resize. Older rows lazy-load when the top
-// sentinel scrolls into view (see ensureWindow / revealOlder).
+// sentinel scrolls into view (see observeTopSentinel / revealOlder).
 const WINDOW_SIZE = 200;
 
 // One sentence per failure, so a stranger can tell it from an empty day.
@@ -22,9 +22,9 @@ const ARCHIVE_FAILED = "older history didn't load (/updates-archive.json failed)
 
 // Per-feed windowing state: the full ascending entry list for the current
 // channel, how many newest rows are materialized (always the last `shown` of
-// that list, which onWindowExhausted restores after a merge), the channel id, the
-// live top-sentinel IntersectionObserver, and whether this render's archive load
-// is in flight / settled. Reset wholesale on every renderFeed.
+// that list, which loadArchiveOrRetireSentinel restores after a merge), the
+// channel id, the live top-sentinel IntersectionObserver, and whether this
+// render's archive load is in flight / settled. Reset wholesale on every renderFeed.
 /**
  * @typedef {object} WindowState
  * @property {Entry[]} entries
@@ -55,7 +55,7 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
 
   // Render only the newest WINDOW_SIZE entries; older ones lazy-load on scroll-up.
   const shown = Math.min(WINDOW_SIZE, entries.length);
-  const { frag, rowEls } = buildRows(entries.slice(entries.length - shown), id);
+  const { frag, rowEntries } = buildRows(entries.slice(entries.length - shown), id);
 
   // The top sentinel precedes the rows and is watched by the IntersectionObserver
   // to materialize the next older batch. It exists only when older entries remain.
@@ -78,12 +78,12 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
   /** @type {WindowState} */
   const state = { entries, shown, channelId: id, io: null, data, loadingArchive: false, archiveSettled: false };
   windowState.set($feed, state);
-  if (shown < entries.length || needsArchive) ensureWindow($feed, state, sentinel);
+  if (shown < entries.length || needsArchive) observeTopSentinel($feed, state, sentinel);
   else sentinel.remove();
 
   // playJitter applies the reduced-motion policy itself.
   if (immediate) return;
-  const tail = rowEls.slice(-MAX_JITTER);
+  const tail = rowEntries.slice(-MAX_JITTER);
   // Each row is laid out again from dataset.raw at the width it has when its
   // scramble ends, then announced like any other relayout so an active search
   // (command.js) re-marks it.
@@ -95,13 +95,14 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
 
 // Watch the top sentinel; when it nears the top of the scroll viewport and older
 // entries remain, prepend the next older batch. rootMargin prefetches a batch
-// before the user hits the very top so the reveal feels seamless.
+// before the user hits the very top so the reveal feels seamless. Every call
+// creates a new observer: renderFeed disconnects the previous render's first.
 /**
  * @param {HTMLElement} $feed
  * @param {WindowState} state
  * @param {HTMLElement} sentinel
  */
-function ensureWindow($feed, state, sentinel) {
+function observeTopSentinel($feed, state, sentinel) {
   const io = new IntersectionObserver((records) => {
     if (records.some(r => r.isIntersecting)) revealOlder($feed, state, sentinel);
   }, { root: $feed, rootMargin: '300px 0px 0px 0px' });
@@ -120,7 +121,7 @@ function ensureWindow($feed, state, sentinel) {
 function revealOlder($feed, state, sentinel) {
   const { entries, shown, channelId } = state;
   if (shown >= entries.length) {
-    onWindowExhausted($feed, state, sentinel);
+    loadArchiveOrRetireSentinel($feed, state, sentinel);
     return;
   }
 
@@ -132,7 +133,7 @@ function revealOlder($feed, state, sentinel) {
   const seamDay = shown > 0 ? dayOf(entries[entries.length - shown].date) : null;
   const seamHeader = $feed.querySelector('.feed-day');
 
-  const { frag, rowEls } = buildRows(older, channelId);
+  const { frag, rowEntries } = buildRows(older, channelId);
 
   const prevHeight = $feed.scrollHeight;
   $feed.insertBefore(frag, sentinel.nextSibling);
@@ -143,24 +144,25 @@ function revealOlder($feed, state, sentinel) {
   // populateRow leaves .msg empty; wrapping grows the rows. Lay them out
   // before reading the new scrollHeight, otherwise the compensation under-shoots.
   const m = measureFeedMetrics($feed);
-  if (m && m.msgWidth > 0) for (const { row } of rowEls) layoutRow(row, m.msgWidth, m.font);
+  if (m && m.msgWidth > 0) for (const { row } of rowEntries) layoutRow(row, m.msgWidth, m.font);
   $feed.scrollTop += $feed.scrollHeight - prevHeight;
   $feed.dispatchEvent(new CustomEvent('feed:relayout'));
 
   state.shown = nextShown;
   // That was the last in-memory batch: start the archive fetch (or retire the
   // sentinel) now instead of waiting for another intersection.
-  if (nextShown >= entries.length) onWindowExhausted($feed, state, sentinel);
+  if (nextShown >= entries.length) loadArchiveOrRetireSentinel($feed, state, sentinel);
 }
 
-// Every in-memory entry is on screen. #activity asks for the archive once per
-// render; any other channel has nothing older, so the sentinel is retired.
+// Every in-memory entry is on screen. #activity fetches the archive once per
+// render and reveals what it adds; any other channel has nothing older, so the
+// sentinel is retired.
 /**
  * @param {HTMLElement} $feed
  * @param {WindowState} state
  * @param {HTMLElement} sentinel
  */
-function onWindowExhausted($feed, state, sentinel) {
+function loadArchiveOrRetireSentinel($feed, state, sentinel) {
   const { channelId, data } = state;
   if (channelId !== 'activity' || !data.hasArchive || state.archiveSettled) {
     dropSentinel(state, sentinel);

@@ -1,4 +1,5 @@
 // Shared jsdom fixtures for the <base-select> suites: build a select, reach its shadow parts
+import { $shadow } from '../../dom-test-helpers.js';
 
 /**
  * @typedef {HTMLElement & {
@@ -48,29 +49,9 @@ export function createSelect({ options = [], groups = [], placeholder = '', sear
   return el;
 }
 
-/**
- * @param {ParentNode} root
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function $(root, sel) {
-  const found = root.querySelector(sel);
-  if (!found) throw new Error(`missing element: ${sel}`);
-  return /** @type {HTMLElement} */ (found);
-}
-
-/**
- * @param {ParentNode} root
- * @param {string} sel
- * @returns {HTMLElement[]}
- */
-export function $$(root, sel) {
-  return [.../** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(sel))];
-}
-
 /** @param {HTMLElement} el */
 export function getMenu(el) {
-  return $(/** @type {ShadowRoot} */ (el.shadowRoot), '[part="menu"]');
+  return $shadow('[part="menu"]', el);
 }
 
 /**
@@ -80,7 +61,7 @@ export function getMenu(el) {
  * @returns {HTMLInputElement}
  */
 export function getTrigger(el) {
-  return /** @type {HTMLInputElement} */ ($(/** @type {ShadowRoot} */ (el.shadowRoot), '[part="trigger"]'));
+  return /** @type {HTMLInputElement} */ ($shadow('[part="trigger"]', el));
 }
 
 /** @param {HTMLElement} el */

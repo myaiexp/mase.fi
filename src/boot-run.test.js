@@ -4,7 +4,8 @@
 // completion), and a keypress must only count once the 400ms debounce has passed.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { runBoot } from './boot.js';
-import { KEY, NOW, freezeBootClock, throwOn, byId } from './boot-test-helpers.js';
+import { KEY, NOW, freezeBootClock, throwOn } from './boot-test-helpers.js';
+import { byId } from './dom-test-helpers.js';
 
 freezeBootClock();
 

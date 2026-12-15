@@ -6,6 +6,7 @@ import { fetchDemos, raceTimeout, DEMOS_GRACE_MS } from './data-demos.js';
 import { buildSlugToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlug } from './data-normalize.js';
 import { fetchJson } from './fetch-json.js';
 import { compareEntries } from './entry-order.js';
+import { emptyData } from './empty-data.js';
 export { fetchDemos };
 export { loadArchive } from './data-archive.js';
 
@@ -26,25 +27,6 @@ async function demosWithinGrace(demosPromise) {
 function withPendingDemos(data, demoFields) {
   if (demoFields.pendingDemos) data.pendingDemos = demoFields.pendingDemos;
   return data;
-}
-
-// The degraded shape, and the base the success path overrides — one literal so
-// the two fetchData branches cannot drift apart.
-/** @param {string[]} demos @returns {AppData} */
-function emptyData(demos) {
-  return {
-    meta: { server: 'irc.mase.fi', bootTime: Date.now() },
-    projects: [],
-    entries: [],
-    demos,
-    stats: {},
-    hasArchive: false,
-    archiveLoaded: false,
-    // loadFailed: /updates.json did not load, so the empty shape is a failure,
-    // not a quiet log. archiveFailed: the last loadArchive attempt failed.
-    loadFailed: false,
-    archiveFailed: false,
-  };
 }
 
 /**

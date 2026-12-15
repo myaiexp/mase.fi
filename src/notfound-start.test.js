@@ -5,7 +5,8 @@
 // separately so each rung is driven on its own.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { start } from './notfound-page.js';
-import { installNotFound, removeNotFound, byId as $, pick } from './notfound-test-helpers.js';
+import { installNotFound, removeNotFound } from './notfound-test-helpers.js';
+import { $, byId } from './dom-test-helpers.js';
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 
 /** @type {NotFoundEnv['loc']} */
@@ -46,7 +47,7 @@ function serve({ live = [], updates = null } = {}) {
 // Every request start() made, as "METHOD url", sorted: HEADs and the routes GET
 // interleave by design (they run in parallel), so only the set is stable.
 const requests = () => fetchMock.mock.calls.map(([u, o]) => `${o?.method ?? 'GET'} ${u}`).sort();
-const bigLink = () => pick('#sugg a.big');
+const bigLink = () => $('#sugg a.big');
 // Run well past the 5s countdown: a confident plan has redirected once by then.
 const runOut = () => vi.advanceTimersByTime(10_000);
 
@@ -67,9 +68,9 @@ describe('start() — the matching ladder', () => {
     await start();
     expect(requests()).toEqual(['GET /updates.json', 'HEAD /explorer', 'HEAD /explorer/operator']);
     expect(bigLink().getAttribute('href')).toBe('/explorer');
-    expect(pick('.bname', bigLink()).textContent).toBe('map explorer');
-    expect($('tailnote').hidden).toBe(false);
-    expect($('tailnote').textContent).toContain('/operator');
+    expect($('.bname', bigLink()).textContent).toBe('map explorer');
+    expect(byId('tailnote').hidden).toBe(false);
+    expect(byId('tailnote').textContent).toContain('/operator');
     vi.advanceTimersByTime(4999);
     expect(replace).not.toHaveBeenCalled();
     runOut();
@@ -83,8 +84,8 @@ describe('start() — the matching ladder', () => {
     serve({ live: ['/explorer'] });
     await start();
     expect(requests()).toEqual(['GET /updates.json', 'HEAD /explorer']);
-    expect($('phead').textContent).toBe('/explorer');
-    expect($('ptail').textContent).toBe('/x');
+    expect(byId('phead').textContent).toBe('/explorer');
+    expect(byId('ptail').textContent).toBe('/x');
     expect(bigLink().getAttribute('href')).toBe('/explorer');
   });
 
@@ -94,7 +95,7 @@ describe('start() — the matching ladder', () => {
     await start();
     expect(requests()).toEqual(['GET /updates.json', 'HEAD /exploer']);
     expect(bigLink().getAttribute('href')).toBe('/explorer');
-    expect($('tailnote').hidden).toBe(true);
+    expect(byId('tailnote').hidden).toBe(true);
     runOut();
     expect(replace).toHaveBeenCalledOnce();
     expect(replace).toHaveBeenCalledWith('/explorer');
@@ -105,7 +106,7 @@ describe('start() — the matching ladder', () => {
     serve({ updates: { projects: [EXPLORER, GAMES] } });
     await start();
     expect(bigLink().getAttribute('href')).toBe('/');
-    expect($('countbox').hidden).toBe(true);
+    expect(byId('countbox').hidden).toBe(true);
     runOut();
     expect(replace).not.toHaveBeenCalled();
   });
@@ -134,7 +135,7 @@ describe('start() — the matching ladder', () => {
     serve({ updates: { projects: [project('prospect', 'https://prospect.mase.fi', 'lead finder')] } });
     await start();
     expect(bigLink().getAttribute('href')).toBe('https://prospect.mase.fi');
-    expect(pick('.bname', bigLink()).textContent).toBe('lead finder — moved to a subdomain');
+    expect($('.bname', bigLink()).textContent).toBe('lead finder — moved to a subdomain');
     runOut();
     expect(replace).toHaveBeenCalledOnce();
     expect(replace).toHaveBeenCalledWith('https://prospect.mase.fi');
@@ -154,7 +155,7 @@ describe('start() — the matching ladder', () => {
     await start();
     expect(document.querySelector('#sugg .cand')).toBeNull();
     expect(bigLink().getAttribute('href')).toBe('/');
-    expect(pick('.bname', bigLink()).textContent).toBe('the full directory');
+    expect($('.bname', bigLink()).textContent).toBe('the full directory');
     runOut();
     expect(replace).not.toHaveBeenCalled();
     expect(hrefWrites).toEqual([]);
@@ -166,9 +167,9 @@ describe('start() — the matching ladder', () => {
     await start();
     const cands = [...document.querySelectorAll('#sugg .cand')];
     expect(cands.map((a) => a.getAttribute('href'))).toEqual(['/games', '/gems']);
-    expect(pick('.creason', cands[0]).textContent).toBe('1 char off');
+    expect($('.creason', cands[0]).textContent).toBe('1 char off');
     expect(document.querySelector('#sugg a.big')).toBeNull();
-    expect($('countbox').hidden).toBe(true);
+    expect(byId('countbox').hidden).toBe(true);
     runOut();
     expect(replace).not.toHaveBeenCalled();
     expect(hrefWrites).toEqual([]);
@@ -180,8 +181,8 @@ describe('start() — the matching ladder', () => {
     await start();
     expect(requests()).toEqual(['GET /updates.json', 'HEAD /zzqqxx', 'HEAD /zzqqxx/deep']);
     expect(bigLink().getAttribute('href')).toBe('/');
-    expect(pick('.bname', bigLink()).textContent).toBe('the full directory — 2 active projects');
-    expect($('countbox').hidden).toBe(true);
+    expect($('.bname', bigLink()).textContent).toBe('the full directory — 2 active projects');
+    expect(byId('countbox').hidden).toBe(true);
     runOut();
     expect(replace).not.toHaveBeenCalled();
   });
@@ -198,7 +199,7 @@ describe('start() — the matching ladder', () => {
     loc.pathname = '/zzqqxx';
     await start();
     expect(bigLink().getAttribute('href')).toBe('/');
-    expect(pick('.bname', bigLink()).textContent).toBe('the full directory');
+    expect($('.bname', bigLink()).textContent).toBe('the full directory');
     runOut();
     expect(replace).not.toHaveBeenCalled();
   });

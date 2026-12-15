@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
 // base-context-menu touch and pointer-type handling
 import { describe, it, expect, vi } from 'vitest';
-import {
-  installMenuHooks,
-  createMenu,
-  inShadow,
-  makeZone,
-  fireContextMenu,
-  firePointerDown,
-} from './context-menu-test-helpers.js';
+import { installMenuHooks, createMenu, makeZone, fireContextMenu, firePointerDown } from './context-menu-test-helpers.js';
+import { $shadow } from '../../dom-test-helpers.js';
 
 describe('base-context-menu touch', () => {
   installMenuHooks();
@@ -172,7 +166,7 @@ describe('base-context-menu touch', () => {
     firePointerDown(zone, 'mouse');
     fireContextMenu(zone);
     expect(cm.isOpen).toBe(true);
-    expect(inShadow(cm, '.item').textContent).toBe('sel:');
+    expect($shadow('.item', cm).textContent).toBe('sel:');
   });
 
   // 31. A keyboard-invoked menu (Menu key / Shift+F10) is not a touch gesture,

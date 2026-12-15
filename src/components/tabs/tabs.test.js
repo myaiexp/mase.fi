@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 // <base-tabs> tests: rendering, selection, keyboard nav, tab-change, ARIA panel wiring
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import {
-  createTabs,
-  shadowQ,
-  shadowAll,
-  tabButtons,
-  collectTabChanges,
-} from './tabs-test-helpers.js';
+import { createTabs, tabButtons, collectTabChanges } from './tabs-test-helpers.js';
+import { $$shadow, $shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./tabs.js');
@@ -24,7 +19,7 @@ describe('base-tabs', () => {
       { label: 'Beta' },
       { label: 'Gamma' },
     ]);
-    const bar = shadowQ(tabs, '[role="tablist"]');
+    const bar = $shadow('[role="tablist"]', tabs);
     expect(bar).toBeTruthy();
     const buttons = tabButtons(tabs);
     expect(buttons.length).toBe(3);
@@ -99,7 +94,7 @@ describe('base-tabs', () => {
       { label: 'Q' },
       { label: 'R' },
     ]);
-    const bar = shadowQ(tabs, '[role="tablist"]');
+    const bar = $shadow('[role="tablist"]', tabs);
     // Start at 0, ArrowRight => 1
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(tabs.activeIndex).toBe(1);
@@ -122,7 +117,7 @@ describe('base-tabs', () => {
       { label: 'Q', disabled: true },
       { label: 'R', disabled: true },
     ]);
-    const bar = shadowQ(tabs, '[role="tablist"]');
+    const bar = $shadow('[role="tablist"]', tabs);
     const before = tabs.activeIndex;
     const events = collectTabChanges(tabs);
 
@@ -137,7 +132,7 @@ describe('base-tabs', () => {
       { label: 'P' },
       { label: 'Q' },
     ]);
-    const bar = shadowQ(tabs, '[role="tablist"]');
+    const bar = $shadow('[role="tablist"]', tabs);
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     const events = collectTabChanges(tabs);
 
@@ -192,7 +187,7 @@ describe('base-tabs ARIA panel wiring', () => {
       { label: 'Alpha' },
       { label: 'Beta' },
     ]);
-    const buttons = shadowAll(tabs, '[role="tab"]');
+    const buttons = $$shadow('[role="tab"]', tabs);
     expect(buttons).toHaveLength(2);
     buttons.forEach((btn, i) => {
       const panelId = btn.getAttribute('aria-controls');
@@ -208,13 +203,13 @@ describe('base-tabs ARIA panel wiring', () => {
     const { tabs, tabEls } = createTabs([{ label: 'Alpha' }, { label: 'Beta' }]);
     tabEls[0].id = 'custom-panel';
     tabs._updateTabs();
-    const btn = shadowQ(tabs, '[role="tab"]');
+    const btn = $shadow('[role="tab"]', tabs);
     expect(tabEls[0].id).toBe('custom-panel');
     expect(btn.getAttribute('aria-controls')).toBe('custom-panel');
     expect(tabEls[0].getAttribute('aria-labelledby')).toBe(btn.id);
     const buttonId = btn.id;
     tabs._updateTabs();
-    const again = shadowQ(tabs, '[role="tab"]');
+    const again = $shadow('[role="tab"]', tabs);
     expect(again.id).toBe(buttonId);
     expect(tabEls[0].getAttribute('aria-labelledby')).toBe(buttonId);
   });

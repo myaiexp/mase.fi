@@ -1,4 +1,5 @@
 // Shared jsdom mount and query helpers for the <base-dropdown> test files
+import { $, $shadow } from '../../dom-test-helpers.js';
 
 /**
  * @typedef {HTMLElement & { open: () => void, close: () => void, readonly isOpen: boolean }} DropdownEl
@@ -40,45 +41,14 @@ export function createDropdown({ items = [], triggerText = 'Open' } = {}) {
   return el;
 }
 
-/**
- * Light-DOM query that throws when the element is missing.
- * @param {ParentNode} root
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function q(root, sel) {
-  const found = root.querySelector(sel);
-  if (!found) throw new Error(`${sel} missing`);
-  return /** @type {HTMLElement} */ (found);
-}
-
-/**
- * @param {ParentNode} root
- * @param {string} sel
- * @returns {HTMLElement[]}
- */
-export function qa(root, sel) {
-  return /** @type {HTMLElement[]} */ ([...root.querySelectorAll(sel)]);
-}
-
-/**
- * Shadow-DOM query that throws when the element is missing.
- * @param {Element} host
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function sq(host, sel) {
-  return q(/** @type {ShadowRoot} */ (host.shadowRoot), sel);
-}
-
 /** @param {Element} el */
 export function menuOf(el) {
-  return sq(el, '[part="menu"]');
+  return $shadow('[part="menu"]', el);
 }
 
 /** @param {Element} el */
 export function getTrigger(el) {
-  return q(el, '[slot="trigger"]');
+  return $('[slot="trigger"]', el);
 }
 
 /**
@@ -91,18 +61,4 @@ export function collectSelects(el) {
   const received = [];
   el.addEventListener('select', (e) => received.push(/** @type {CustomEvent} */ (e).detail));
   return received;
-}
-
-/**
- * Give an element a fixed getBoundingClientRect.
- * @param {HTMLElement} el
- * @param {{ top: number, bottom: number, left: number, right: number, width: number, height: number }} rect
- */
-export function stubRect(el, rect) {
-  el.getBoundingClientRect = () => /** @type {DOMRect} */ (/** @type {unknown} */ (rect));
-}
-
-/** @param {HTMLElement} el */
-export function unstubRect(el) {
-  delete (/** @type {Partial<HTMLElement>} */ (el).getBoundingClientRect);
 }

@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 // <base-dropdown> keyboard navigation: Tab close, arrow focus movement and wrapping
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import {
-  createDropdown,
-  getTrigger,
-  q,
-  qa,
-  menuOf,
-} from './dropdown-test-helpers.js';
+import { createDropdown, getTrigger, menuOf } from './dropdown-test-helpers.js';
+import { $, $$ } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./dropdown.js');
@@ -28,7 +23,7 @@ describe('base-dropdown keyboard', () => {
     getTrigger(el).click();
     expect(el.isOpen).toBe(true);
 
-    const item = q(el, 'base-dropdown-item');
+    const item = $('base-dropdown-item', el);
     expect(document.activeElement).toBe(item);
     const press = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
     item.dispatchEvent(press);
@@ -47,7 +42,7 @@ describe('base-dropdown keyboard', () => {
     });
     getTrigger(el).click();
 
-    const items = qa(el, 'base-dropdown-item');
+    const items = $$('base-dropdown-item', el);
     expect(document.activeElement).toBe(items[0]);
 
     items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
@@ -63,7 +58,7 @@ describe('base-dropdown keyboard', () => {
     });
     getTrigger(el).click();
 
-    const items = qa(el, 'base-dropdown-item');
+    const items = $$('base-dropdown-item', el);
     items[1].focus();
     items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(document.activeElement).toBe(items[0]);
@@ -78,7 +73,7 @@ describe('base-dropdown keyboard', () => {
     });
     getTrigger(el).click();
 
-    const items = qa(el, 'base-dropdown-item');
+    const items = $$('base-dropdown-item', el);
     items[1].focus();
     items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement).toBe(items[0]);
@@ -93,7 +88,7 @@ describe('base-dropdown keyboard', () => {
     });
     getTrigger(el).click();
 
-    const items = qa(el, 'base-dropdown-item');
+    const items = $$('base-dropdown-item', el);
     expect(document.activeElement).toBe(items[0]);
     items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(document.activeElement).toBe(items[1]);
@@ -109,7 +104,7 @@ describe('base-dropdown keyboard', () => {
     });
     getTrigger(el).click();
 
-    const items = qa(el, 'base-dropdown-item');
+    const items = $$('base-dropdown-item', el);
     // Enabled set is [A, C] — ArrowDown from A skips the disabled B.
     items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement).toBe(items[2]);

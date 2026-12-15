@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Option edits after <base-select> connects: disabled, value, action, and label.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getTrigger, getOptions, $ } from './select-test-helpers.js';
+import { createSelect, getTrigger, getOptions } from './select-test-helpers.js';
+import { $ } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -20,7 +21,7 @@ describe('base-select live option edits', () => {
       { value: 'a', label: 'Alpha' },
       { value: 'b', label: 'Beta' },
     ] });
-    $(el, 'base-option').setAttribute('disabled', '');
+    $('base-option', el).setAttribute('disabled', '');
     await flushObserver();
 
     getTrigger(el).click();
@@ -34,7 +35,7 @@ describe('base-select live option edits', () => {
 
   it('commits a value attribute changed after connect', async () => {
     const el = createSelect({ options: [{ value: 'a', label: 'Alpha' }] });
-    $(el, 'base-option').setAttribute('value', 'b');
+    $('base-option', el).setAttribute('value', 'b');
     await flushObserver();
 
     getTrigger(el).click();
@@ -44,10 +45,10 @@ describe('base-select live option edits', () => {
 
   it('shows an action button added after connect', async () => {
     const el = createSelect({ options: [{ value: 'a', label: 'Alpha' }] });
-    $(el, 'base-option').setAttribute('action', '');
+    $('base-option', el).setAttribute('action', '');
     await flushObserver();
 
-    const btn = $(getOptions(el)[0], '.action-btn');
+    const btn = $('.action-btn', getOptions(el)[0]);
     expect(btn).not.toBeNull();
     /** @type {unknown[]} */
     const received = [];
@@ -59,7 +60,7 @@ describe('base-select live option edits', () => {
   it('updates the closed trigger when a selected option\'s text changes', async () => {
     const el = createSelect({ value: 'a', options: [{ value: 'a', label: 'Alpha' }] });
     expect(getTrigger(el).textContent).toBe('Alpha');
-    $(el, 'base-option').textContent = 'Beta';
+    $('base-option', el).textContent = 'Beta';
     await flushObserver();
     expect(getTrigger(el).textContent).toBe('Beta');
   });

@@ -72,16 +72,16 @@ function dayHeader(date) {
 
 // Build day-separated feed rows for `entries` (ascending) into a fragment. A
 // day header is emitted whenever the calendar day changes within the batch.
-// Returns the fragment plus row descriptors (for jitter / targeted relayout).
+// Returns the fragment plus one { row, entry } pair per row (for jitter / targeted relayout).
 /**
  * @param {Entry[]} entries
  * @param {string} channelId
- * @returns {{ frag: DocumentFragment, rowEls: { row: HTMLElement, entry: Entry }[] }}
+ * @returns {{ frag: DocumentFragment, rowEntries: { row: HTMLElement, entry: Entry }[] }}
  */
 export function buildRows(entries, channelId) {
   const frag = document.createDocumentFragment();
   /** @type {{ row: HTMLElement, entry: Entry }[]} */
-  const rowEls = [];
+  const rowEntries = [];
   /** @type {string | null} */
   let lastDay = null;
   for (const e of entries) {
@@ -94,7 +94,7 @@ export function buildRows(entries, channelId) {
     row.className = 'feed-row cat-' + e.category;
     populateRow(row, e, channelId);
     frag.appendChild(row);
-    rowEls.push({ row, entry: e });
+    rowEntries.push({ row, entry: e });
   }
-  return { frag, rowEls };
+  return { frag, rowEntries };
 }

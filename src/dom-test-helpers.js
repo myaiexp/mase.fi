@@ -1,4 +1,5 @@
-// Typed DOM lookups for jsdom tests: a missing element throws, never returns null
+// Typed DOM lookups and geometry stubs for jsdom tests: a missing element throws, never returns null
+// Every lookup takes the selector first and the scope second, like querySelector on a root.
 
 /**
  * The first match for `sel` under `root`. A miss throws with the selector, which
@@ -24,6 +25,17 @@ export function $$(sel, root = document) {
 }
 
 /**
+ * The element with id `id`; throws when the document has none.
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+export function byId(id) {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`no element has id ${id}`);
+  return el;
+}
+
+/**
  * A custom element's open shadow root. Throws when it has none, which in these
  * tests means the element never upgraded.
  * @param {Element} el
@@ -32,4 +44,44 @@ export function $$(sel, root = document) {
 export function shadow(el) {
   if (!el.shadowRoot) throw new Error(`<${el.localName}> has no shadow root`);
   return el.shadowRoot;
+}
+
+/**
+ * The first match for `sel` inside `host`'s shadow root; throws on a miss.
+ * @param {string} sel
+ * @param {Element} host
+ * @returns {HTMLElement}
+ */
+export function $shadow(sel, host) {
+  return $(sel, shadow(host));
+}
+
+/**
+ * Every match for `sel` inside `host`'s shadow root, as an array.
+ * @param {string} sel
+ * @param {Element} host
+ * @returns {HTMLElement[]}
+ */
+export function $$shadow(sel, host) {
+  return $$(sel, shadow(host));
+}
+
+/**
+ * Give `el` a fixed getBoundingClientRect. Unnamed sides default to a 100×40 box
+ * at the given top, so a test names only the edges its maths reads.
+ * @param {HTMLElement} el
+ * @param {Partial<Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right' | 'width' | 'height'>>} rect
+ */
+export function stubRect(el, rect) {
+  const { top = 0, left = 0, width = 100, height = 40 } = rect;
+  const full = { top, left, width, height, bottom: top + height, right: left + width, ...rect };
+  el.getBoundingClientRect = () => ({ ...full, x: full.left, y: full.top, toJSON: () => full });
+}
+
+/**
+ * Drop stubRect's own-property override so the prototype method is visible again.
+ * @param {HTMLElement} el
+ */
+export function unstubRect(el) {
+  Reflect.deleteProperty(el, 'getBoundingClientRect');
 }

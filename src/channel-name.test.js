@@ -6,7 +6,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { buildRegistry, channelById } from './registry.js';
 import { renderChanlist } from './sidebar.js';
 import { createAutocomplete } from './command-complete.js';
-import { proj, appData } from './channels-test-helpers.js';
+import { proj } from './channels-test-helpers.js';
+import { appData } from './data-test-helpers.js';
 
 const projects = [
   proj({ name: 'Ruoka', channel: 'diet-app' }),
@@ -23,7 +24,7 @@ function ch(/** @type {string} */ id) {
 }
 
 describe('registry channel name', () => {
-  beforeEach(() => buildRegistry(appData(projects)));
+  beforeEach(() => buildRegistry(appData({ projects })));
 
   it('uses a non-empty project name and keeps the channel as id and label', () => {
     expect(channelById('diet-app')).toMatchObject({ id: 'diet-app', label: 'diet-app', name: 'Ruoka' });
@@ -51,7 +52,8 @@ describe('sidebar and tabs', () => {
     }
     // The sidebar lists only projects with a loaded entry (sidebar.js
     // projectsWithEntries), so diet-app needs one to get a row.
-    const data = appData(projects, {
+    const data = appData({
+      projects,
       entries: [{ channel: 'diet-app', category: undefined, date: '', nick: '', text: '', projectChannel: 'diet-app', projectSlug: 'diet-app', seq: 0 }],
     });
     buildRegistry(data);
@@ -81,7 +83,7 @@ describe('autocomplete', () => {
     const $input = document.createElement('input');
     $popup = document.createElement('div');
     document.body.append($input, $popup);
-    buildRegistry(appData(projects));
+    buildRegistry(appData({ projects }));
     ac = createAutocomplete({ getCommands: () => [], formatRelativeActivity: () => '', onChoose: vi.fn() });
     ac.bind($input, $popup);
   });

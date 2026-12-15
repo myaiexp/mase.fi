@@ -22,7 +22,7 @@ import {
 } from '@chenglou/pretext/rich-inline';
 import { layoutRow } from './feed-layout.js';
 import { makeRow, setNormalPath } from './feed-layout-test-helpers.js';
-import { q } from './feed-test-helpers.js';
+import { $ } from './dom-test-helpers.js';
 
 const FONT = '13px monospace';
 
@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('layoutRow — normal (pretext) path', () => {
   it('renders a flat list of .line spans with proj-pill and bare-text fragments, no star on feature rows', () => {
     const row = makeRow({ raw: 'shipped a thing', project: 'explorer', target: '/explorer', feature: true });
-    const msg = q(row, '.msg');
+    const msg = $('.msg', row);
     msg.textContent = 'stale content'; // proves replaceChildren() wipes prior content
     document.body.appendChild(row);
 
@@ -49,7 +49,7 @@ describe('layoutRow — normal (pretext) path', () => {
     const lines = msg.querySelectorAll('.line');
     expect(lines.length).toBe(1);
 
-    const pill = q(msg, '.line .proj-pill');
+    const pill = $('.line .proj-pill', msg);
     expect(pill).not.toBeNull();
     expect(pill.textContent).toBe('#explorer');
     expect(pill.dataset.targetChannel).toBe('/explorer');
@@ -69,7 +69,7 @@ describe('layoutRow — normal (pretext) path', () => {
 
   it('renders a gapBefore fragment as a span with margin-left', () => {
     const row = makeRow({ raw: 'body text', project: 'explorer' });
-    const msg = q(row, '.msg');
+    const msg = $('.msg', row);
     document.body.appendChild(row);
 
     // itemIndex 1 = body item: not a pill (no '#'), gapBefore>0 -> span
@@ -77,7 +77,7 @@ describe('layoutRow — normal (pretext) path', () => {
 
     layoutRow(row, 300, FONT);
 
-    const span = q(msg, '.line span');
+    const span = $('.line span', msg);
     expect(span).not.toBeNull();
     expect(span.className).toBe(''); // not a proj-pill
     expect(span.textContent).toBe('body');
@@ -86,21 +86,21 @@ describe('layoutRow — normal (pretext) path', () => {
 
   it('omits data-target-channel on the pill when the row has no target', () => {
     const row = makeRow({ raw: 'no target', project: 'explorer' });
-    const msg = q(row, '.msg');
+    const msg = $('.msg', row);
     document.body.appendChild(row);
 
     setNormalPath([[{ itemIndex: 0, text: '#explorer', gapBefore: 0 }]]);
 
     layoutRow(row, 300, FONT);
 
-    const pill = q(msg, '.proj-pill');
+    const pill = $('.proj-pill', msg);
     expect(pill).not.toBeNull();
     expect(pill.dataset.targetChannel).toBeUndefined();
   });
 
   it('emits one .line span per range the walker yields', () => {
     const row = makeRow({ raw: 'two lines', project: 'explorer' });
-    const msg = q(row, '.msg');
+    const msg = $('.msg', row);
     document.body.appendChild(row);
 
     setNormalPath([
@@ -119,12 +119,12 @@ describe('layoutRow — zero/negative-width fallback (pretext not invoked)', () 
   for (const width of [0, -10, NaN, undefined]) {
     it(`renders plain-text fallback at width=${String(width)} without calling pretext`, () => {
       const row = makeRow({ raw: 'fallback body', project: 'explorer', target: '/explorer', feature: true });
-      const msg = q(row, '.msg');
+      const msg = $('.msg', row);
       document.body.appendChild(row);
 
       layoutRow(row, /** @type {number} */ (width), FONT); // undefined width on purpose
 
-      const pill = q(msg, '.proj-pill');
+      const pill = $('.proj-pill', msg);
       expect(pill).not.toBeNull();
       expect(pill.textContent).toBe('#explorer');
       expect(pill.dataset.targetChannel).toBe('/explorer');
@@ -140,7 +140,7 @@ describe('layoutRow — zero/negative-width fallback (pretext not invoked)', () 
 
   it('omits the pill when the row has no project', () => {
     const row = makeRow({ raw: 'plain line' });
-    const msg = q(row, '.msg');
+    const msg = $('.msg', row);
     document.body.appendChild(row);
 
     layoutRow(row, 0, FONT);
@@ -157,7 +157,7 @@ describe('layoutRow — pretext-throws fallback (caught -> renderFallback)', () 
     });
 
     const row = makeRow({ raw: 'caught body', project: 'explorer' });
-    const msg = q(row, '.msg');
+    const msg = $('.msg', row);
     document.body.appendChild(row);
 
     expect(() => layoutRow(row, 300, FONT)).not.toThrow();
@@ -167,7 +167,7 @@ describe('layoutRow — pretext-throws fallback (caught -> renderFallback)', () 
     expect(walkRichInlineLineRanges).not.toHaveBeenCalled();
     expect(materializeRichInlineLineRange).not.toHaveBeenCalled();
 
-    const pill = q(msg, '.proj-pill');
+    const pill = $('.proj-pill', msg);
     expect(pill).not.toBeNull();
     expect(pill.textContent).toBe('#explorer');
     expect(msg.textContent).toContain('caught body');
@@ -188,7 +188,7 @@ describe('layoutRow — early returns', () => {
 
   it('clears .msg and skips pretext when there is no text to lay out', () => {
     const row = makeRow(); // no project, no raw -> only an empty body item
-    const msg = q(row, '.msg');
+    const msg = $('.msg', row);
     msg.textContent = 'leftover';
     document.body.appendChild(row);
 

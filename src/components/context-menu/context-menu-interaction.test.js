@@ -1,15 +1,8 @@
 // @vitest-environment jsdom
 // base-context-menu click, keyboard, close triggers and listener cleanup
 import { describe, it, expect, vi } from 'vitest';
-import {
-  installMenuHooks,
-  createMenu,
-  menuOf,
-  inShadow,
-  makeZone,
-  makeSampleItems,
-  fireContextMenu,
-} from './context-menu-test-helpers.js';
+import { installMenuHooks, createMenu, menuOf, makeZone, makeSampleItems, fireContextMenu } from './context-menu-test-helpers.js';
+import { $shadow, shadow } from '../../dom-test-helpers.js';
 
 describe('base-context-menu interaction', () => {
   installMenuHooks();
@@ -66,12 +59,12 @@ describe('base-context-menu interaction', () => {
 
     // First ArrowDown: highlight A (index 0)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    let highlighted = inShadow(cm, '.item.highlighted');
+    let highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('A');
 
     // Second ArrowDown: skip separator and disabled, highlight C (index 3)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    highlighted = inShadow(cm, '.item.highlighted');
+    highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('C');
   });
 
@@ -87,12 +80,12 @@ describe('base-context-menu interaction', () => {
 
     // ArrowUp from -1 wraps to end: highlight C (index 3)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    let highlighted = inShadow(cm, '.item.highlighted');
+    let highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('C');
 
     // Another ArrowUp: skip disabled and separator, highlight A (index 0)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    highlighted = inShadow(cm, '.item.highlighted');
+    highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('A');
   });
 
@@ -108,7 +101,7 @@ describe('base-context-menu interaction', () => {
     ]);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-    expect(/** @type {ShadowRoot} */ (cm.shadowRoot).querySelector('.item.highlighted')).toBeNull();
+    expect(shadow(cm).querySelector('.item.highlighted')).toBeNull();
 
     // With no highlight, Enter has nothing to run and the menu stays up.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

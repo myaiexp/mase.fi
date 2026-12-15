@@ -1,5 +1,6 @@
 // Shared setup for the base-context-menu test files
 import { beforeAll, afterEach, vi } from 'vitest';
+import { $shadow } from '../../dom-test-helpers.js';
 
 /** @import { MenuItem, ZoneOptions } from './context-menu.js' */
 /**
@@ -56,20 +57,7 @@ export function makeZone() {
  * @returns {HTMLElement}
  */
 export function menuOf(cm) {
-  const menu = /** @type {ShadowRoot} */ (cm.shadowRoot).querySelector('[part="menu"]');
-  if (!menu) throw new Error('menu element missing');
-  return /** @type {HTMLElement} */ (menu);
-}
-
-/**
- * @param {ContextMenuEl} cm
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function inShadow(cm, sel) {
-  const found = /** @type {ShadowRoot} */ (cm.shadowRoot).querySelector(sel);
-  if (!found) throw new Error(`${sel} missing`);
-  return /** @type {HTMLElement} */ (found);
+  return $shadow('[part="menu"]', cm);
 }
 
 /**
@@ -107,13 +95,4 @@ export function makeSampleItems() {
     { separator: true },
     { label: 'Paste', action: vi.fn() },
   ];
-}
-
-/**
- * Replace an element's getBoundingClientRect with a fixed rect.
- * @param {HTMLElement} elem
- * @param {{ left: number, right: number, top: number, bottom: number, width: number, height: number }} rect
- */
-export function stubRect(elem, rect) {
-  elem.getBoundingClientRect = () => /** @type {DOMRect} */ (/** @type {unknown} */ (rect));
 }

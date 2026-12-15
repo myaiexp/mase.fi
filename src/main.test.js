@@ -4,7 +4,8 @@
 // resolves. Every collaborator is mocked; each case re-imports main.js fresh so
 // its top-level code runs against that case's boot decision and media query.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { appData, byId } from './channels-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { byId } from './dom-test-helpers.js';
 
 const m = vi.hoisted(() => {
   /** @type {string[]} */
@@ -47,7 +48,7 @@ vi.mock('./tickers.js', () => ({ initTickers: m.initTickers }));
 vi.mock('./styles/index.css', () => ({}));
 
 const INIT_ORDER = ['initChannels', 'renderChanlist', 'initCommand', 'initTickers', 'applyInitialChannel'];
-const data = appData([], { meta: { server: 'test', bootTime: 1234 } });
+const data = appData({ meta: { server: 'test', bootTime: 1234 } });
 /** @type {() => void} */
 let resolveData = () => {};
 

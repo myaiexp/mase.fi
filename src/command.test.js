@@ -9,7 +9,9 @@
 // command-applysearch.test.js; formatRelativeActivity in command-format.test.js.
 // Shared DOM harness: command-test-helpers.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { appData, setupDom, setChannels, ch, type, items, cc, byId, $ } from './command-test-helpers.js';
+import { setupDom, setChannels, ch, type, items, cc } from './command-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { $, byId } from './dom-test-helpers.js';
 
 // command-complete.js reads getChannels/chAccent from the registry leaf;
 // command.js only needs navigate from the routing orchestrator. Stub both so
@@ -68,7 +70,7 @@ describe('autocomplete render', () => {
   it('escapes the channel topic into the description cell', () => {
     setChannels(registry, [ch('explorer', 'explorer', 'a <b> topic')]);
     type('/exp');
-    expect($(items()[0], '.cc-desc').innerHTML).toBe('a &lt;b&gt; topic');
+    expect($('.cc-desc', items()[0]).innerHTML).toBe('a &lt;b&gt; topic');
   });
 
   // Regression for audit #6282: data-ch used to interpolate m.id raw into
@@ -107,7 +109,7 @@ describe('autocomplete render', () => {
     type('/');
     expect(items()).toHaveLength(8);
     expect(items().map((el) => el.dataset.ch)).toEqual(Array.from({ length: 8 }, (_, i) => `chan${i}`));
-    expect($(cc(), 'kbd').textContent).toBe('8');
+    expect($('kbd', cc()).textContent).toBe('8');
   });
 
   it('ArrowUp from the first row wraps to the last rendered row, not an unrendered match', () => {

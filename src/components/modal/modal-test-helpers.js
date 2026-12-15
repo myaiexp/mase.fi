@@ -21,18 +21,6 @@ export function createModal(slottedHtml = '') {
   return el;
 }
 
-/**
- * Shadow-DOM query that throws when the element is missing.
- * @param {HTMLElement} modal
- * @param {string} sel
- * @returns {HTMLElement}
- */
-export function shadowEl(modal, sel) {
-  const found = /** @type {ShadowRoot} */ (modal.shadowRoot).querySelector(sel);
-  if (!found) throw new Error(`${sel} missing`);
-  return /** @type {HTMLElement} */ (found);
-}
-
 // Build a focusable button in light DOM via createElement (security hook blocks innerHTML=)
 /**
  * @param {HTMLElement} modal

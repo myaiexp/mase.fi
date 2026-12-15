@@ -2,7 +2,9 @@
 // Command input key sequences: leftover slash→help, Tab-complete, global
 // shortcuts, Escape, and autocomplete choose (Enter/click channel navigation).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { appData, setupDom, setChannels, ch, type, press, items, cc, byId, $ } from './command-test-helpers.js';
+import { setupDom, setChannels, ch, type, press, items, cc } from './command-test-helpers.js';
+import { appData } from './data-test-helpers.js';
+import { $, byId } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),
@@ -236,7 +238,7 @@ describe('Escape', () => {
     expect(el.value).toBe('');
     expect(document.querySelector('#feed mark')).toBeNull();
     expect(document.querySelector('#feed .search-dim')).toBeNull();
-    expect($(hit, '.msg').textContent).toBe('shipped the wander rename');
+    expect($('.msg', hit).textContent).toBe('shipped the wander rename');
     expect(byId('cmd').classList.contains('mode-search')).toBe(false);
     expect(byId('cmd-hint').textContent).toBe('');
     expect(document.activeElement).not.toBe(el);
