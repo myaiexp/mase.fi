@@ -20,6 +20,7 @@ export function entry(category, channel, extra = {}) {
     text: 't',
     projectSlug: undefined,
     projectChannel: undefined,
+    seq: 0,
     ...extra,
   };
 }

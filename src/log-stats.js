@@ -2,6 +2,7 @@
 /** @import { AppData, Entry, Project } from './types.js' */
 import { dayOf, entryNow, parseEntryDate, utcDayStart } from './dates.js';
 import { entrySlug } from './data-normalize.js';
+import { compareEntries } from './entry-order.js';
 
 /**
  * Single-pass aggregate for the pinned cards. Walks data.entries once:
@@ -11,7 +12,8 @@ import { entrySlug } from './data-normalize.js';
  *   - totalEntries: the sum of counts
  *   - buckets:      last-`days` per-day log counts, oldest first (finite,
  *                   in-range dates only) — the #home heatstrip and the #activity rate
- *   - first / last: oldest / newest in-memory `log` entry by date string, or null
+ *   - first / last: oldest / newest in-memory `log` entry by compareEntries (the
+ *                   feed's order, so last is the #activity bottom row), or null
  *   - logRange:     all-history { from, to } log days, or null (logRange below)
  * Buckets are keyed by the entry stamp's calendar day (parseEntryDate → utcDayStart),
  * the day the feed's separators show, counted back from the writers' "today"
@@ -48,8 +50,8 @@ export function logStats(data, days = 28) {
       const idx = days - 1 - Math.round((today - utcDayStart(d)) / 86400000);
       if (idx >= 0 && idx < days) buckets[idx]++;
     }
-    if (!first || e.date < first.date) first = e;
-    if (!last || e.date > last.date) last = e;
+    if (!first || compareEntries(e, first) < 0) first = e;
+    if (!last || compareEntries(e, last) > 0) last = e;
   }
   const totalCommits = allHistoryLogs(data, inMemoryLogs);
   counts.log = totalCommits;

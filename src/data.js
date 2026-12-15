@@ -5,6 +5,7 @@ import { entryNow, parseEntryDate } from './dates.js';
 import { fetchDemos, raceTimeout, DEMOS_GRACE_MS } from './data-demos.js';
 import { buildSlugToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlug } from './data-normalize.js';
 import { fetchJson } from './fetch-json.js';
+import { compareEntries } from './entry-order.js';
 export { fetchDemos };
 export { loadArchive } from './data-archive.js';
 
@@ -126,11 +127,12 @@ function normalizeStats(raw) {
 
 /**
  * Aggregate per-project activity from normalized entries in a single pass:
- *  - counts:       last-30d log|feature entry count per slug (drives heat)
- *  - lastActivity: newest activity timestamp (ms) per slug (drives recency sort)
- * Only finite-dated, project-bearing log/feature entries contribute — the rows
- * the feed holds, so a feature row normalizeEntry dropped (no mapped project)
- * never sets the heat ceiling.
+ *  - counts:       last-30d log|feature entry count per project channel (drives heat)
+ *  - lastActivity: newest activity timestamp (ms) per project channel (drives recency sort)
+ * Keyed by the resolved projectChannel, not the raw project string, so a row
+ * stamped with the channel alias counts for the project it routes to. Only
+ * finite-dated log/feature entries that resolved to a project contribute — the
+ * rows the feed holds, so a row for an unshown project never sets the heat ceiling.
  * @param {Entry[]} entries
  * @returns {{ counts: Map<string, number>, lastActivity: Map<string, number> }}
  */
@@ -140,14 +142,14 @@ function aggregateActivity(entries) {
   const counts = new Map();
   const lastActivity = new Map();
   for (const e of entries) {
-    const slug = e.projectSlug;
-    if (!slug) continue;
+    const channel = e.projectChannel;
+    if (!channel) continue;
     if (e.category !== 'log' && e.category !== 'feature') continue;
     // Parse as UTC so heat/recency agree with the feed's day separators.
     const t = parseEntryDate(e.date).getTime();
     if (!Number.isFinite(t)) continue;
-    if (t >= cutoff) counts.set(slug, (counts.get(slug) || 0) + 1);
-    if (t > (lastActivity.get(slug) || 0)) lastActivity.set(slug, t);
+    if (t >= cutoff) counts.set(channel, (counts.get(channel) || 0) + 1);
+    if (t > (lastActivity.get(channel) || 0)) lastActivity.set(channel, t);
   }
   return { counts, lastActivity };
 }
@@ -170,7 +172,7 @@ function normalizeProjects(rawProjects, counts, lastActivity) {
 
   const projects = rawProjects.map((p) => {
     const slug = projectSlug(p);
-    const heat = Math.min(1, (counts.get(slug) || 0) / maxCount);
+    const heat = Math.min(1, (counts.get(p.channel) || 0) / maxCount);
     /** @type {import('./types.js').ProjectLink[]} */
     const links = [];
     const link = projectLink(p.url);
@@ -182,7 +184,7 @@ function normalizeProjects(rawProjects, counts, lastActivity) {
       description: p.desc || '',
       links,
       heat,
-      lastActivity: lastActivity.get(slug) || 0,
+      lastActivity: lastActivity.get(p.channel) || 0,
     };
   });
   // Sort by most-recently-active first. The sidebar projects group, the
@@ -193,8 +195,8 @@ function normalizeProjects(rawProjects, counts, lastActivity) {
 }
 
 /**
- * Normalize raw entries into the UI shape (normalizeEntry per row), drop
- * unroutable entries, and sort by date ascending. Entries keep the project's
+ * Normalize raw entries into the UI shape (normalizeEntry per row, seq = file
+ * index), drop unroutable entries, and sort ascending by compareEntries. Entries keep the project's
  * own `channel`; the #activity firehose re-selects all `log` entries separately in
  * entriesFor(), so there's no duplication to strip here.
  * Pure over (rawEntries, slugToChannel).
@@ -204,13 +206,13 @@ function normalizeProjects(rawProjects, counts, lastActivity) {
  */
 function normalizeEntries(rawEntries, slugToChannel) {
   return rawEntries
-    .map((e) => normalizeEntry(e, slugToChannel))
+    .map((e, i) => normalizeEntry(e, slugToChannel, i))
     .filter((e) => e !== null)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(compareEntries);
 }
 
 /**
- * Return entries for a given channel id, sorted ascending (oldest first).
+ * Return entries for a given channel id in data.entries' order (compareEntries, oldest first).
  * - home     → daily summaries
  * - activity → all log entries across projects (firehose)
  * - <slug>   → that project channel's non-log entries (daily + feature); its

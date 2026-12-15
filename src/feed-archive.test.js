@@ -132,7 +132,7 @@ describe('renderFeed archive lazy-load', () => {
 // land in the hot file. Finding #13254.
 describe('renderFeed when archived rows sort among the materialized rows', () => {
   /** @param {string} date @param {string} text @returns {Entry} */
-  const hotRow = (date, text) => ({ channel: 'activity', category: 'log', date, nick: 'git', text, projectSlug: undefined, projectChannel: undefined });
+  const hotRow = (date, text) => ({ channel: 'activity', category: 'log', date, nick: 'git', text, projectSlug: undefined, projectChannel: undefined, seq: 0 });
   /** @param {...[string, string]} rows */
   const stubArchive = (...rows) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
@@ -164,7 +164,9 @@ describe('renderFeed when archived rows sort among the materialized rows', () =>
     const data = archiveData(3);
     render(data);
     await drain();
-    expect(raws()).toEqual(['archived-old', 'commit 0', 'commit 1', 'archived-mid', 'commit 2']);
+    // archived-mid shares commit 1's stamp; on a tie the archived row is the
+    // older one (compareEntries), so it sits above the hot row.
+    expect(raws()).toEqual(['archived-old', 'commit 0', 'archived-mid', 'commit 1', 'commit 2']);
     expect(dayHeaders().length).toBe(distinctDays(data.entries));
   });
 

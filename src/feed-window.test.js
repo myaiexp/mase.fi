@@ -104,6 +104,7 @@ describe('renderFeed chip navigation', () => {
       text,
       projectSlug,
       projectChannel,
+      seq: 0,
     };
   }
 

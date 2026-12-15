@@ -90,15 +90,17 @@ export function pickNick(category, slug) {
  *                     target of the feed's clickable #project chip
  *   - channel:        where the row routes — projectChannel, else the category
  *                     fallback (daily→home, log→activity)
- * plus the normalized date and a nick. Returns null for an unroutable entry (no
+ * plus the normalized date, a nick and seq (the row's index in its source
+ * file, which compareEntries uses to order same-day rows). Returns null for an unroutable entry (no
  * mapped project and no category fallback). This is the only place the entry
  * shape is built — the hot path and the archive merge both call it, so archived
  * rows can't drift.
  * @param {RawEntry} e
  * @param {Map<string, string>} slugToChannel
+ * @param {number} seq
  * @returns {Entry | null}
  */
-export function normalizeEntry(e, slugToChannel) {
+export function normalizeEntry(e, slugToChannel, seq) {
   const slug = entrySlug(e.project);
   const projectChannel = slugToChannel.get(slug);
   const channel = projectChannel
@@ -112,5 +114,6 @@ export function normalizeEntry(e, slugToChannel) {
     text: e.text || e.summary || '',
     projectSlug: slug || undefined,
     projectChannel,
+    seq,
   };
 }

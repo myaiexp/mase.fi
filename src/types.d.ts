@@ -32,6 +32,8 @@ export interface Entry {
   text: string;
   projectSlug: string | undefined;
   projectChannel: string | undefined;
+  /** The row's index in its source file; orders same-date rows (compareEntries). */
+  seq: number;
 }
 
 /** A project link chip (projectLink in project-link.js). */

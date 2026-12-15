@@ -117,6 +117,18 @@ describe('fetchData project heat + recency', () => {
     expect(dailyheavy.heat).toBe(0);
   });
 
+  it('counts a row stamped with the channel alias toward heat and recency (finding #13743)', async () => {
+    // Routing accepts the channel name as a second key when it differs from the
+    // slug; heat and recency must follow the same resolution, not the raw string.
+    const data = await load(
+      [{ name: 'ISEPS', channel: 'iseps', slug: 'iseps-solver' }],
+      [{ category: 'feature', project: 'iseps', date: IN, text: 'f' }],
+    );
+    const { iseps } = byChannel(data.projects);
+    expect(iseps.heat).toBe(1);
+    expect(iseps.lastActivity).toBeGreaterThan(0);
+  });
+
   it('returns projects sorted by newest activity, not input order', async () => {
     const data = await load(
       [
