@@ -44,7 +44,7 @@ Derived, not hand-edited. Regenerated from helm's public channel list (`GET /api
 
 `channel` = the helm project name (e.g. `"channel": "wander"`), unless `scripts/showcase-extra.json` overrides it. Heat/recency are computed client-side from entries. A stored `url` of null is left null; the client renders no link.
 
-Runs at the top of `mase-fi-daily-summary` (nightly), which then runs `mase-fi-purge-private`, and can be run by hand. Leaves `.projects` untouched if helm is unreachable or returns nothing.
+Runs at the top of `mase-fi-daily-summary` (nightly), which then runs `mase-fi-purge-private`, and can be run by hand. Helm also runs it after every `helm project update --visibility` / `--showcase-*` write, so a channel change shows without waiting for the nightly run. Leaves `.projects` untouched if helm is unreachable or returns nothing.
 
 Projects not in the helm registry, or whose channel must differ from their helm name (e.g. `porssi` ↔ `spot-price`), live in `scripts/showcase-extra.json`. Extras are applied first and win on slug, so that override replaces the API row.
 
