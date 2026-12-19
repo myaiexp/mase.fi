@@ -40,9 +40,9 @@ function isFocusable(element) {
 class BaseModal extends HTMLElement {
   // Member convention (library-wide — see docs/base-components.md): `#member` is
   // hard-private internal state; `_member` is deliberately reachable by a friend
-  // module or test. The focus-trap internals (`_handleKeyDown`,
-  // `_getFocusableElements`, `_getLightFocusables`) are exercised directly by
-  // modal.test.js and modal-focus.test.js — those stay `_`; everything else is #private.
+  // module or test. `_handleKeyDown` and `_getFocusableElements` are exercised
+  // directly by modal.test.js and modal-focus.test.js, so they stay `_`;
+  // `_getLightFocusables` is called only from this class. Everything else is #private.
   #open = false;
   /** @type {((e: KeyboardEvent) => void) | null} */
   #onKeyDown = null;
