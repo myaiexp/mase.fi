@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate updates.json's .projects array from helm's public channel list.
+# Regenerate updates.json's .projects array, and the projects.json copy of it,
+# from helm's public channel list.
 #
 # The projects list is DERIVED, not hand-maintained. A project is public unless
 # its visibility resolves private (own setting or nearest ancestor) or a feed
@@ -65,4 +66,5 @@ swap_projects() {
   jq --argjson p "$projects" '.projects = $p' "$1" > "$2"
 }
 with_updates_lock "$UPDATES" ".projects unchanged" swap_projects
+sync_projects_json "$UPDATES"
 echo "wrote $n public channels to $UPDATES"

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // start() end to end: the smart-404 ladder from typed path to rendered state —
 // junk guard, parent-prefix HEAD hit, fuzzy rung (unique hit → countdown, close
-// candidates → pick-list), none state. HEADs and GET /updates.json are served
+// candidates → pick-list), none state. HEADs and GET /projects.json are served
 // separately so each rung is driven on its own.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { start } from './notfound-page.js';
@@ -17,9 +17,11 @@ let replace;
 let hrefWrites;
 /** @type {NotFoundEnv['fetchMock']} */
 let fetchMock;
+/** @type {NotFoundEnv['warn']} */
+let warn;
 
 beforeEach(() => {
-  ({ loc, replace, hrefWrites, fetchMock } = installNotFound());
+  ({ loc, replace, hrefWrites, fetchMock, warn } = installNotFound());
   vi.useFakeTimers();
 });
 
@@ -30,17 +32,18 @@ const project = (slug, url, desc = '') => ({ slug, name: slug, desc, url });
 const EXPLORER = project('explorer', 'https://mase.fi/explorer', 'map explorer');
 const GAMES = project('games', 'https://mase.fi/games');
 
-// HEAD answers 200 for paths in `live` and 404 otherwise; GET /updates.json
-// serves `updates`, or 404s when it is null.
-/** @param {{ live?: string[], updates?: unknown }} [served] */
-function serve({ live = [], updates = null } = {}) {
+// HEAD answers 200 for paths in `live` and 404 otherwise; GET /projects.json
+// serves `projects`, or 404s when it is null. Any other GET 404s, so a routes
+// load from the full updates.json feed finds nothing.
+/** @param {{ live?: string[], projects?: unknown[] | null }} [served] */
+function serve({ live = [], projects = null } = {}) {
   fetchMock.mockImplementation(async (url, opts = {}) => {
     if (opts.method === 'HEAD') {
       const ok = live.includes(url);
       return { ok, status: ok ? 200 : 404 };
     }
-    if (!updates) return { ok: false, status: 404, json: async () => ({}) };
-    return { ok: true, status: 200, json: async () => updates };
+    if (!projects || url !== '/projects.json') return { ok: false, status: 404, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => ({ projects }) };
   });
 }
 
@@ -56,17 +59,17 @@ describe('start() — the matching ladder', () => {
     loc.pathname = '/wp-admin/setup.php';
     await start();
     // applyRealStatus still HEADs the typed path (403 vs 404 restyle);
-    // parent prefixes and updates.json must not run.
+    // parent prefixes and projects.json must not run.
     expect(requests()).toEqual(['HEAD /wp-admin/setup.php']);
     expect(bigLink().getAttribute('href')).toBe('/');
   });
 
-  it('a live parent prefix wins: countdown to it, named from updates.json', async () => {
+  it('a live parent prefix wins: countdown to it, named from projects.json', async () => {
     loc.pathname = '/explorer/operator';
     // The project url's trailing slash must not hide its name from the prefix.
-    serve({ live: ['/explorer'], updates: { projects: [{ ...EXPLORER, url: 'https://mase.fi/explorer/' }] } });
+    serve({ live: ['/explorer'], projects: [{ ...EXPLORER, url: 'https://mase.fi/explorer/' }] });
     await start();
-    expect(requests()).toEqual(['GET /updates.json', 'HEAD /explorer', 'HEAD /explorer/operator']);
+    expect(requests()).toEqual(['GET /projects.json', 'HEAD /explorer', 'HEAD /explorer/operator']);
     expect(bigLink().getAttribute('href')).toBe('/explorer');
     expect($('.bname', bigLink()).textContent).toBe('map explorer');
     expect(byId('tailnote').hidden).toBe(false);
@@ -83,7 +86,7 @@ describe('start() — the matching ladder', () => {
     loc.search = '?p=/explorer/x';
     serve({ live: ['/explorer'] });
     await start();
-    expect(requests()).toEqual(['GET /updates.json', 'HEAD /explorer']);
+    expect(requests()).toEqual(['GET /projects.json', 'HEAD /explorer']);
     expect(byId('phead').textContent).toBe('/explorer');
     expect(byId('ptail').textContent).toBe('/x');
     expect(bigLink().getAttribute('href')).toBe('/explorer');
@@ -91,9 +94,9 @@ describe('start() — the matching ladder', () => {
 
   it('a unique fuzzy hit counts down to that route with no tail diff', async () => {
     loc.pathname = '/exploer';
-    serve({ updates: { projects: [EXPLORER, GAMES] } });
+    serve({ projects: [EXPLORER, GAMES] });
     await start();
-    expect(requests()).toEqual(['GET /updates.json', 'HEAD /exploer']);
+    expect(requests()).toEqual(['GET /projects.json', 'HEAD /exploer']);
     expect(bigLink().getAttribute('href')).toBe('/explorer');
     expect(byId('tailnote').hidden).toBe(true);
     runOut();
@@ -103,7 +106,7 @@ describe('start() — the matching ladder', () => {
 
   it('never counts down to the path that just 404\'d (EXTRA_ROUTES dir with no index)', async () => {
     loc.pathname = '/demos/';
-    serve({ updates: { projects: [EXPLORER, GAMES] } });
+    serve({ projects: [EXPLORER, GAMES] });
     await start();
     expect(bigLink().getAttribute('href')).toBe('/');
     expect(byId('countbox').hidden).toBe(true);
@@ -113,7 +116,7 @@ describe('start() — the matching ladder', () => {
 
   it('never counts down to a parent prefix the probe already found dead', async () => {
     loc.pathname = '/explorer/operator';
-    serve({ updates: { projects: [EXPLORER, GAMES] } });
+    serve({ projects: [EXPLORER, GAMES] });
     await start();
     expect(requests()).toContain('HEAD /explorer');
     expect(document.querySelector('#sugg a[href="/explorer"]')).toBeNull();
@@ -123,7 +126,7 @@ describe('start() — the matching ladder', () => {
 
   it('a project route whose deployment is down does not loop on itself', async () => {
     loc.pathname = '/explorer';
-    serve({ updates: { projects: [{ ...EXPLORER, url: 'https://mase.fi/explorer/' }, GAMES] } });
+    serve({ projects: [{ ...EXPLORER, url: 'https://mase.fi/explorer/' }, GAMES] });
     await start();
     expect(document.querySelector('#sugg a[href^="/explorer"]')).toBeNull();
     runOut();
@@ -132,7 +135,7 @@ describe('start() — the matching ladder', () => {
 
   it('a project that moved to a subdomain redirects to its *.mase.fi origin', async () => {
     loc.pathname = '/prospect';
-    serve({ updates: { projects: [project('prospect', 'https://prospect.mase.fi', 'lead finder')] } });
+    serve({ projects: [project('prospect', 'https://prospect.mase.fi', 'lead finder')] });
     await start();
     expect(bigLink().getAttribute('href')).toBe('https://prospect.mase.fi');
     expect($('.bname', bigLink()).textContent).toBe('lead finder — moved to a subdomain');
@@ -144,13 +147,11 @@ describe('start() — the matching ladder', () => {
   it('off-site project urls never become a redirect target', async () => {
     loc.pathname = '/evil';
     serve({
-      updates: {
-        projects: [
-          project('evil', 'https://mase.fi.evil.com/'),
-          project('evil', 'https://evil.com/evil'),
-          project('evil', 'javascript:alert(1)'),
-        ],
-      },
+      projects: [
+        project('evil', 'https://mase.fi.evil.com/'),
+        project('evil', 'https://evil.com/evil'),
+        project('evil', 'javascript:alert(1)'),
+      ],
     });
     await start();
     expect(document.querySelector('#sugg .cand')).toBeNull();
@@ -163,7 +164,7 @@ describe('start() — the matching ladder', () => {
 
   it('close candidates render a pick-list and never auto-redirect', async () => {
     loc.pathname = '/game';
-    serve({ updates: { projects: [GAMES, project('gems', 'https://mase.fi/gems')] } });
+    serve({ projects: [GAMES, project('gems', 'https://mase.fi/gems')] });
     await start();
     const cands = [...document.querySelectorAll('#sugg .cand')];
     expect(cands.map((a) => a.getAttribute('href'))).toEqual(['/games', '/gems']);
@@ -177,9 +178,9 @@ describe('start() — the matching ladder', () => {
 
   it('no prefix and no fuzzy hit: none state counts real projects, not EXTRA_ROUTES', async () => {
     loc.pathname = '/zzqqxx/deep';
-    serve({ updates: { projects: [EXPLORER, GAMES] } });
+    serve({ projects: [EXPLORER, GAMES] });
     await start();
-    expect(requests()).toEqual(['GET /updates.json', 'HEAD /zzqqxx', 'HEAD /zzqqxx/deep']);
+    expect(requests()).toEqual(['GET /projects.json', 'HEAD /zzqqxx', 'HEAD /zzqqxx/deep']);
     expect(bigLink().getAttribute('href')).toBe('/');
     expect($('.bname', bigLink()).textContent).toBe('the full directory — 2 active projects');
     expect(byId('countbox').hidden).toBe(true);
@@ -187,11 +188,13 @@ describe('start() — the matching ladder', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('with updates.json down, EXTRA_ROUTES still match and a miss falls to plain none', async () => {
+  it('with projects.json down, EXTRA_ROUTES still match and a miss falls to plain none', async () => {
     serve();
     loc.pathname = '/blgo';
     await start();
     expect(bigLink().getAttribute('href')).toBe('/blog');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0])).toContain('/projects.json HTTP 404');
 
     removeNotFound();
     ({ loc, replace } = installNotFound());
@@ -202,5 +205,21 @@ describe('start() — the matching ladder', () => {
     expect($('.bname', bigLink()).textContent).toBe('the full directory');
     runOut();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('a hung projects.json is cut off at 1500ms: the page still renders, with a warning', async () => {
+    loc.pathname = '/blgo';
+    fetchMock.mockImplementation((url, opts = {}) => {
+      if (opts.method === 'HEAD') return Promise.resolve({ ok: false, status: 404 });
+      return new Promise((_, reject) => {
+        opts.signal?.addEventListener('abort', () => reject(opts.signal?.reason));
+      });
+    });
+    const done = start();
+    await vi.advanceTimersByTimeAsync(1500);
+    await done;
+    expect(bigLink().getAttribute('href')).toBe('/blog');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0])).toContain('/projects.json timed out');
   });
 });

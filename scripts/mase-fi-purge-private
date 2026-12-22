@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Drop private projects' rows from the public feed (hot file and archive).
+# Drop private projects' rows from the public feed (hot file and archive) and
+# from the projects.json channel list.
 set -euo pipefail
 
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
@@ -184,4 +185,9 @@ run_under_updates_lock "$UPDATES_FILE" "not purged" purge_locked "$names" || rc=
 if [[ "$rc" -ne 0 ]]; then
   exit "$rc"
 fi
+# On a "nothing to purge" run too: a projects.json write that failed after an
+# earlier purge would otherwise keep a private project's name public. The mention
+# report still runs, and the exit status then makes the nightly run alert.
+sync_projects_json "$UPDATES_FILE" || rc=$?
 mention_report "$names" || echo "purge: mention report failed — rows already removed" >&2
+exit "$rc"

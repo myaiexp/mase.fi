@@ -3,7 +3,7 @@
 // (API down, non-array reply, zero projects, malformed target).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
-import { writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript } from './test-helpers.js';
 
 /** @type {string} */
@@ -92,6 +92,36 @@ describe('mase-fi-projects — showcase merge', () => {
     const SHOWCASE_API = setApi([{ name: 'A', slug: 'a', url: 'https://a', tagline: '' }]);
     run({ SHOWCASE_API, SHOWCASE_EXTRA: setExtra([]) });
     expect(readJson(file).entries).toEqual([{ date: '2026-01-01', project: 'x', text: 'keep', category: 'log' }]);
+  });
+});
+
+// The 404 page reads only the channel list; the full feed is megabytes.
+describe('mase-fi-projects — projects.json', () => {
+  const listFile = () => join(dir, 'projects.json');
+
+  it('publishes the channel list alone beside updates.json, world-readable for nginx', () => {
+    const SHOWCASE_API = setApi([{ name: 'A', slug: 'a', url: 'https://a', tagline: 't' }]);
+    const r = run({ SHOWCASE_API, SHOWCASE_EXTRA: setExtra([]) });
+    expect(r.status).toBe(0);
+    expect(readJson(listFile())).toEqual({ projects: readJson(file).projects });
+    expect(readJson(listFile()).projects).toHaveLength(1);
+    expect(statSync(listFile()).mode & 0o777).toBe(0o644);
+  });
+
+  it('replaces the previous list and leaves no temp file behind', () => {
+    writeJson(listFile(), { projects: [{ slug: 'gone' }] });
+    const SHOWCASE_API = setApi([{ name: 'A', slug: 'a', url: 'https://a', tagline: '' }]);
+    run({ SHOWCASE_API, SHOWCASE_EXTRA: setExtra([]) });
+    expect(readJson(listFile()).projects.map((p) => p.slug)).toEqual(['a']);
+    expect(readdirSync(dir).filter((n) => n.startsWith('.'))).toEqual([]);
+  });
+
+  it('exits non-zero when projects.json cannot be written', () => {
+    mkdirSync(join(listFile(), 'in-the-way'), { recursive: true });
+    const SHOWCASE_API = setApi([{ name: 'A', slug: 'a', url: 'https://a', tagline: '' }]);
+    const r = run({ SHOWCASE_API, SHOWCASE_EXTRA: setExtra([]) });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/projects\.json/);
   });
 });
 

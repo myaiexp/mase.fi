@@ -10,7 +10,7 @@ import { sameOriginPath } from './same-origin.js';
 /** @typedef {ConfidentPlan | { state: 'fuzzy', candidates: Candidate[] } | { state: 'none' }} Plan */
 
 // Top-level webroot dirs that are real destinations but not showcase projects,
-// so updates.json never lists them. Verify against /var/www/html when touching.
+// so projects.json never lists them. Verify against /var/www/html when touching.
 // buildRoutes derives each one's label (the shown route) and key from href.
 export const EXTRA_ROUTES = [
   { href: '/blog', caption: 'blog' },
@@ -50,15 +50,15 @@ export function isJunkPath(pathname) {
   return JUNK_PATTERNS.some((re) => re.test(p));
 }
 
-// Normalize updates.json projects into route entries the fuzzy rung scores:
+// Normalize projects.json rows into route entries the fuzzy rung scores:
 // { href, label (the route as shown: '/explorer', 'diet.mase.fi'), caption
 // (trailing human text), keys (fuzzy-match targets), kind, extra? }.
 // mase.fi-path urls become path routes; other hosts become subdomain routes
 // (the "moved" case — typing the app's old mase.fi path should point at its
 // new home). Bad/missing urls are skipped, never thrown on.
-/** @param {unknown} updates untyped updates.json @returns {Route[]} */
-export function buildRoutes(updates) {
-  const projectRows = /** @type {{ projects?: unknown } | null | undefined} */ (updates)?.projects;
+/** @param {unknown} payload untyped projects.json @returns {Route[]} */
+export function buildRoutes(payload) {
+  const projectRows = /** @type {{ projects?: unknown } | null | undefined} */ (payload)?.projects;
   /** @type {{ url?: unknown, name?: string, slug?: string, desc?: unknown, channel?: string }[]} */
   const projects = Array.isArray(projectRows) ? projectRows : [];
   /** @type {Route[]} */

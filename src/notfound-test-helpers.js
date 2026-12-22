@@ -88,8 +88,8 @@ const tracked = [];
 
 /** @typedef {ReturnType<typeof installNotFound>} NotFoundEnv */
 
-/** Stub location, matchMedia (motion allowed) and fetch (every request 404s),
- *  mount the page skeleton, and track document listeners. Returns the stubs. */
+/** Stub location, matchMedia (motion allowed), fetch (every request 404s) and
+ *  console.warn (a failed routes load warns), mount the page skeleton, and track document listeners. Returns the stubs. */
 export function installNotFound() {
   tracked.length = 0;
   const { loc, replace, hrefWrites } = stubLocation();
@@ -98,13 +98,14 @@ export function installNotFound() {
   const notFound = async () => ({ ok: false, status: 404, json: async () => ({}) });
   const fetchMock = vi.fn(notFound);
   vi.stubGlobal('fetch', fetchMock);
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   mountDom();
   const origAdd = document.addEventListener.bind(document);
   vi.spyOn(document, 'addEventListener').mockImplementation((type, fn, opts) => {
     tracked.push([type, fn, opts]);
     origAdd(type, fn, opts);
   });
-  return { loc, replace, hrefWrites, fetchMock };
+  return { loc, replace, hrefWrites, fetchMock, warn };
 }
 
 /** Undo installNotFound: listeners, stubbed globals, spies, fake timers, DOM. */

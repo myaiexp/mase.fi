@@ -43,7 +43,7 @@ hot_cutoff() {
 # undated ones included — stays in the hot file.
 # <archive_src> that is "" or missing is treated as {entries:[]}. One that exists
 # but is not {entries:[...]} (is_updates_json) fails the compact: a torn or
-# hand-edited archive (write_updates_json's in-place fallback for a read-only dir,
+# hand-edited archive (replace_file's in-place fallback for a read-only dir,
 # an interrupted manual copy) still holds history, and treating it as empty would
 # overwrite every archived log with only tonight's newly aged ones.
 compact_updates_json() {

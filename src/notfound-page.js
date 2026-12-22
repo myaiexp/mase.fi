@@ -68,10 +68,13 @@ export async function probePrefixes(path) {
   return null;
 }
 
+// projects.json is the channel list alone. The page waits for it before showing
+// anything, so it must fit the short timeout; the full updates.json feed does not.
 async function loadRoutes() {
   try {
-    return buildRoutes(await fetchJson('/updates.json', 1500));
-  } catch {
+    return buildRoutes(await fetchJson('/projects.json', 1500));
+  } catch (err) {
+    console.warn('404: project routes unavailable, matching built-in routes only:', err);
     return buildRoutes(null);
   }
 }

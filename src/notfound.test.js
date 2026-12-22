@@ -9,7 +9,7 @@ import { sameOriginPath } from './same-origin.js';
 import { candidate } from './notfound-test-helpers.js';
 /** @import { ConfidentPlan } from './notfound.js' */
 
-// Shape mirrors the live /updates.json .projects entries.
+// Shape mirrors the live /projects.json entries.
 const UPDATES = {
   projects: [
     { name: 'Explorer', slug: 'explorer', channel: 'explorer', url: 'https://mase.fi/explorer', desc: 'map explorer' },

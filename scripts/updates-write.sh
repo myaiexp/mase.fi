@@ -6,9 +6,10 @@
 # run_under_updates_lock owns the
 # lock steps (open, flock, in-lock is_updates_json gate) and is the only place
 # they are written; with_updates_lock adds the single-file read-modify-write on top;
-# write_updates_json is the final validate + install step. Compaction's
-# transform and two-file install live in updates-compact.sh, which
-# mase-fi-compact-updates and mase-fi-purge-private source after this file.
+# write_updates_json is the final validate + install step; sync_projects_json
+# publishes the channel list as its own small file. Compaction's transform and
+# two-file install live in updates-compact.sh, which mase-fi-compact-updates and
+# mase-fi-purge-private source after this file.
 #
 # Lock path is shared with helm/scripts/deploy's commit-logger. It stays at the
 # well-known /tmp name so sudo -u mase (no XDG_RUNTIME_DIR) and a session deploy
@@ -20,10 +21,10 @@
 
 UPDATES_JSON_LOCK="${UPDATES_LOCK:-/tmp/mase-updates-json.lock}"
 
-# The store lives in a mase-owned dir outside the webroot, served at /updates.json and
-# /updates-archive.json by nginx `alias` locations (sites-available/default). The
+# The store lives in a mase-owned dir outside the webroot, served at /updates.json,
+# /updates-archive.json and /projects.json by nginx `alias` locations (sites-available/default). The
 # webroot is www-data-owned, so a file there could only be rewritten in place;
-# here write_updates_json's sibling-rename branch applies and readers never see a
+# here replace_file's sibling-rename branch applies and readers never see a
 # torn file (idea #2487). helm's scripts/log-commits-to-updates and deploy carry the
 # same path.
 UPDATES_FILE_DEFAULT=/var/lib/mase-fi/updates.json
@@ -180,37 +181,68 @@ _updates_rmw() {
 
 # write_updates_json <candidate_file> <target_file>
 #
-#   Validates <candidate_file> is well-formed JSON, then replaces <target_file>
-#   with it as atomically as the target directory's permissions allow:
-#
-#     - dir writable  -> sibling mktemp + mv (rename(2)): tearless for readers,
-#                        an nginx GET always sees the whole old or whole new file.
-#     - dir read-only -> in-place cp (needs only file-write). nginx can briefly
-#                        read a partial file during the copy. Production's store
-#                        dir (UPDATES_FILE_DEFAULT) is writable, so prod takes the
-#                        rename branch; this one runs only for a target pointed at
-#                        a read-only dir.
-#
-#   Returns non-zero WITHOUT touching the target if the candidate is invalid, so a
-#   caller's `&&` chain / set -e aborts loudly instead of shipping garbage.
+#   Validates <candidate_file> is well-formed JSON, then installs it over
+#   <target_file> with replace_file. Returns non-zero WITHOUT touching the target
+#   if the candidate is invalid, so a caller's `&&` chain / set -e aborts loudly
+#   instead of shipping garbage.
 write_updates_json() {
   local candidate="$1" target="$2"
   if ! is_updates_json "$candidate"; then
     echo "write_updates_json: candidate is malformed JSON — refusing to write $target" >&2
     return 1
   fi
-  local dir
+  replace_file "$candidate" "$target"
+}
+
+# replace_file <candidate_file> <target_file>
+#
+#   Replaces <target_file> with the candidate's bytes as atomically as the target
+#   directory's permissions allow. Keeps the target's mode; a new file gets 644, so
+#   nginx can read it. The caller validates the content.
+#
+#     - dir writable  -> sibling mktemp + mv (rename(2)): tearless for readers,
+#                        an nginx GET always sees the whole old or whole new file.
+#                        -T, so a directory at the target path is an error and not
+#                        a place to move the file into.
+#     - dir read-only -> in-place cp (needs only file-write). nginx can briefly
+#                        read a partial file during the copy. Production's store
+#                        dir (UPDATES_FILE_DEFAULT) is writable, so prod takes the
+#                        rename branch; this one runs only for a target pointed at
+#                        a read-only dir.
+replace_file() {
+  local candidate="$1" target="$2" dir
   dir="$(dirname "$target")"
   if [[ -w "$dir" ]]; then
     local sib mode
     mode="$(stat -c '%a' "$target" 2>/dev/null || echo 644)"
     sib="$(mktemp "$dir/.updates.XXXXXX")" || return 1
-    if cp "$candidate" "$sib" && chmod "$mode" "$sib" && mv -f "$sib" "$target"; then
+    if cp "$candidate" "$sib" && chmod "$mode" "$sib" && mv -fT "$sib" "$target"; then
       return 0
     fi
     rm -f "$sib"
     return 1
   fi
-  # Fallback for a read-only target dir (see the docstring): in-place, needs only file-write.
   cp "$candidate" "$target"
+}
+
+# sync_projects_json <updates_file>
+#
+#   Rewrites projects.json beside <updates_file> as {"projects": <its .projects>},
+#   served at /projects.json. The 404 page needs only the channel list, and the
+#   feed is megabytes. Every script that changes .projects calls this once its own
+#   install succeeded. It takes the lock and re-reads the installed file, so the
+#   list cannot be older than the feed it came from, and a call with nothing
+#   changed repairs a copy an earlier failed run left stale.
+sync_projects_json() {
+  run_under_updates_lock "$1" "projects.json not refreshed" _install_projects_json "$1"
+}
+
+_install_projects_json() {
+  local src="$1" target tmp rc=0
+  target="$(dirname "$src")/projects.json"
+  tmp="$(mktemp)" || return 1
+  { jq -c '{projects: (.projects // [])}' "$src" > "$tmp" && replace_file "$tmp" "$target"; } || rc=1
+  rm -f "$tmp"
+  [[ "$rc" -eq 0 ]] || echo "failed to write $target" >&2
+  return "$rc"
 }
