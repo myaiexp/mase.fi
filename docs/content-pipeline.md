@@ -69,7 +69,7 @@ Where a row shows (`normalizeEntry` stores `channel`; `entriesFor` selects):
 Both go through helm's `scripts/log-commits-to-updates` (one jq pass under the shared flock), which prepends one `{date, project, text, category: "log"}` entry per non-merge commit subject and skips a subject the project already logged within ±1 day.
 
 - **`deploy`** (`~/Projects/helm/scripts/deploy`) logs `OLD_HEAD..NEW_HEAD`, dated by deploy day. The CLAUDE.md Deploy section is the command that ships the site; the same invocation logs the commits.
-- **Remote projects** (r-proxy, e.g. `modding` on the desktop) never run `deploy`: sessions ship with `r git push`. helm's 15-min `vps-copy-refresh` timer logs each VPS copy's `refs/helm/activity-logged..HEAD`, dated by commit day in Helsinki (helm `docs/substrates.md`, idea #5221).
+- **Remote projects** (r-proxy, e.g. `modding` on the desktop): a session's `deploy` only lands, pushes and runs the project's own deploy hooks on the source machine, so Step 3 never logs its commits. helm's 15-min `vps-copy-refresh` timer logs each VPS copy's `refs/helm/activity-logged..HEAD`, dated by commit day in Helsinki (helm `docs/substrates.md`, idea #5221).
 - Desktop `git deployboth` (machine-configs) still appends the last commit of a push on its own; the ±1-day dedupe keeps it from doubling the timer's row.
 - A project held back from the feed — private visibility, or a **feed embargo** (below) — is not logged by any of the three: the writer prints `Feed embargo — logged 0 of N commit(s)` and exits 0.
 

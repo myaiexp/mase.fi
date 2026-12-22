@@ -116,7 +116,7 @@ describe('playSwitchTransition — safety timeout fallback', () => {
   });
 });
 
-describe('playSwitchTransition — rapid re-switch cancels the stale midpoint swap', () => {
+describe('playSwitchTransition — rapid re-switch cancels the previous run\'s timers', () => {
   it('a second switch cancels the first run\'s pending onMid so only the latest channel renders', () => {
     stubReducedMotion(false);
     mountOverlay();
@@ -136,6 +136,29 @@ describe('playSwitchTransition — rapid re-switch cancels the stale midpoint sw
     // The stale first swap never runs; only the latest channel's onMid fires.
     expect(onMidA).not.toHaveBeenCalled();
     expect(onMidB).toHaveBeenCalledTimes(1);
+  });
+
+  it('a late second switch cancels the first run\'s safety cleanup so the new sweep keeps its overlay', () => {
+    stubReducedMotion(false);
+    const overlay = mountOverlay();
+
+    playSwitchTransition(vi.fn());
+    // Past the first midpoint, short of its safety cleanup; animationend never arrives.
+    vi.advanceTimersByTime(500);
+
+    playSwitchTransition(vi.fn());
+    const scan = overlay.querySelector('.scan');
+    expect(scan).not.toBeNull();
+
+    // 650ms after the first switch: its safety mark has passed, the second run is mid-sweep.
+    vi.advanceTimersByTime(150);
+    expect(overlay.classList.contains('active')).toBe(true);
+    expect(overlay.querySelector('.scan')).toBe(scan);
+
+    // The second run's own safety timer still cleans up.
+    vi.advanceTimersByTime(SAFETY_MS - 150);
+    expect(overlay.classList.contains('active')).toBe(false);
+    expect(overlay.children.length).toBe(0);
   });
 });
 
