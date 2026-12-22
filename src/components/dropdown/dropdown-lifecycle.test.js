@@ -2,6 +2,8 @@
 // <base-dropdown> lifecycle: children rendered after upgrade (the MutationObserver
 // re-bind), a swapped trigger, and disconnect teardown of the overlay listeners.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { menuOf } from './dropdown-test-helpers.js';
+import { trackDocumentListeners } from '../../dom-test-helpers.js';
 /** @import { DropdownEl } from './dropdown-test-helpers.js' */
 
 beforeAll(async () => {
@@ -86,19 +88,42 @@ describe('base-dropdown lifecycle', () => {
   });
 
   it('disconnect removes document listeners — no leak on a detached element', async () => {
+    const listeners = trackDocumentListeners();
     const el = /** @type {DropdownEl} */ (document.createElement('base-dropdown'));
     el.append(button('Open'), item('a'));
     document.body.appendChild(el);
     el.open();
     await Promise.resolve(); // let the deferred outside-click listener attach
-    expect(el.isOpen).toBe(true);
+    expect(listeners.live().sort()).toEqual(['click', 'keydown']);
 
     el.remove();
-    document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const live = listeners.live();
+    listeners.restore();
+    expect(live).toEqual([]);
+  });
 
-    // Neither event reached close(): a leaked listener would have flipped it to false.
+  it('removed while open, it comes back closed and can be opened and dismissed again', async () => {
+    const el = /** @type {DropdownEl} */ (document.createElement('base-dropdown'));
+    const trigger = button('Open');
+    el.append(trigger, item('a'));
+    document.body.appendChild(el);
+    el.open();
+    el.remove();
+    expect(el.isOpen).toBe(false);
+
+    document.body.appendChild(el);
+    expect(el.isOpen).toBe(false);
+    expect(menuOf(el).hidden).toBe(true);
+
+    trigger.click();
     expect(el.isOpen).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(el.isOpen).toBe(false);
+
+    trigger.click();
+    await Promise.resolve();
+    document.body.click();
+    expect(el.isOpen).toBe(false);
   });
 
   it('disconnect stops the observer: children added while detached are not bound', async () => {

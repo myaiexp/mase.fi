@@ -60,7 +60,8 @@ class BaseSelect extends HTMLElement {
   }
 
   disconnectedCallback() {
-    removeOverlayListeners(this);
+    // Closes, not just unhooks: a moved element would come back open but undismissable.
+    this.close();
     this.#observer?.disconnect();
   }
 

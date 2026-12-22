@@ -1,5 +1,7 @@
-// Typed DOM lookups and geometry stubs for jsdom tests: a missing element throws, never returns null
-// Every lookup takes the selector first and the scope second, like querySelector on a root.
+// Typed DOM lookups, geometry stubs and a document-listener tracker for jsdom tests: a missing
+// element throws, never returns null. Every lookup takes the selector first and the scope second,
+// like querySelector on a root.
+import { vi } from 'vitest';
 
 /**
  * The first match for `sel` under `root`. A miss throws with the selector, which
@@ -84,4 +86,20 @@ export function stubRect(el, rect) {
  */
 export function unstubRect(el) {
   Reflect.deleteProperty(el, 'getBoundingClientRect');
+}
+
+/**
+ * Record document listeners from now on. `live()` names the event types added
+ * since and not removed again; `restore()` puts the real methods back.
+ * @returns {{ live: () => string[], restore: () => void }}
+ */
+export function trackDocumentListeners() {
+  const add = vi.spyOn(document, 'addEventListener');
+  const remove = vi.spyOn(document, 'removeEventListener');
+  return {
+    live: () => add.mock.calls
+      .filter(([type, fn]) => !remove.mock.calls.some(([t, f]) => t === type && f === fn))
+      .map(([type]) => type),
+    restore: () => { add.mockRestore(); remove.mockRestore(); },
+  };
 }

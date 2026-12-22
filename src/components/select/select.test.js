@@ -2,6 +2,7 @@
 // <base-select> core: open/close, selection and value, dynamic options, size variant
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getMenu, getTrigger, getOptions } from './select-test-helpers.js';
+import { trackDocumentListeners } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -182,25 +183,55 @@ describe('base-select', () => {
   });
 
   it('disconnect removes document listeners — no leak on a detached element', async () => {
+    const listeners = trackDocumentListeners();
     const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
     el.open();
     await Promise.resolve(); // let the deferred outside-click listener attach
-    expect(el.isOpen).toBe(true);
+    expect(listeners.live().sort()).toEqual(['click', 'keydown']);
 
-    // Detach the element. disconnectedCallback() must remove BOTH the document
-    // 'click' and 'keydown' listeners; a leak would let these stray document
-    // events still reach close() — silently accumulating handlers in long-lived
-    // apps that mount/unmount selects.
     el.remove();
+    const live = listeners.live();
+    listeners.restore();
+    expect(live).toEqual([]);
+  });
 
-    expect(() => {
-      document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    }).not.toThrow();
+  it('removed while open, it comes back closed and can be opened and dismissed again', async () => {
+    const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
+    el.open();
+    el.remove();
+    expect(el.isOpen).toBe(false);
 
-    // Listeners were detached, so neither event invoked close(): the detached
-    // element's open state is untouched (a leak would have flipped it to false).
-    expect(el.isOpen).toBe(true);
+    document.body.appendChild(el);
+    expect(el.isOpen).toBe(false);
+    expect(getMenu(el).hidden).toBe(true);
+
+    el.open();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(el.isOpen).toBe(false);
+
+    el.open();
+    await Promise.resolve();
+    document.body.click();
+    expect(el.isOpen).toBe(false);
+  });
+
+  it('moved while open and filtered, a searchable select shows its label and full list', () => {
+    const el = createSelect({
+      searchable: true, value: 'a',
+      options: [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana' }],
+    });
+    el.open();
+    const input = getTrigger(el);
+    input.value = 'ban';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    parent.appendChild(el);
+
+    expect(getMenu(el).hidden).toBe(true);
+    expect(getTrigger(el).value).toBe('Apple');
+    expect(getOptions(el).filter((o) => o.style.display !== 'none')).toHaveLength(2);
   });
 
   // --- Dynamic options ---

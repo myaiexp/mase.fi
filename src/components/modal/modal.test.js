@@ -2,7 +2,7 @@
 // <base-modal> tests: open/close, slots, backdrop/Escape dismissal, focus trap, close event
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createModal } from './modal-test-helpers.js';
-import { $shadow } from '../../dom-test-helpers.js';
+import { $shadow, trackDocumentListeners } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -136,7 +136,7 @@ describe('base-modal', () => {
 
   it('close() dispatches close on every call — no double-dispatch guard', () => {
     // Characterizes ACTUAL behavior: close() calls dispatchEvent unconditionally
-    // (modal.js:156), so closing an already-closed modal fires another close event.
+    // (no open check), so closing an already-closed modal fires another close event.
     // The component has no guard for repeated/no-op close().
     const modal = createModal();
     modal.open();
@@ -148,17 +148,14 @@ describe('base-modal', () => {
   });
 
   it('open() twice then close() leaves no keydown listener on document', () => {
-    const add = vi.spyOn(document, 'addEventListener');
-    const remove = vi.spyOn(document, 'removeEventListener');
+    const listeners = trackDocumentListeners();
     const modal = createModal();
     modal.open();
     modal.open();
+    expect(listeners.live()).toContain('keydown');
     modal.close();
-    /** @param {{ mock: { calls: unknown[][] } }} spy */
-    const keydownOf = (spy) => spy.mock.calls.filter(([type]) => type === 'keydown').map(([, fn]) => fn);
-    const live = keydownOf(add).filter((fn) => !keydownOf(remove).includes(fn));
-    add.mockRestore();
-    remove.mockRestore();
+    const live = listeners.live();
+    listeners.restore();
     expect(live).toEqual([]);
   });
 

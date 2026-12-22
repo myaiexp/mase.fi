@@ -170,11 +170,11 @@ class BaseModal extends HTMLElement {
     return [...shadowDom, ...this._getLightFocusables()];
   }
 
+  // A move in the DOM disconnects too. Staying open would bring the dialog back
+  // visible with no Escape or Tab trap, so close it and let `close` tell the
+  // owner. Only when open: a `close` handler that removes the modal lands here.
   disconnectedCallback() {
-    if (this.#onKeyDown) {
-      document.removeEventListener('keydown', this.#onKeyDown);
-      this.#onKeyDown = null;
-    }
+    if (this.#open) this.close();
   }
 }
 
