@@ -106,6 +106,36 @@ describe('compact_updates_json — strip commits + archive old logs (finding #88
     expect(hot.stats?.totalCommits).toBe(2);
   });
 
+  // Known trade-off, not an accident: rows carry a bare day and no commit hash, so
+  // two same-day commits with one subject look the same as one commit logged twice.
+  // helm's log-commits-to-updates already skips such a repeat before writing it.
+  it('counts identical same-day logs as one commit, and archives one row for them', () => {
+    const aged = { date: '2026-01-01', category: 'log', project: 'beta', text: 'fix lint' };
+    const recent = { date: '2026-08-20', category: 'log', project: 'beta', text: 'fix lint' };
+    writeFileSync(hotSrc, JSON.stringify({ projects: [], entries: [recent, recent, aged, aged] }));
+    writeFileSync(archSrc, JSON.stringify({ entries: [] }));
+    expect(compactViaShell(hotSrc, archSrc, hotDst, archDst, '2026-06-01').status).toBe(0);
+    expect(readOut(archDst).entries).toEqual([aged]);
+    // Hot rows are only counted as one; the rows themselves stay until they age out.
+    expect(readOut(hotDst).entries).toEqual([recent, recent]);
+    expect(readOut(hotDst).stats).toMatchObject({
+      totalCommits: 2, archivedLogs: 1, commitsByProject: { beta: 2 }, archivedByProject: { beta: 1 },
+    });
+  });
+
+  it('keeps logs that share a subject but differ in day or project', () => {
+    const rows = [
+      { date: '2026-01-02', category: 'log', project: 'beta', text: 'fix lint' },
+      { date: '2026-01-01', category: 'log', project: 'beta', text: 'fix lint' },
+      { date: '2026-01-01', category: 'log', project: 'gamma', text: 'fix lint' },
+    ];
+    writeFileSync(hotSrc, JSON.stringify({ projects: [], entries: rows }));
+    writeFileSync(archSrc, JSON.stringify({ entries: [] }));
+    expect(compactViaShell(hotSrc, archSrc, hotDst, archDst, '2026-06-01').status).toBe(0);
+    expect(readOut(archDst).entries).toHaveLength(3);
+    expect(readOut(hotDst).stats?.totalCommits).toBe(3);
+  });
+
   it('keeps every log in the hot file when none are older than the cutoff', () => {
     writeFileSync(hotSrc, JSON.stringify({
       projects: [],

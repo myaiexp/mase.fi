@@ -30,6 +30,22 @@ let transition;
 const capture = (/** @type {AppData} */ data) => initCapturing(channels, data);
 const seed = () => capture(seedData());
 
+function clearRenderers() {
+  for (const fn of [pinned.renderHeroLine, pinned.renderPinned, feed.renderFeed]) vi.mocked(fn).mockClear();
+}
+
+/**
+ * Each renderer ran exactly once, for this channel and this data object.
+ * @param {string} id
+ * @param {AppData} data
+ * @param {Parameters<typeof import('./feed.js').renderFeed>[2]} feedOpts
+ */
+function expectRendered(id, data, feedOpts) {
+  expect(vi.mocked(pinned.renderHeroLine).mock.calls).toEqual([[id, data]]);
+  expect(vi.mocked(pinned.renderPinned).mock.calls).toEqual([[id, data]]);
+  expect(vi.mocked(feed.renderFeed).mock.calls).toEqual([[id, data, feedOpts]]);
+}
+
 beforeEach(async () => {
   vi.resetModules();
   vi.clearAllMocks(); // mock instances persist across resetModules — reset call history
@@ -106,18 +122,37 @@ describe('navigate', () => {
   });
 
   it('first navigation renders directly, not through the switch transition', () => {
-    seed();
+    const data = seedData();
+    capture(data);
     channels.navigate('explorer'); // prevId === null → direct render branch
     expect(transition.playSwitchTransition).not.toHaveBeenCalled();
-    expect(pinned.renderHeroLine).toHaveBeenCalledTimes(1);
-    expect(feed.renderFeed).toHaveBeenCalledTimes(1);
+    expectRendered('explorer', data, { immediate: false, navigate: channels.navigate });
   });
 
-  it('a subsequent switch routes render through playSwitchTransition', () => {
-    seed();
+  it('a subsequent switch renders the new channel through playSwitchTransition', () => {
+    const data = seedData();
+    capture(data);
     channels.navigate('explorer'); // first → direct
+    clearRenderers();
     channels.navigate('home'); //     second → transition branch
     expect(transition.playSwitchTransition).toHaveBeenCalledTimes(1);
+    expectRendered('home', data, { navigate: channels.navigate });
+  });
+
+  it('a switch renders nothing until the transition runs its callback', () => {
+    const data = seedData();
+    capture(data);
+    channels.navigate('explorer');
+    clearRenderers();
+    /** @type {(() => void) | undefined} */
+    let swap;
+    vi.mocked(transition.playSwitchTransition).mockImplementationOnce((cb) => { swap = cb; });
+    channels.navigate('home');
+    expect(pinned.renderHeroLine).not.toHaveBeenCalled();
+    expect(pinned.renderPinned).not.toHaveBeenCalled();
+    expect(feed.renderFeed).not.toHaveBeenCalled();
+    swap?.();
+    expectRendered('home', data, { navigate: channels.navigate });
   });
 });
 

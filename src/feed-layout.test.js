@@ -175,6 +175,45 @@ describe('layoutRow — pretext-throws fallback (caught -> renderFallback)', () 
   });
 });
 
+// Commit subjects and project refs are arbitrary text; ones that mention tags are
+// ordinary in a web project and must show as typed, never parse as markup.
+describe('layoutRow — markup in row text stays literal', () => {
+  const RAW = 'fix <img src=x onerror=alert(1)> & <mark>';
+  const PROJECT = '<img src=y>';
+
+  for (const [label, gapBefore] of /** @type {[string, number][]} */ ([
+    ['a bare text node (no gap)', 0],
+    ['a span (gapBefore)', 6],
+  ])) {
+    it(`on the pretext path, body as ${label}`, () => {
+      const row = makeRow({ raw: RAW, project: PROJECT });
+      const msg = $('.msg', row);
+      setNormalPath([[
+        { itemIndex: 0, text: '#' + PROJECT, gapBefore: 0 },
+        { itemIndex: 1, text: RAW, gapBefore },
+      ]]);
+
+      layoutRow(row, 300, FONT);
+
+      expect(msg.querySelector('.line')).not.toBeNull(); // the pretext path ran
+      expect($('.proj-pill', msg).textContent).toBe('#' + PROJECT);
+      expect(msg.textContent).toBe('#' + PROJECT + RAW);
+      expect(msg.querySelector('img, mark')).toBeNull();
+    });
+  }
+
+  it('on the zero-width fallback', () => {
+    const row = makeRow({ raw: RAW, project: PROJECT });
+    const msg = $('.msg', row);
+
+    layoutRow(row, 0, FONT);
+
+    expect($('.proj-pill', msg).textContent).toBe('#' + PROJECT);
+    expect(msg.textContent).toBe('#' + PROJECT + RAW);
+    expect(msg.querySelector('img, mark')).toBeNull();
+  });
+});
+
 describe('layoutRow — early returns', () => {
   it('does nothing (no throw) when the row has no .msg', () => {
     const row = document.createElement('div');

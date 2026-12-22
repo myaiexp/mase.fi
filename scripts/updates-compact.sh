@@ -39,6 +39,11 @@ hot_cutoff() {
 # every entry, moves `log` entries older than <cutoff> (YYYY-MM-DD) into the
 # archive, and writes precomputed stats onto the hot object so the client can
 # keep all-history totals after the retention cut (finding #8804).
+# Logs with the same day, project, text and category are one commit here
+# (log_key): the archive keeps one row and stats count one. Rows carry no commit
+# hash, so a commit logged twice and two commits sharing a subject look alike;
+# helm's log-commits-to-updates skips such a repeat before writing it, so in
+# practice this only merges rows an interrupted run left in both files.
 # An empty <cutoff> archives nothing: no string sorts below "", so every log —
 # undated ones included — stays in the hot file.
 # <archive_src> that is "" or missing is treated as {entries:[]}. One that exists
@@ -121,7 +126,8 @@ compact_updates_json() {
 #   0  compacted: aged logs moved to the archive, hot file rewritten
 #   3  degraded: <archive> is missing and cannot be created, so commits were
 #      stripped and stats written but every log stays in the hot file
-#   *  failed: see stderr. Never loses a log (install order below).
+#   *  failed: see stderr. A failed run loses no log (install order below); any
+#      run keeps one of several identical same-day rows (compact_updates_json).
 #
 # Installs through install_compacted (archive first, then hot; see there).
 # An existing archive that cannot be parsed or written is a failure, not the
