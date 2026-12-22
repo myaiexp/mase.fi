@@ -41,6 +41,16 @@ describe('base-dropdown', () => {
     expect(received[0].value).toBe('foo');
   });
 
+  it('an item with no value attribute fires select with an empty value', () => {
+    const el = createDropdown({ items: [{ value: 'foo', label: 'Foo' }] });
+    const item = $('base-dropdown-item', el);
+    item.removeAttribute('value');
+    el.open();
+    const received = collectSelects(el);
+    item.click();
+    expect(received).toEqual([{ value: '' }]);
+  });
+
   it('clicking an item closes the menu', () => {
     const el = createDropdown({ items: [{ value: 'bar', label: 'Bar' }] });
     getTrigger(el).click();

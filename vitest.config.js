@@ -15,18 +15,19 @@ export default defineConfig({
       // Set a few points under the measured totals so noise doesn't trip it but
       // a real regression does — raise it as coverage grows, never lower it to pass.
       // The global floor alone lets one file rot while the aggregate holds, so the
-      // redirect/link-safety, markup-building, routing and data-adapter modules carry
-      // their own floors. One key per file: a glob key is checked against its matches'
-      // aggregate (vitest ignores perFile inside a glob entry), which would reopen the
-      // same hole. A floor sees unexecuted code only: removing a test whose lines other
-      // tests still run passes it, so deleting an escaping or inherited-key test is not
-      // caught here.
+      // redirect/link-safety, markup-building, routing, data-adapter, page-reveal,
+      // feed-layout and published-component modules carry their own floors.
+      // One key per file: a glob key is checked against its matches' aggregate (vitest
+      // ignores perFile inside a glob entry), which would reopen the same hole. A floor
+      // sees unexecuted code only: removing a test whose lines other tests still run
+      // passes it, so deleting an escaping or inherited-key test is not caught here.
       thresholds: {
         lines: 97, functions: 96, statements: 96, branches: 88,
         // The feed renderer/windowing and the search + slash-command input path.
         'src/feed.js': { lines: 98, functions: 100, statements: 97, branches: 93 },
         'src/feed-rows.js': { lines: 98, functions: 100, statements: 97, branches: 93 },
         'src/command.js': { lines: 98, functions: 93, statements: 94, branches: 86 },
+        'src/command-search.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/slash-commands.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         // The other modules that write updates.json fields through innerHTML, and the
         // escaper and highlighter that make those writes safe.
@@ -51,6 +52,15 @@ export default defineConfig({
         'src/log-stats.js': { lines: 100, functions: 100, statements: 100, branches: 95 },
         'src/data-normalize.js': { lines: 98, functions: 100, statements: 98, branches: 85 },
         'src/data-archive.js': { lines: 98, functions: 100, statements: 98, branches: 85 },
+        'src/data-demos.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/entry-order.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/dates.js': { lines: 98, functions: 100, statements: 98, branches: 87 },
+        'src/fetch-json.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        // Whether the page is ever revealed, and the feed's line layout and wiring.
+        'src/main.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/boot.js': { lines: 97, functions: 100, statements: 97, branches: 96 },
+        'src/feed-layout.js': { lines: 98, functions: 100, statements: 98, branches: 75 },
+        'src/feed-wiring.js': { lines: 98, functions: 100, statements: 98, branches: 90 },
         // The base-components library: other apps load it unversioned, so every
         // push reaches them with no redeploy on their side.
         'src/components/badge/badge.js': { lines: 99, functions: 100, statements: 99, branches: 98 },
@@ -63,6 +73,17 @@ export default defineConfig({
         'src/components/tabs/tabs.js': { lines: 99, functions: 100, statements: 96, branches: 82 },
         'src/components/text-fit/text-fit.js': { lines: 99, functions: 100, statements: 97, branches: 86 },
         'src/components/toast/toast.js': { lines: 99, functions: 100, statements: 99, branches: 88 },
+        // What those components are built from: same bundle, same reach.
+        'src/components/dropdown/dropdown-item.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/select/select-trigger.js': { lines: 98, functions: 100, statements: 96, branches: 72 },
+        'src/components/select/letter-jump.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/text-fit/text-fit-layout.js': { lines: 98, functions: 100, statements: 97, branches: 91 },
+        'src/components/shared/menu-flip.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/shared/menu-nav.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/shared/mount-shadow.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/shared/overlay-utils.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/shared/upgrade-properties.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/shared/shadow-styles.js': { lines: 98, functions: 100, statements: 98, branches: 80 },
       },
     },
   },

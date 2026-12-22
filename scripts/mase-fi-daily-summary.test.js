@@ -163,6 +163,17 @@ describe('mase-fi-daily-summary — fallback + skip paths', () => {
     expect(r.stdout).toMatch(/Degraded run: 1\/1/);
   });
 
+  it('kills a claude call that hangs and ignores SIGTERM, and still writes the rest', () => {
+    seed([log('beta', 'c1'), log('beta', 'c2'), log('gamma', 'chore: solo')]);
+    // The sleep inherits the ignored SIGTERM, so only `timeout -k`'s SIGKILL ends it.
+    // A call left running past that would publish its late reply.
+    const CLAUDE_BIN = writeClaudeStub(dir, { output: 'too late', prelude: "trap '' TERM\nsleep 20" });
+    const r = run({ CLAUDE_BIN, CLAUDE_TIMEOUT: '1' });
+    expect(r.status).toBe(0);
+    expect(dailies().map((e) => e.summary)).toEqual(['chore: solo']);
+    expect(r.stdout).toMatch(/Degraded run: 1\/1/);
+  }, 60_000);
+
   it('writes nothing for a reply that cleans to nothing', () => {
     seed([log('beta', 'c1'), log('beta', 'c2')]);
     const CLAUDE_BIN = writeClaudeStub(dir, { output: 'Looking at the commits' });

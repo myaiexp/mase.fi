@@ -60,18 +60,31 @@ clean_lines() {
     '
 }
 
-# A highlight list is short by design; clamp a rambling reply to the last whole
-# item under ~110 chars rather than dumping an over-long line on the homepage.
-# If the clamp lands mid-parenthetical, drop the dangling "(fragment" too so the
-# line doesn't end on an unclosed paren.
+# Drop every trailing " (fragment" that is still open, so a cut line does not end
+# inside a parenthetical. A "(" before the last ")" counts as closed.
+drop_open_paren() {
+    local s="$1"
+    while [[ "${s##*)}" == *" ("* ]]; do s="${s% (*}"; done
+    printf '%s' "$s"
+}
+
+# A highlight list is short by design; clamp a rambling reply to 110 characters
+# rather than dumping an over-long line on the homepage. Preferred cut: after the
+# last whole list item, which reads as complete and gets no ellipsis. The separator
+# is ", " so the comma in "1,200" is not one. When that keeps under half the limit
+# (no comma, or only an early one), cut at a word and mark it with an ellipsis.
+# Either cut drops a parenthetical it left open, under the same half-limit rule.
 truncate_summary() {
     local s="$1" max=110
-    if (( ${#s} > max )); then
-        local head="${s:0:$max}"
-        if [[ "$head" == *,* ]]; then s="${head%,*}"; else s="${head% *}…"; fi
+    if (( ${#s} <= max )); then printf '%s' "$s"; return; fi
+    local min=$((max / 2)) head="${s:0:$max}" cut="" word
+    if [[ "$head" == *", "* ]]; then cut="$(drop_open_paren "${head%, *}")"; fi
+    if (( ${#cut} < min )); then
+        word="${head% *}…"
+        cut="$(drop_open_paren "$word")"
+        if (( ${#cut} < min )); then cut="$word"; fi
     fi
-    if [[ "$s" == *"("* && "$s" != *")"* ]]; then s="${s% (*}"; fi
-    printf '%s' "$s"
+    printf '%s' "$cut"
 }
 
 # Summarize a project's day into 1..MAX_LINES legible lines via the Claude Code
@@ -115,7 +128,7 @@ ${commits_text}
     # project gets no daily, the rest still get summarized.
     local attempt response lines=""
     for attempt in 1 2; do
-        response=$(cd "$CLAUDE_CWD" && timeout "$CLAUDE_TIMEOUT" "$CLAUDE_BIN" -p "$prompt" \
+        response=$(cd "$CLAUDE_CWD" && timeout -k 5 "$CLAUDE_TIMEOUT" "$CLAUDE_BIN" -p "$prompt" \
             --system-prompt "$system_prompt" --model "$CLAUDE_MODEL" --tools "" \
             --setting-sources "" --strict-mcp-config --effort low </dev/null 2>/dev/null) || true
         lines=$(printf '%s' "$response" | clean_lines)

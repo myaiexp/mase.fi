@@ -1,12 +1,15 @@
-// Golden-file tests for mase-fi-daily-summary's clean_lines() drop-regexes.
-// These only ran through a canned-clean claude stub before this split — this
+// Golden-file tests for mase-fi-daily-summary's reply cleaning: clean_lines()'s
+// drop-regexes, the project-prefix strip and truncate_summary(). The regexes only ran through a canned-clean claude stub before this split — this
 // file drives the narration/refusal/preamble paths the bug history cares about.
 // Grouping + summary-branch and fallback/skip/lock-guard suites live in
 // mase-fi-daily-summary.test.js, the ntfy alerts in mase-fi-daily-summary-alerts.test.js.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeClaudeStub } from './test-helpers.js';
+
+// Each run spawns the whole script, which passes vitest's 5s default under a full run.
+vi.setConfig({ testTimeout: 20_000 });
 
 /** @type {string} */
 let TODAY;
@@ -111,17 +114,62 @@ describe('mase-fi-daily-summary — clean_lines drop rules', () => {
       'Foreman feed: events, diffs, classified announcements',
     ]);
   });
+});
 
-  it('drops a dangling open-paren when truncate lands mid-parenthetical', () => {
-    multi();
-    // >110 chars so truncate_summary clamps; ends with an unclosed "(" fragment
-    const long =
-      'word '.repeat(20).trim() + ' (and then a dangling parenthetical that never closes';
-    expect(long.length).toBeGreaterThan(110);
-    const CLAUDE_BIN = writeClaudeStub(dir, { output: long });
-    run({ CLAUDE_BIN });
-    const summary = String(dailies()[0].summary);
-    expect(summary).not.toMatch(/\([^)]*$/); // no unclosed paren at end
+describe('mase-fi-daily-summary — project prefix + truncation', () => {
+  /**
+   * The summary stored for project beta when claude replies with `reply`.
+   * @param {string} reply
+   */
+  const stored = (reply) => {
+    seed([log('beta', 'c1'), log('beta', 'c2')]);
+    run({ CLAUDE_BIN: writeClaudeStub(dir, { output: reply }) });
+    expect(dailies()).toHaveLength(1);
+    return String(dailies()[0].summary);
+  };
+  const filler = 'word '.repeat(30).trim();
+
+  it('strips a leading "project: " the model added', () => {
+    expect(stored('beta: shipped x')).toBe('shipped x');
+  });
+
+  it('keeps a line of exactly 110 characters', () => {
+    const line = 'one item, ' + 'x'.repeat(100);
+    expect(line).toHaveLength(110);
+    expect(stored(line)).toBe(line);
+  });
+
+  it('cuts an over-long list after its last whole item, with no ellipsis', () => {
+    const items = Array.from({ length: 12 }, (_, i) => `list item ${i + 10}`);
+    // 12 characters an item + ", ": eight end at 110, but the comma after the
+    // eighth is past the limit, so seven are known to be whole.
+    expect(stored(items.join(', '))).toBe(items.slice(0, 7).join(', '));
+  });
+
+  it('cuts at a word, with an ellipsis, when the only comma is near the start', () => {
+    const summary = stored(`fixed login, ${filler}`);
+    expect(summary).toMatch(/^fixed login, word .*word…$/);
+    expect(summary.length).toBeGreaterThan(100);
     expect(summary.length).toBeLessThanOrEqual(111);
+  });
+
+  it('does not take the comma inside a number for a list separator', () => {
+    const summary = stored(`${'word '.repeat(14)}backfilled 1,200 rows ${filler}`);
+    expect(summary).toMatch(/backfilled 1,200 rows .*word…$/);
+  });
+
+  it('drops a parenthetical the cut left open', () => {
+    const kept = 'word '.repeat(20).trim();
+    expect(stored(`${kept} (and then a dangling parenthetical that never closes`)).toBe(kept);
+  });
+
+  it('drops an open parenthetical that follows a closed one', () => {
+    const kept = `auth (oauth) ${'word '.repeat(16).trim()}`;
+    expect(stored(`${kept} (and then a dangling parenthetical that never closes`)).toBe(kept);
+  });
+
+  it('keeps an open parenthetical when dropping it would lose most of the line', () => {
+    const summary = stored(`new games (chess, go, ${filler})`);
+    expect(summary).toMatch(/^new games \(chess, go, word .*word…$/);
   });
 });
