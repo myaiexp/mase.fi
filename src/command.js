@@ -35,6 +35,15 @@ function search(term) {
   return applySearch($feed, searchTerm);
 }
 
+// Show the active search's match count in the hint. A dimmed feed with only
+// "esc clear" reads as a broken channel when nothing matches, so say so.
+/** @param {number} matches */
+function renderSearchHint(matches) {
+  $cmdHint.innerHTML = matches
+    ? `<kbd>esc</kbd> clear`
+    : `no matches · <kbd>esc</kbd> clear`;
+}
+
 function updateMode() {
   const v = $cmdInput.value;
   $cmd.classList.remove('mode-slash', 'mode-search', 'mode-help');
@@ -57,12 +66,7 @@ function updateMode() {
     autocomplete.hide();
     if (v.trim()) {
       $cmd.classList.add('mode-search');
-      const matches = search(v.trim());
-      // A dimmed feed with only "esc clear" reads as a broken channel when the
-      // needle is a typo. Say so next to the same hint.
-      $cmdHint.innerHTML = matches
-        ? `<kbd>esc</kbd> clear`
-        : `no matches · <kbd>esc</kbd> clear`;
+      renderSearchHint(search(v.trim()));
     } else {
       $cmdHint.innerHTML = '';
       search('');
@@ -147,10 +151,11 @@ export function initCommand(loadedData) {
     clearNotices,
   });
 
-  // Feed re-lays itself out on resize or channel switch; if a search is
-  // active, the highlights are gone from the freshly-laid DOM, so re-apply.
+  // Fires after a resize, a channel switch, or older rows being revealed. The
+  // freshly laid rows carry no highlights and may match differently, so an
+  // active search is re-applied and its hint recounted.
   $feed.addEventListener('feed:relayout', () => {
-    if (searchTerm) applySearch($feed, searchTerm);
+    if (searchTerm) renderSearchHint(applySearch($feed, searchTerm));
   });
 
   $cmdInput.addEventListener('input', updateMode);

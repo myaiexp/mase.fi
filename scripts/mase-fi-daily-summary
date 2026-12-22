@@ -13,7 +13,19 @@ source "$SCRIPT_DIR/daily-summary-notify.sh"
 source "$SCRIPT_DIR/daily-summary-generate.sh"
 
 UPDATES_FILE="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
-TODAY=$(TZ="Europe/Helsinki" date +%Y-%m-%d)
+# The day to summarize. TODAY=YYYY-MM-DD reruns an earlier one: the timer fires at
+# 23:55, so by the time an alert is read the current day is usually the next one.
+CURRENT_DAY=$(TZ="Europe/Helsinki" date +%Y-%m-%d)
+TODAY="${TODAY:-$CURRENT_DAY}"
+if [[ ! "$TODAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ \
+      || "$(date -d "$TODAY" +%Y-%m-%d 2>/dev/null)" != "$TODAY" \
+      || "$TODAY" > "$CURRENT_DAY" ]]; then
+  echo "TODAY must be a real YYYY-MM-DD day, not in the future (got '$TODAY')" >&2
+  exit 1
+fi
+# Ends every alert about missing entries. Safe to repeat: a rerun only adds
+# projects that have no daily row for the day.
+RERUN_HINT="rerun: TODAY=$TODAY mase-fi-daily-summary"
 # Summaries come from the Claude Code CLI in headless print mode. Absolute path
 # because the systemd *user* service runs with a minimal PATH that excludes
 # ~/.local/bin (curl/jq/awk resolve only because they live in /usr/bin).
@@ -50,7 +62,7 @@ on_exit() {
   [[ -n "${WORK_DIR:-}" && -d "${WORK_DIR:-}" ]] && rm -rf "$WORK_DIR"
   if [[ $rc -ne 0 ]]; then
     notify_send "mase.fi daily-summary FAILED (exit $rc)" \
-      "${TODAY}: daily-summary aborted (exit $rc) — check: journalctl --user -u mase-fi-daily-summary"
+      "${TODAY}: daily-summary aborted (exit $rc) — check: journalctl --user -u mase-fi-daily-summary; $RERUN_HINT"
   fi
 }
 trap on_exit EXIT
@@ -61,7 +73,7 @@ if [[ ! -f "$UPDATES_FILE" ]]; then
 fi
 
 # Channel list, then drop rows for projects that have gone private. Both are
-# non-fatal and run before the idempotency skip, so a private flip is not stuck
+# non-fatal and run before the skip paths, so a private flip is not stuck
 # behind "already summarized". A bad list leaves .projects untouched.
 "$SCRIPT_DIR/mase-fi-projects" || echo "projects refresh failed (non-fatal)" >&2
 purge_rc=0
@@ -70,14 +82,6 @@ if [[ "$purge_rc" -ne 0 ]]; then
   echo "purge failed (non-fatal, exit $purge_rc)" >&2
   notify_send "mase.fi purge FAILED (exit $purge_rc)" \
     "${TODAY}: private rows were not removed from the feed — check: journalctl --user -u mase-fi-daily-summary"
-fi
-
-# Skip if daily entries already exist for today (idempotency)
-DAILY_EXISTS=$(jq --arg date "$TODAY" '[.entries[] | select(.category == "daily" and .date == $date)] | length' "$UPDATES_FILE")
-if [[ "$DAILY_EXISTS" -gt 0 ]]; then
-    echo "Daily entries already exist for $TODAY — skipping"
-    run_compact
-    exit 0
 fi
 
 # Count today's log entries
@@ -89,18 +93,27 @@ if [[ "$LOG_COUNT" -eq 0 ]]; then
     exit 0
 fi
 
-# Group log entries by project, extract per-project data
+# Group log entries by project, extract per-project data. Idempotency is per
+# (date, project): a project with a daily row for the day is done, and one that a
+# failed summary or embargo check left without a row is picked up by a rerun.
 jq --arg date "$TODAY" '
+  [.entries[] | select(.category == "daily" and .date == $date) | .project] as $done |
   [.entries[] | select(.category == "log" and .date == $date)] | group_by(.project) |
-  map({project: .[0].project, commits: [.[].text]})
+  map({project: .[0].project, commits: [.[].text]} | select(.project | IN($done[]) | not))
 ' "$UPDATES_FILE" > "$GROUPS_JSON"
+
+if [[ "$(jq 'length' "$GROUPS_JSON")" -eq 0 ]]; then
+    echo "Daily entries already exist for every project on $TODAY — skipping"
+    run_compact
+    exit 0
+fi
 
 # Build daily entries with AI summaries
 echo '[]' > "$ENTRIES"
 
-FALLBACK_COUNT=0     # projects where claude produced nothing usable (no daily posted)
-SUMMARIZED_COUNT=0   # projects that actually went through claude (multi-commit)
-UNCHECKED_COUNT=0    # projects skipped because their feed embargo could not be checked
+SUMMARY_ATTEMPT_COUNT=0   # projects sent to claude (multi-commit)
+FAILED_SUMMARY_COUNT=0    # of those, the ones that got no usable reply and so no daily
+UNCHECKED_COUNT=0         # projects skipped because their feed embargo could not be checked
 
 for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
     project=$(jq -r ".[$i].project" "$GROUPS_JSON")
@@ -121,11 +134,11 @@ for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
         summaries=$(jq -r ".[$i].commits[0]" "$GROUPS_JSON")   # single commit → verbatim, one line
     else
         commits_text=$(jq -r ".[$i].commits[]" "$GROUPS_JSON")
-        SUMMARIZED_COUNT=$((SUMMARIZED_COUNT + 1))
-        # Non-zero when claude failed, timed out, or its reply cleaned to nothing:
+        SUMMARY_ATTEMPT_COUNT=$((SUMMARY_ATTEMPT_COUNT + 1))
+        # Non-zero when claude failed, timed out, or replied with nothing usable, twice:
         # this project gets no daily entry, and the run alerts once below.
         if ! summaries=$(generate_summary "$project" "$commits_text"); then   # 1..MAX_LINES lines
-            FALLBACK_COUNT=$((FALLBACK_COUNT + 1))
+            FAILED_SUMMARY_COUNT=$((FAILED_SUMMARY_COUNT + 1))
             continue
         fi
     fi
@@ -140,37 +153,42 @@ for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
     done <<< "$summaries"
 done
 
-# Prepend today's daily entries. Re-check idempotency inside the lock so two
-# racing runs can't both prepend today's batch (with_updates_lock in updates-write.sh).
+# Prepend the new daily entries. Re-check idempotency inside the lock, per project, so
+# two racing runs can't both post one (with_updates_lock in updates-write.sh).
+# `|| return 1` on each jq: with_updates_lock calls this in a `||` list, where set -e is off.
 prepend_dailies() {
-  already=$(jq --arg date "$TODAY" '[.entries[] | select(.category == "daily" and .date == $date)] | length' "$1")
-  if [[ "$already" -gt 0 ]]; then
-    echo "Daily entries for $TODAY appeared during the run — skipping write"
-    return 2
+  local fresh="$WORK_DIR/fresh.json" built kept
+  jq --arg date "$TODAY" --slurpfile daily "$ENTRIES" '
+    [.entries[] | select(.category == "daily" and .date == $date) | .project] as $done |
+    $daily[0] | map(select(.project | IN($done[]) | not))
+  ' "$1" > "$fresh" || return 1
+  built=$(jq 'length' "$ENTRIES") || return 1
+  kept=$(jq 'length' "$fresh") || return 1
+  if [[ "$kept" -lt "$built" ]]; then
+    echo "Dropped $((built - kept)) of $built entries: their projects' daily entries appeared during the run"
   fi
-  jq --slurpfile daily "$ENTRIES" '
-    .entries = ($daily[0] + .entries)
-  ' "$1" > "$2"
+  [[ "$kept" -eq 0 ]] && return 2
+  jq --slurpfile fresh "$fresh" '.entries = ($fresh[0] + .entries)' "$1" > "$2" || return 1
+  echo "Adding $kept daily summary entries for $TODAY"
 }
 with_updates_lock "$UPDATES_FILE" "daily entries not written" prepend_dailies
 run_compact
 
 DAILY_COUNT=$(jq --arg date "$TODAY" '[.entries[] | select(.category == "daily" and .date == $date)] | length' "$UPDATES_FILE")
-echo "Created $DAILY_COUNT daily summary entries for $TODAY"
+echo "$DAILY_COUNT daily summary entries in the feed for $TODAY"
 
 # A project skipped for an embargo is the gate working. One skipped because the gate
 # could not ask helm is a lost daily entry, so that count is alerted.
 if [[ "$UNCHECKED_COUNT" -gt 0 ]]; then
     notify_send "mase.fi daily-summary degraded" \
-        "${TODAY}: ${UNCHECKED_COUNT} project(s) got no daily entry — their feed embargo could not be checked (is helm up?)"
+        "${TODAY}: ${UNCHECKED_COUNT} project(s) got no daily entry — their feed embargo could not be checked (is helm up?); $RERUN_HINT"
     echo "${UNCHECKED_COUNT} project(s) skipped: feed embargo could not be checked — alert sent"
 fi
 
-# One consolidated alert if any summarized project got no daily entry, rather than
-# per-project spam. The run still succeeded, so this is informational. A rerun
-# does not retry: the idempotency check skips once any daily for today exists.
-if [[ "$FALLBACK_COUNT" -gt 0 ]]; then
+# One consolidated alert if claude failed for any project, rather than per-project
+# spam. The run still succeeded; the rerun in the alert fills only the gaps.
+if [[ "$FAILED_SUMMARY_COUNT" -gt 0 ]]; then
     notify_send "mase.fi daily-summary degraded" \
-        "${TODAY}: ${FALLBACK_COUNT}/${SUMMARIZED_COUNT} summarized project(s) got no daily entry — claude -p failed, timed out, or returned nothing usable"
-    echo "Degraded run: ${FALLBACK_COUNT}/${SUMMARIZED_COUNT} projects got no summary — alert sent"
+        "${TODAY}: ${FAILED_SUMMARY_COUNT}/${SUMMARY_ATTEMPT_COUNT} multi-commit project(s) got no daily entry — claude -p failed, timed out, or returned nothing usable; $RERUN_HINT"
+    echo "Degraded run: ${FAILED_SUMMARY_COUNT}/${SUMMARY_ATTEMPT_COUNT} multi-commit projects got no summary — alert sent"
 fi

@@ -126,6 +126,33 @@ describe('applySearch', () => {
     expect(rows[1].querySelector('mark')).toBeNull();
   });
 
+  // Scroll-up, the archive load and a channel switch all change the rows under an
+  // active search and announce it only through feed:relayout.
+  it('drops "no matches" when feed:relayout brings in a matching row', () => {
+    type('zzz');
+    expect(byId('cmd-hint').textContent).toContain('no matches');
+    byId('feed').prepend(feedRow('older zzz row', 'older zzz row'));
+    byId('feed').dispatchEvent(new CustomEvent('feed:relayout'));
+    expect(byId('cmd-hint').textContent).not.toContain('no matches');
+    expect(byId('cmd-hint').textContent).toContain('clear');
+  });
+
+  it('says no matches when feed:relayout replaces the rows with none that match', () => {
+    type('world');
+    expect(byId('cmd-hint').textContent).not.toContain('no matches');
+    byId('feed').replaceChildren(feedRow('another channel', 'another channel'));
+    byId('feed').dispatchEvent(new CustomEvent('feed:relayout'));
+    expect(byId('cmd-hint').textContent).toContain('no matches');
+  });
+
+  it.each(['/ho', ''])('feed:relayout leaves the hint alone when the input holds %j', (value) => {
+    type('world');
+    type(value);
+    const before = byId('cmd-hint').innerHTML;
+    byId('feed').dispatchEvent(new CustomEvent('feed:relayout'));
+    expect(byId('cmd-hint').innerHTML).toBe(before);
+  });
+
   it('is a no-op on feed:relayout when no search term is active', () => {
     byId('feed').dispatchEvent(new CustomEvent('feed:relayout'));
     expect(document.querySelector('mark')).toBeNull();

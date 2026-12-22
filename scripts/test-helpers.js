@@ -64,6 +64,8 @@ const hermeticDefaults = {
   // notify_send spawns this instead of mase-notify; the stand-in delivers nothing.
   NOTIFY_CMD: () => writeOkStub(tmpdir(), `mase-fi-test-notify-${process.pid}`),
   ARCHIVE_FILE: () => undefined,
+  // Picks the day the writers summarize and compact; dropped so they compute it.
+  TODAY: () => undefined,
 };
 
 // The env a pipeline script runs under: host env, Helsinki TZ, the caller's

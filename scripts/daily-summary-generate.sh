@@ -80,7 +80,8 @@ truncate_summary() {
 # ships several separate things earns a line each. No tools are needed for pure
 # text generation: `--tools ""` disables the default tool set (the `timeout`
 # wrapper is only a duration backstop). Prints one cleaned+truncated summary
-# per line. On any non-zero exit, timeout, or a reply that cleans to nothing it
+# per line. A non-zero exit, a timeout, or a reply that cleans to nothing is
+# retried once, which absorbs most transient failures; after the second it
 # prints nothing and returns 1: a commit count is not a changelog line, so the
 # main loop posts no daily for that project and counts it for the alert.
 generate_summary() {
@@ -112,13 +113,16 @@ ${commits_text}
     # `</dev/null` skips claude's 3s "no stdin" wait; `|| true` keeps a single
     # failed/timed-out call from aborting the whole run under `set -e` — this
     # project gets no daily, the rest still get summarized.
-    local response
-    response=$(cd "$CLAUDE_CWD" && timeout "$CLAUDE_TIMEOUT" "$CLAUDE_BIN" -p "$prompt" \
-        --system-prompt "$system_prompt" --model "$CLAUDE_MODEL" --tools "" \
-        --setting-sources "" --strict-mcp-config --effort low </dev/null 2>/dev/null) || true
-
-    local lines
-    lines=$(printf '%s' "$response" | clean_lines)
+    local attempt response lines=""
+    for attempt in 1 2; do
+        response=$(cd "$CLAUDE_CWD" && timeout "$CLAUDE_TIMEOUT" "$CLAUDE_BIN" -p "$prompt" \
+            --system-prompt "$system_prompt" --model "$CLAUDE_MODEL" --tools "" \
+            --setting-sources "" --strict-mcp-config --effort low </dev/null 2>/dev/null) || true
+        lines=$(printf '%s' "$response" | clean_lines)
+        [[ -n "$lines" ]] && break
+        # Journal each failure, so a day that needed the retry is visible too.
+        echo "generate_summary: empty/failed claude reply for '${project}' (attempt ${attempt}/2)" >&2
+    done
 
     if [[ -n "$lines" ]]; then
         local l
@@ -127,9 +131,7 @@ ${commits_text}
             truncate_summary "$l"; echo
         done <<< "$lines"
     else
-        # Log the failed/empty reply to the journal so a failed summary is diagnosable
-        # (the delegate era discarded the reply, leaving every failure a black box).
-        echo "generate_summary: empty/failed claude reply for '${project}' — no daily entry" >&2
+        echo "generate_summary: no daily entry for '${project}'" >&2
         return 1
     fi
 }

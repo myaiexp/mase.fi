@@ -140,7 +140,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
   /** @param {ReturnType<typeof fakeNotify>} curl */
   const titles = (curl) => curl.stdin().match(DEGRADED) ?? [];
 
-  it('pushes one alert with the fallback ratio when claude fails', () => {
+  it('pushes one alert with the failed ratio when claude fails', () => {
     seed([log('alpha', 'feat: one'), log('alpha', 'feat: two'), log('beta', 'fix: a'), log('beta', 'fix: b'), log('gamma', 'chore: solo')]);
     const curl = fakeNotify();
     const r = run({ ...curl.env, CLAUDE_BIN: writeClaudeStub(dir, { exitCode: 1 }) });
@@ -148,7 +148,8 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
     expect(dailies().map((e) => e.summary)).toEqual(['chore: solo']);
     // One consolidated push, not one per project; gamma's single commit never reached claude.
     expect(titles(curl)).toHaveLength(1);
-    expect(curl.argv()).toContain(`${TODAY}: 2/2 summarized project(s) got no daily entry`);
+    expect(curl.argv()).toContain(`${TODAY}: 2/2 multi-commit project(s) got no daily entry`);
+    expect(curl.argv()).toContain(`rerun: TODAY=${TODAY} mase-fi-daily-summary`);
   });
 
   it('pushes an alert counting the projects whose feed embargo could not be checked', () => {
@@ -159,6 +160,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
     expect(dailies().map((e) => e.project)).toEqual(['alpha']);
     expect(titles(curl)).toHaveLength(1);
     expect(curl.argv()).toContain(`${TODAY}: 1 project(s) got no daily entry — their feed embargo could not be checked`);
+    expect(curl.argv()).toContain(`rerun: TODAY=${TODAY} mase-fi-daily-summary`);
   });
 
   it('pushes both alerts when a run hits both', () => {
@@ -171,7 +173,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
     });
     expect(titles(curl)).toHaveLength(2);
     expect(curl.argv()).toMatch(/1 project\(s\) got no daily entry/);
-    expect(curl.argv()).toMatch(/1\/1 summarized project\(s\) got no daily entry/);
+    expect(curl.argv()).toMatch(/1\/1 multi-commit project\(s\) got no daily entry/);
   });
 
   // An embargoed project is the gate working, and a summary claude did write is not degraded.

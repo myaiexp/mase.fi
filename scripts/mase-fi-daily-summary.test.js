@@ -211,7 +211,7 @@ describe('mase-fi-daily-summary — in-lock write guards', () => {
   // Both cases seed a valid file so grouping + claude run, then the stub
   // mutates updates.json before the lock: that's the only way to reach the
   // in-lock jq-empty / already-recheck branches (a malformed seed dies on
-  // the pre-lock DAILY_EXISTS jq under set -e).
+  // the pre-lock LOG_COUNT jq under set -e).
   it('refuses to write when updates.json turns malformed after grouping', () => {
     seed([log('beta', 'c1'), log('beta', 'c2')]);
     const CLAUDE_BIN = writeClaudeStub(dir, {
@@ -224,16 +224,16 @@ describe('mase-fi-daily-summary — in-lock write guards', () => {
     expect(readFileSync(file, 'utf8')).toBe('{ this is not json ');
   });
 
-  it('skips the write when a daily entry appears during the run', () => {
+  it('skips the write when every project gained a daily entry during the run', () => {
     seed([log('beta', 'c1'), log('beta', 'c2')]);
     const CLAUDE_BIN = writeClaudeStub(dir, {
       output: 'should not be written',
-      prelude: `jq --arg date ${JSON.stringify(TODAY)} '.entries = [{date:$date,category:"daily",project:"race",summary:"injected-during-run",commits:[]}] + .entries' "$UPDATES_FILE" > "$UPDATES_FILE.tmp" && mv "$UPDATES_FILE.tmp" "$UPDATES_FILE"`,
+      prelude: `jq --arg date ${JSON.stringify(TODAY)} '.entries = [{date:$date,category:"daily",project:"beta",summary:"injected-during-run",commits:[]}] + .entries' "$UPDATES_FILE" > "$UPDATES_FILE.tmp" && mv "$UPDATES_FILE.tmp" "$UPDATES_FILE"`,
     });
     const r = run({ CLAUDE_BIN });
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/appeared during the run/i);
     expect(dailies()).toHaveLength(1);
-    expect(dailies()[0]).toMatchObject({ project: 'race', summary: 'injected-during-run' });
+    expect(dailies()[0]).toMatchObject({ project: 'beta', summary: 'injected-during-run' });
   });
 });
