@@ -181,7 +181,12 @@ class BaseTabs extends HTMLElement {
       this.#tabs.length,
       (i) => this.#tabs[i].hasAttribute('disabled'),
     );
-    if (idx !== -1) this.selectTab(idx);
+    if (idx === -1) return;
+    this.selectTab(idx);
+    // Roving tabindex: focus follows the selection on arrow keys only, so setting
+    // activeIndex never steals it. Looked up after selectTab, because a tab-change
+    // listener that edits a tab rebuilds the buttons.
+    this.#tablist.querySelectorAll('button')[this.#activeIndex]?.focus();
   }
 }
 

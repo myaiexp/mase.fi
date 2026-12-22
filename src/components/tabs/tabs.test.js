@@ -2,7 +2,7 @@
 // <base-tabs> tests: rendering, selection, keyboard nav, tab-change, ARIA panel wiring
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createTabs, tabButtons, collectTabChanges } from './tabs-test-helpers.js';
-import { $$shadow, $shadow } from '../../dom-test-helpers.js';
+import { $$shadow, $shadow, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./tabs.js');
@@ -107,6 +107,47 @@ describe('base-tabs', () => {
     // ArrowLeft wraps => 2
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(tabs.activeIndex).toBe(2);
+  });
+
+  it('arrow keys move focus to the newly selected tab button, skipping disabled tabs', () => {
+    const { tabs } = createTabs([
+      { label: 'P' },
+      { label: 'Q', disabled: true },
+      { label: 'R' },
+    ]);
+    const buttons = tabButtons(tabs);
+    buttons[0].focus();
+    expect(shadow(tabs).activeElement).toBe(buttons[0]);
+
+    buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(shadow(tabs).activeElement).toBe(buttons[2]);
+    expect(buttons[2].getAttribute('tabindex')).toBe('0');
+
+    buttons[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(shadow(tabs).activeElement).toBe(buttons[0]);
+  });
+
+  it('arrow keys focus the live button when a tab-change listener rebuilds the tablist', () => {
+    const { tabs, tabEls } = createTabs([{ label: 'P' }, { label: 'Q' }]);
+    tabs.addEventListener('tab-change', () => tabEls[0].setAttribute('label', 'P (seen)'));
+    const first = tabButtons(tabs)[0];
+    first.focus();
+
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    expect(shadow(tabs).activeElement).toBe(tabButtons(tabs)[1]);
+  });
+
+  it('selecting programmatically leaves focus where it was', () => {
+    const { tabs } = createTabs([{ label: 'P' }, { label: 'Q' }]);
+    const outside = document.createElement('input');
+    document.body.appendChild(outside);
+    outside.focus();
+
+    tabs.selectTab(1);
+
+    expect(document.activeElement).toBe(outside);
+    expect(shadow(tabs).activeElement).toBeNull();
   });
 
   // nextEnabledIndex stops after one lap; a loop without that bound never
