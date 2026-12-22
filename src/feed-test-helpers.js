@@ -1,4 +1,4 @@
-// Shared jsdom harness for the feed windowing and archive-load tests
+// Shared jsdom harness for the renderFeed tests: observer stubs, #feed setup, log-entry data builders
 import { vi } from 'vitest';
 import { dayOf } from './dates.js';
 import { appData, project } from './data-test-helpers.js';

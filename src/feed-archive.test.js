@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Archive lazy-load in the #activity feed: the sentinel survives while an archive
-// remains, a merge prepends archived rows, and a failed load drops the sentinel
-// instead of re-fetching on every intersection.
+// remains, and merged rows land in sorted order, including among rows already
+// shown. Failure paths: feed-archive-failure.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installFeedDom, removeFeedStubs, archiveData, lastIo, rows, sentinel, dayHeaders, distinctDays } from './feed-test-helpers.js';
 

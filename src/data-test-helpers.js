@@ -1,4 +1,4 @@
-// Shared fixtures for the data adapter tests: normalized entries, fetch stubs
+// Shared test fixtures: full AppData, normalized entries and projects, a fetch stub
 import { vi } from 'vitest';
 import { emptyData } from './empty-data.js';
 

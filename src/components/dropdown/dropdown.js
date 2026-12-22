@@ -1,4 +1,4 @@
-// <base-dropdown>, <base-dropdown-item>, <base-dropdown-divider> — accessible dropdown menu components
+// <base-dropdown> — accessible dropdown menu (item and divider in dropdown-item.js)
 
 import { addOverlayListeners, removeOverlayListeners } from '../shared/overlay-utils.js';
 import { applyMenuFlip } from '../shared/menu-flip.js';
