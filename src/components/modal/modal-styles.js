@@ -1,6 +1,7 @@
 // Shadow stylesheet and template for <base-modal>
 
 import { shadowStyles } from '../shared/shadow-styles.js';
+import { token } from '../shared/token-fallbacks.js';
 
 export const modalStyles = shadowStyles(`
   :host {
@@ -15,7 +16,7 @@ export const modalStyles = shadowStyles(`
     z-index: 1000;
     align-items: center;
     justify-content: center;
-    font-family: var(--font-mono, monospace);
+    font-family: ${token.fontMono};
     font-size: 13px;
   }
 
@@ -25,9 +26,9 @@ export const modalStyles = shadowStyles(`
 
   [data-content] {
     position: relative;
-    background: var(--bg-raised, #18181b);
-    color: var(--text, #fafafa);
-    border: 1px solid var(--border-color, #3f3f46);
+    background: ${token.bgRaised};
+    color: ${token.text};
+    border: 1px solid ${token.borderColor};
     border-radius: 0;
     width: 100%;
     max-width: 500px;
@@ -39,8 +40,8 @@ export const modalStyles = shadowStyles(`
 
   [data-header] {
     padding: 12px 16px;
-    border-bottom: 1px solid var(--border-color, #3f3f46);
-    background: var(--bg-surface, #09090b);
+    border-bottom: 1px solid ${token.borderColor};
+    background: ${token.bgSurface};
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -55,24 +56,24 @@ export const modalStyles = shadowStyles(`
 
   [data-footer] {
     padding: 12px 16px;
-    border-top: 1px solid var(--border-color, #3f3f46);
-    background: var(--bg-surface, #09090b);
+    border-top: 1px solid ${token.borderColor};
+    background: ${token.bgSurface};
     flex-shrink: 0;
   }
 
   button[data-close] {
     background: none;
     border: none;
-    color: var(--text-muted, #a1a1aa);
+    color: ${token.textMuted};
     cursor: pointer;
-    font-family: var(--font-mono, monospace);
+    font-family: ${token.fontMono};
     font-size: 13px;
     padding: 2px 6px;
     line-height: 1;
   }
 
   button[data-close]:hover {
-    color: var(--text, #fafafa);
+    color: ${token.text};
   }
 `);
 

@@ -1,13 +1,13 @@
 // Shared menu-surface CSS for overlay popups (base-select, base-dropdown, base-context-menu)
 
-// The structural declarations every popup menu surface shares. Token properties
-// (--bg-raised, --border-color) drive theming; the hex fallbacks must stay
-// identical across components, so they live here once. Interpolate into each
+import { token } from './token-fallbacks.js';
+
+// The structural declarations every popup menu surface shares. Interpolate into each
 // component's [part="menu"] rule alongside its own layout (position, width,
 // max-height) — see select-styles.js, dropdown.js, context-menu.js.
 export const MENU_SURFACE_CSS = `
-    background: var(--bg-raised, #18181b);
-    border: 1px solid var(--border-color, #27272a);
+    background: ${token.bgRaised};
+    border: 1px solid ${token.borderColor};
     border-radius: 0;
     padding: 4px 0;
     box-shadow: 0 4px 12px rgba(0,0,0,0.4);`;
@@ -20,8 +20,8 @@ export const MENU_ITEM_CSS = `
     display: block;
     padding: 4px 12px;
     font-size: 13px;
-    font-family: var(--font-mono, monospace);
-    color: var(--text, #fafafa);
+    font-family: ${token.fontMono};
+    color: ${token.text};
     background: transparent;
     cursor: pointer;
     border-radius: 0;
@@ -38,5 +38,5 @@ export const MENU_DISABLED_CSS = `
 // The <hr> between menu rows. Interpolate after the selector: `hr {${MENU_DIVIDER_CSS}\n}`.
 export const MENU_DIVIDER_CSS = `
     border: none;
-    border-top: 1px solid var(--border-color, #27272a);
+    border-top: 1px solid ${token.borderColor};
     margin: 4px 0;`;

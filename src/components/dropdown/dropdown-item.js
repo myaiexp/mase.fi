@@ -3,6 +3,7 @@
 import { MENU_DISABLED_CSS, MENU_DIVIDER_CSS, MENU_ITEM_CSS } from '../shared/menu-styles.js';
 import { mountShadow } from '../shared/mount-shadow.js';
 import { shadowStyles } from '../shared/shadow-styles.js';
+import { token } from '../shared/token-fallbacks.js';
 
 // ─── base-dropdown-item ──────────────────────────────────────────────────────
 
@@ -14,13 +15,13 @@ const itemStyles = shadowStyles(`
   span {${MENU_ITEM_CSS}
   }
   span.danger {
-    color: var(--red, #ef4444);
+    color: ${token.red};
   }
   span.disabled {${MENU_DISABLED_CSS}
   }
   :host(:focus) span:not(.disabled),
   span:not(.disabled):hover {
-    background: var(--bg-hover, #27272a);
+    background: ${token.bgHover};
   }
 `);
 

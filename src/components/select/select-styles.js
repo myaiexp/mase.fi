@@ -2,6 +2,7 @@
 
 import { MENU_DISABLED_CSS, MENU_ITEM_CSS, MENU_SURFACE_CSS } from '../shared/menu-styles.js';
 import { shadowStyles } from '../shared/shadow-styles.js';
+import { token } from '../shared/token-fallbacks.js';
 
 export const selectStyles = shadowStyles(`
   /* Intrinsic width — the control sizes to its widest option, like a native
@@ -15,7 +16,7 @@ export const selectStyles = shadowStyles(`
   :host {
     display: inline-block;
     position: relative;
-    font-family: var(--font-mono, monospace);
+    font-family: ${token.fontMono};
     min-width: 0;
     max-width: 100%;
   }
@@ -39,10 +40,10 @@ export const selectStyles = shadowStyles(`
     box-sizing: border-box;
     padding: 6px 24px 6px 8px;
     font-size: 13px;
-    font-family: var(--font-mono, monospace);
-    color: var(--text, #fafafa);
-    background: var(--bg-raised, #18181b);
-    border: 1px solid var(--border-color, #27272a);
+    font-family: ${token.fontMono};
+    color: ${token.text};
+    background: ${token.bgRaised};
+    border: 1px solid ${token.borderColor};
     border-radius: 0;
     cursor: pointer;
     text-align: left;
@@ -71,7 +72,7 @@ export const selectStyles = shadowStyles(`
     font-size: 11px;
   }
   button .placeholder, input::placeholder {
-    color: var(--text-muted, #71717a);
+    color: ${token.textMuted};
   }
   :host([disabled]) button,
   :host([disabled]) input {
@@ -97,10 +98,10 @@ export const selectStyles = shadowStyles(`
   .option {${MENU_ITEM_CSS}
   }
   .option:hover, .option.active {
-    background: var(--bg-hover, #27272a);
+    background: ${token.bgHover};
   }
   .option.selected {
-    color: var(--accent, #3b82f6);
+    color: ${token.accent};
   }
   .option.disabled {${MENU_DISABLED_CSS}
   }
@@ -119,7 +120,7 @@ export const selectStyles = shadowStyles(`
     width: auto;
     background: none;
     border: none;
-    color: var(--text-muted, #71717a);
+    color: ${token.textMuted};
     cursor: pointer;
     padding: 0 4px;
     font-size: 11px;
@@ -129,20 +130,20 @@ export const selectStyles = shadowStyles(`
     display: inline-block;
   }
   .option .action-btn:hover {
-    color: var(--text, #fafafa);
+    color: ${token.text};
   }
   .group-header {
     padding: 4px 12px;
     font-size: 11px;
-    font-family: var(--font-mono, monospace);
-    color: var(--text-muted, #71717a);
+    font-family: ${token.fontMono};
+    color: ${token.textMuted};
     text-transform: uppercase;
     user-select: none;
   }
   .no-matches {
     padding: 4px 12px;
     font-size: 13px;
-    font-family: var(--font-mono, monospace);
-    color: var(--text-muted, #71717a);
+    font-family: ${token.fontMono};
+    color: ${token.textMuted};
   }
 `);

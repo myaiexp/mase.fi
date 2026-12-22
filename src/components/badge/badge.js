@@ -2,6 +2,7 @@
 
 import { mountShadow } from '../shared/mount-shadow.js';
 import { shadowStyles } from '../shared/shadow-styles.js';
+import { token } from '../shared/token-fallbacks.js';
 
 const STATUS_VARIANTS = {
   running: { color: 'var(--green)',    tint: 8 },
@@ -21,11 +22,11 @@ const styles = shadowStyles(`
   span {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2, 4px);
+    gap: ${token.space2};
     height: 16px;
     padding: 0 6px;
-    font-family: var(--font-mono, monospace);
-    font-size: var(--text-sm, 11px);
+    font-family: ${token.fontMono};
+    font-size: ${token.textSm};
     font-weight: 500;
     line-height: 1;
     color: var(--bb-color, var(--text-dim, inherit));
@@ -33,7 +34,7 @@ const styles = shadowStyles(`
   }
   span.sm {
     height: 14px;
-    font-size: var(--text-xs, 10px);
+    font-size: ${token.textXs};
   }
   span.dot::before {
     content: "";

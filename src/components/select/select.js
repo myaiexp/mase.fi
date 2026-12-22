@@ -8,7 +8,7 @@ import { selectStyles } from './select-styles.js';
 import { buildMenu, markSelected, filterMenu, resetFilter } from './select-menu.js';
 import { createLetterJump } from './letter-jump.js';
 import { upgradeProperties } from '../shared/upgrade-properties.js';
-import { createTrigger, makePlaceholderSpan } from './select-trigger.js';
+import { createTrigger, fillSizer, makePlaceholderSpan } from './select-trigger.js';
 import './select-option.js';
 
 /** @typedef {import('./select-option.js').BaseOption} BaseOption */
@@ -52,7 +52,7 @@ class BaseSelect extends HTMLElement {
     this.#syncSizer();
     // childList misses attribute edits. A text replacement rebuilds the menu
     // without refreshing the closed trigger, which still shows the old label.
-    this.#observer = new MutationObserver(() => { buildMenu(this); this.#syncSizer(); this.#syncTriggerText(); });
+    this.#observer = new MutationObserver(() => { this.#rebuildMenu(); this.#syncSizer(); this.#syncTriggerText(); });
     this.#observer.observe(this, {
       childList: true, subtree: true, attributes: true, characterData: true,
       attributeFilter: ['value', 'disabled', 'action', 'label'],
@@ -69,7 +69,7 @@ class BaseSelect extends HTMLElement {
     if (name === 'value') this.#syncTriggerText();
     if (name === 'placeholder') { this.#syncTriggerText(); this.#syncSizer(); }
     if (name === 'size') this.#applySize();
-    if (name === 'searchable') { this.#buildTrigger(); buildMenu(this); this.#syncSizer(); }
+    if (name === 'searchable') { this.#buildTrigger(); this.#rebuildMenu(); this.#syncSizer(); }
   }
 
   // --- Public API ---
@@ -147,7 +147,8 @@ class BaseSelect extends HTMLElement {
     const sel = this.selectedOption;
 
     if (this.#searchable) {
-      this.#trigger.value = sel ? sel.label : '';
+      // While open the input holds the user's query; close() writes the label back.
+      if (!this.#open) this.#trigger.value = sel ? sel.label : '';
       this.#trigger.setAttribute('placeholder', this.getAttribute('placeholder') ?? '');
       return;
     }
@@ -162,19 +163,8 @@ class BaseSelect extends HTMLElement {
     if (ph) this.#trigger.appendChild(makePlaceholderSpan(ph));
   }
 
-  // Mirror every option label (plus the placeholder) into the hidden sizer, so the
-  // grid cell is as wide as the widest thing the trigger can ever display.
   #syncSizer() {
-    if (!this.#sizer) return;
-    this.#sizer.textContent = '';
-    const labels = [...this.querySelectorAll('base-option')].map((o) => /** @type {BaseOption} */ (o).label);
-    const ph = this.getAttribute('placeholder');
-    if (ph) labels.push(ph);
-    for (const label of labels) {
-      const span = document.createElement('span');
-      span.textContent = label;
-      this.#sizer.appendChild(span);
-    }
+    if (this.#sizer) fillSizer(this.#sizer, this);
   }
 
   #applySize() {
@@ -258,13 +248,33 @@ class BaseSelect extends HTMLElement {
     }
   }
 
+  // --- Live edits ---
+
+  // buildMenu makes new, unfiltered, unhighlighted rows. While open, re-apply the
+  // query and keep the highlight on the same option (by value: consumers often
+  // replace the elements), else on the row now nearest its old position.
+  #rebuildMenu() {
+    const highlighted = this.#enabledOptionDivs()[this.#highlightIdx]?.dataset.value;
+    buildMenu(this);
+    if (!this.#open) return;
+    if (this.#searchable) this.#filterByQuery();
+    const enabled = this.#enabledOptionDivs();
+    const kept = enabled.findIndex((o) => o.dataset.value === highlighted);
+    this.#highlightIdx = kept >= 0 ? kept : Math.min(Math.max(this.#highlightIdx, 0), enabled.length - 1);
+    this.#applyHighlight();
+  }
+
   // --- Filter (searchable) ---
+
+  #filterByQuery() {
+    filterMenu(this, /** @type {HTMLInputElement} */ (this.#trigger).value.toLowerCase());
+  }
 
   // Apply the search filter to the menu DOM, then move the highlight to the
   // first still-visible option (or clear it). The DOM filtering itself lives in
   // select-menu.js; the highlight is this component's keyboard concern.
   #onFilter() {
-    filterMenu(this, /** @type {HTMLInputElement} */ (this.#trigger).value.toLowerCase());
+    this.#filterByQuery();
     const enabled = this.#enabledOptionDivs();
     this.#highlightIdx = enabled.length ? 0 : -1;
     this.#applyHighlight();

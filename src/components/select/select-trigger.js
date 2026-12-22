@@ -1,4 +1,4 @@
-// Trigger element factory for <base-select> — searchable input or button, plus placeholder span
+// Trigger element factory for <base-select> — searchable input or button, placeholder span, width sizer
 
 /**
  * @typedef {object} TriggerHost
@@ -56,4 +56,22 @@ export function makePlaceholderSpan(text) {
   span.className = 'placeholder';
   span.textContent = text;
   return span;
+}
+
+// Mirror every option label (plus the placeholder) into the hidden sizer, so the
+// grid cell is as wide as the widest thing the trigger can ever display.
+/**
+ * @param {HTMLElement} sizer
+ * @param {HTMLElement} select
+ */
+export function fillSizer(sizer, select) {
+  const options = /** @type {NodeListOf<import('./select-option.js').BaseOption>} */ (select.querySelectorAll('base-option'));
+  const labels = [...options].map((o) => o.label);
+  const ph = select.getAttribute('placeholder');
+  if (ph) labels.push(ph);
+  sizer.replaceChildren(...labels.map((label) => {
+    const span = document.createElement('span');
+    span.textContent = label;
+    return span;
+  }));
 }

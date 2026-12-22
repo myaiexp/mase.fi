@@ -6,6 +6,7 @@ import { wrapIndex } from '../shared/menu-nav.js';
 import { MENU_SURFACE_CSS } from '../shared/menu-styles.js';
 import { mountShadow } from '../shared/mount-shadow.js';
 import { shadowStyles } from '../shared/shadow-styles.js';
+import { token } from '../shared/token-fallbacks.js';
 import './dropdown-item.js';
 
 /** @typedef {import('./dropdown-item.js').BaseDropdownItem} BaseDropdownItem */
@@ -16,7 +17,7 @@ const dropdownStyles = shadowStyles(`
   :host {
     display: inline-block;
     position: relative;
-    font-family: var(--font-mono, monospace);
+    font-family: ${token.fontMono};
   }
   [part="menu"] {
     position: absolute;
