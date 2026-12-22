@@ -64,6 +64,15 @@ describe('mase-fi-daily-summary — per-project feed embargo', () => {
     expect(existsSync(join(dir, 'claude-argv'))).toBe(false);
   });
 
+  it('checks an alias-stamped row against the project it belongs to', () => {
+    writeJson(extraFile, [{ name: 'Solver', slug: 'my-solver', channel: 'solver', url: null, desc: '' }]);
+    seed([log('solver', 'feat: a hidden thing')]);
+    const HELM_BIN = writeHelmStub(dir, { embargoed: ['my-solver'] });
+    run({ HELM_BIN });
+    expect(dailies()).toEqual([]);
+    expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo my-solver']);
+  });
+
   it('skips an embargo file with no valid date the same way', () => {
     seed([log('mistyped', 'feat: a thing')]);
     const HELM_BIN = writeHelmStub(dir, { indefinite: ['mistyped'] });

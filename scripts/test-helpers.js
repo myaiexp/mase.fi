@@ -60,6 +60,8 @@ const hermeticDefaults = {
   SHOWCASE_API: () => UNREACHABLE,
   PRIVATE_API: () => UNREACHABLE,
   BACKUP_DIR: () => join(tmpdir(), `mase-fi-test-${process.pid}-purge-backups`),
+  // The repo's real alias list: its names would resolve in tests that never asked for them.
+  SHOWCASE_EXTRA: () => writeNoExtras(tmpdir(), `mase-fi-test-extra-${process.pid}.json`),
   PURGE_BIN: () => writeOkStub(tmpdir(), `mase-fi-test-purge-${process.pid}`),
   // notify_send spawns this instead of mase-notify; the stand-in delivers nothing.
   NOTIFY_CMD: () => writeOkStub(tmpdir(), `mase-fi-test-notify-${process.pid}`),
@@ -137,6 +139,17 @@ function writeOkStub(dir, name) {
   const path = join(dir, name);
   writeFileSync(path, '#!/usr/bin/env bash\nexit 0\n');
   chmodSync(path, 0o755);
+  return path;
+}
+
+/**
+ * @param {string} dir
+ * @param {string} name
+ * @returns {string}
+ */
+function writeNoExtras(dir, name) {
+  const path = join(dir, name);
+  writeFileSync(path, '[]\n');
   return path;
 }
 

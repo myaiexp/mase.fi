@@ -8,7 +8,8 @@ source "$(dirname "$(readlink -f "$0")")/updates-write.sh"
 usage() {
   echo "Usage: mase-fi-update <project> <text> [date]"
   echo ""
-  echo "  project:   project name (e.g., tracker, wander) — routes to that project's channel"
+  echo "  project:   project name (e.g., tracker, wander) — routes to that project's channel;"
+  echo "             a channel alias (porssi) is stored as its project name (spot-price)"
   echo "  text:      update description (a new capability or visible change, never a bug fix)"
   echo "  date:      optional, YYYY-MM-DD (defaults to today, Europe/Helsinki)"
   echo ""
@@ -59,6 +60,8 @@ if [ "$(date -d "$DATE" +%Y-%m-%d 2>/dev/null)" != "$DATE" ]; then
   exit 1
 fi
 
+# Store the project name, not a channel alias, so every row of a project carries one name.
+PROJECT="$(resolve_project_ref "$PROJECT")" || exit 1
 # Per-project feed embargo, checked before the file is touched or created.
 feed_embargo_gate "$PROJECT" || exit $?
 

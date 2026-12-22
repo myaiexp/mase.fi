@@ -41,6 +41,17 @@ if ! printf '%s' "$body" | jq -e '.private | type == "array"' >/dev/null 2>&1; t
 fi
 names="$(printf '%s' "$body" | jq -c '[.private[].name | select(type == "string" and length > 0) | ascii_downcase] | unique')"
 
+# Rows may carry a project's channel name instead of the helm name the API lists. If
+# the aliases cannot be read, the helm names are still purged; the non-zero exit then
+# reports that alias-stamped rows may remain.
+alias_rc=0
+if expanded="$(with_channel_aliases "$names")"; then
+  names="$expanded"
+else
+  echo "purge: channel aliases unknown — purging helm names only, alias-stamped rows may remain" >&2
+  alias_rc=1
+fi
+
 # Newest 20 pre-purge copies per live file. The stamp is UTC and sorts lexically.
 prune_pre_purge() {
   local base="$1"
@@ -190,4 +201,5 @@ fi
 # report still runs, and the exit status then makes the nightly run alert.
 sync_projects_json "$UPDATES_FILE" || rc=$?
 mention_report "$names" || echo "purge: mention report failed — rows already removed" >&2
+[[ "$rc" -ne 0 ]] || rc="$alias_rc"
 exit "$rc"

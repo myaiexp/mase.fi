@@ -214,6 +214,41 @@ describe('mase-fi-update — per-project feed embargo', () => {
   });
 });
 
+// helm knows only registry names and calls any other name clear, so an alias from
+// showcase-extra.json has to become the slug before the question is asked.
+describe('mase-fi-update — channel alias', () => {
+  const extras = () => {
+    const path = join(dir, 'extra.json');
+    writeJson(path, [{ name: 'Solver', slug: 'my-solver', channel: 'solver', url: null, desc: '' }]);
+    return path;
+  };
+
+  it.each(['solver', 'SOLVER', 'My-Solver'])('refuses "%s" when the project is embargoed', (ref) => {
+    seed();
+    const HELM_BIN = writeHelmStub(dir, { embargoed: ['my-solver'] });
+    const r = update([ref, 'a new thing'], { HELM_BIN, SHOWCASE_EXTRA: extras() });
+    expect(r.status).toBe(3);
+    expect(readJson(file).entries).toEqual([]);
+    expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo my-solver']);
+  });
+
+  it('stores the slug, not the alias', () => {
+    seed();
+    expect(update(['solver', 'a new thing'], { SHOWCASE_EXTRA: extras() }).status).toBe(0);
+    expect(readJson(file).entries[0].project).toBe('my-solver');
+  });
+
+  it('refuses when the alias list cannot be read', () => {
+    seed();
+    const path = join(dir, 'extra.json');
+    writeFileSync(path, 'not json');
+    const r = update(['solver', 'a new thing'], { SHOWCASE_EXTRA: path });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(path);
+    expect(readJson(file).entries).toEqual([]);
+  });
+});
+
 describe('mase-fi-update — lock file must not clobber via symlink', () => {
   it('refuses a symlink lock path and leaves the victim file intact', () => {
     seed();

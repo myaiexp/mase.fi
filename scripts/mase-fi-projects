@@ -14,10 +14,12 @@
 # the url is NOT a reliable channel source (helm → cc.mase.fi, central-hub →
 # db.mase.fi). So channel = slug here, unless SHOWCASE_EXTRA overrides it.
 #
-# SHOWCASE_EXTRA (optional) points at a JSON array of full {name,channel,slug,
+# SHOWCASE_EXTRA (default: showcase-extra.json beside this script; read by
+# showcase-extra.sh) is a JSON array of full {name,channel,slug,
 # url,desc} entries for public projects that are NOT in the helm registry, or
 # whose mase.fi channel must differ from their helm name (e.g. porssi ↔
-# spot-price). Extras are listed first and win unique_by(.slug).
+# spot-price). Extras are listed first and win unique_by(.slug). An extra held back
+# from the feed (private or embargoed) is left out, like any other project.
 #
 # Safety: if the showcase API is unreachable or returns nothing, the existing
 # .projects is left untouched (never wiped).
@@ -28,7 +30,6 @@ source "$(dirname "$(readlink -f "$0")")/updates-write.sh"
 
 UPDATES="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
 API="${SHOWCASE_API:-http://localhost:9754/api/projects/showcase}"
-EXTRA="${SHOWCASE_EXTRA:-/home/mase/Projects/mase.fi/scripts/showcase-extra.json}"
 
 showcased="$(curl -s --max-time 60 "$API" 2>/dev/null || true)"
 if ! printf '%s' "$showcased" | jq -e 'type=="array"' >/dev/null 2>&1; then
@@ -36,11 +37,8 @@ if ! printf '%s' "$showcased" | jq -e 'type=="array"' >/dev/null 2>&1; then
     exit 0
 fi
 
-extra='[]'
-[[ -f "$EXTRA" ]] && extra="$(cat "$EXTRA" 2>/dev/null || echo '[]')"
-
-projects="$(jq -n --argjson sc "$showcased" --argjson extra "$extra" '
-  ($extra + ($sc | map(
+listed="$(jq -n --argjson sc "$showcased" '
+  $sc | map(
      (.slug // (.name | ascii_downcase)) as $slug
      | {
          name: .name,
@@ -48,7 +46,28 @@ projects="$(jq -n --argjson sc "$showcased" --argjson extra "$extra" '
          channel: $slug,
          url: .url,
          desc: (.tagline // "")
-       })))
+       })
+')"
+
+extra="$(showcase_extras)" || {
+    echo "leaving .projects unchanged" >&2
+    exit 1
+}
+# The API lists only public, unembargoed projects, so an extra whose slug it returned
+# is already cleared. One it left out is either held back or not in helm's registry,
+# and the gate tells those apart. An undetermined answer drops the extra, as the API
+# does with its own rows; the next refresh asks again.
+unlisted="$(jq -nr --argjson extra "$extra" --argjson listed "$listed" '
+    $extra[].slug | select(ascii_downcase | IN($listed[].slug | ascii_downcase) | not)')"
+held='[]'
+while IFS= read -r slug; do
+    [[ -n "$slug" ]] || continue
+    feed_embargo_gate "$slug" </dev/null \
+        || held="$(jq -nc --argjson held "$held" --arg slug "$slug" '$held + [$slug]')"
+done <<< "$unlisted"
+
+projects="$(jq -n --argjson listed "$listed" --argjson extra "$extra" --argjson held "$held" '
+  (($extra | map(select(.slug | IN($held[]) | not))) + $listed)
   | unique_by(.slug)
   | sort_by(.channel)
 ')"

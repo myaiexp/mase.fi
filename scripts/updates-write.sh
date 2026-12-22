@@ -19,6 +19,9 @@
 # 9>> (O_APPEND, no truncate) rather than 9> (O_TRUNC). UPDATES_LOCK overrides
 # the path for tests.
 
+# showcase_extras, resolve_project_ref, with_channel_aliases.
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/showcase-extra.sh"
+
 UPDATES_JSON_LOCK="${UPDATES_LOCK:-/tmp/mase-updates-json.lock}"
 
 # The store lives in a mase-owned dir outside the webroot, served at /updates.json,
@@ -43,7 +46,8 @@ HELM_TIMEOUT="${HELM_TIMEOUT:-20}"
 #   the future has nothing written to the feed (docs/content-pipeline.md § Feed embargo).
 #   helm owns the decision — it knows where each project's repo is — and answers through
 #   `helm project embargo <project>`'s exit code. Every writer that takes a project name
-#   calls this before it writes.
+#   calls this before it writes. A channel alias is resolved to its helm name first,
+#   because helm answers "clear" for a name it does not know.
 #
 #   Returns 0 ONLY when helm says the project is clear. 3 when it is embargoed, with
 #   helm's line (the file and its date) on stderr. 1 when the question could not be
@@ -52,7 +56,11 @@ HELM_TIMEOUT="${HELM_TIMEOUT:-20}"
 #   timeout signals helm's whole process group, so a child still holding the
 #   $(...) pipe cannot keep the substitution open.
 feed_embargo_gate() {
-  local project="$1" out rc=0
+  local project out rc=0
+  project="$(resolve_project_ref "$1")" || {
+    echo "cannot check the feed embargo for '$1' — not written" >&2
+    return 1
+  }
   out="$(timeout -k 5 "$HELM_TIMEOUT" "$HELM_BIN" project embargo "$project" 2>&1)" || rc=$?
   case "$rc" in
     0) return 0 ;;

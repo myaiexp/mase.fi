@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, writeHelmStub, readHelmCalls } from './test-helpers.js';
 
 /** @type {string} */
 let dir;
@@ -92,6 +92,62 @@ describe('mase-fi-projects — showcase merge', () => {
     const SHOWCASE_API = setApi([{ name: 'A', slug: 'a', url: 'https://a', tagline: '' }]);
     run({ SHOWCASE_API, SHOWCASE_EXTRA: setExtra([]) });
     expect(readJson(file).entries).toEqual([{ date: '2026-01-01', project: 'x', text: 'keep', category: 'log' }]);
+  });
+});
+
+// Helm's reply leaves out private and embargoed projects; an extra must not bring one back.
+describe('mase-fi-projects — extras held back from the feed', () => {
+  const ALPHA = { name: 'Alpha', slug: 'alpha', url: 'https://a', tagline: '' };
+  const EXTRA = { name: 'Solver', slug: 'my-solver', channel: 'solver', url: 'https://s', desc: 'd' };
+  const slugs = () => readJson(file).projects.map((p) => p.slug);
+
+  it('drops an embargoed or private extra from both files', () => {
+    const HELM_BIN = writeHelmStub(dir, { embargoed: ['my-solver'] });
+    const r = run({ SHOWCASE_API: setApi([ALPHA]), SHOWCASE_EXTRA: setExtra([EXTRA]), HELM_BIN });
+    expect(r.status).toBe(0);
+    expect(slugs()).toEqual(['alpha']);
+    expect(readJson(join(dir, 'projects.json')).projects.map((p) => p.slug)).toEqual(['alpha']);
+    expect(r.stderr).toContain('my-solver');
+  });
+
+  it('drops an extra whose embargo cannot be determined', () => {
+    const HELM_BIN = writeHelmStub(dir, { unknown: ['my-solver'] });
+    const r = run({ SHOWCASE_API: setApi([ALPHA]), SHOWCASE_EXTRA: setExtra([EXTRA]), HELM_BIN });
+    expect(r.status).toBe(0);
+    expect(slugs()).toEqual(['alpha']);
+    expect(r.stderr).toMatch(/cannot check the feed embargo/);
+  });
+
+  it('keeps an extra helm does not list but calls clear: a project outside its registry', () => {
+    const HELM_BIN = writeHelmStub(dir);
+    run({ SHOWCASE_API: setApi([ALPHA]), SHOWCASE_EXTRA: setExtra([EXTRA]), HELM_BIN });
+    expect(slugs()).toEqual(['alpha', 'my-solver']);
+    expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo my-solver']);
+  });
+
+  it('takes a slug in the reply as cleared, without asking helm again', () => {
+    const HELM_BIN = writeHelmStub(dir, { unknown: ['my-solver'] });
+    const SHOWCASE_API = setApi([ALPHA, { name: 'S', slug: 'my-solver', url: null, tagline: '' }]);
+    run({ SHOWCASE_API, SHOWCASE_EXTRA: setExtra([EXTRA]), HELM_BIN });
+    expect(readJson(file).projects.map((p) => p.channel)).toEqual(['alpha', 'solver']);
+    expect(readHelmCalls(HELM_BIN)).toEqual([]);
+  });
+
+  it('publishes nothing when the extras cannot be compared with the reply', () => {
+    const before = readFileSync(file, 'utf8');
+    const HELM_BIN = writeHelmStub(dir, { embargoed: ['my-solver'] });
+    const r = run({ SHOWCASE_API: setApi([{ ...ALPHA, slug: 7 }]), SHOWCASE_EXTRA: setExtra([EXTRA]), HELM_BIN });
+    expect(r.status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+  });
+
+  it('leaves .projects unchanged and fails when the extras file is malformed', () => {
+    const before = readFileSync(file, 'utf8');
+    writeFileSync(extraFile, '[{"slug":"my-solver"}]');
+    const r = run({ SHOWCASE_API: setApi([ALPHA]), SHOWCASE_EXTRA: extraFile });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain(extraFile);
+    expect(readFileSync(file, 'utf8')).toBe(before);
   });
 });
 

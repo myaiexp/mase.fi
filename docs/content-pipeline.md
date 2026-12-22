@@ -19,7 +19,7 @@ Local `pnpm dev` reads `/updates.json` from Vite's `public/` dir. There is no `p
 
 ## Shared writer — `scripts/updates-write.sh`
 
-All five mase.fi writers (`mase-fi-update`, `mase-fi-daily-summary`, `mase-fi-projects`, `mase-fi-compact-updates`, `mase-fi-purge-private`) source this file. It owns the safety contract:
+All five mase.fi writers (`mase-fi-update`, `mase-fi-daily-summary`, `mase-fi-projects`, `mase-fi-compact-updates`, `mase-fi-purge-private`) source this file. It owns the safety contract, and itself sources `scripts/showcase-extra.sh` (channel aliases, § `.projects`):
 
 - **Lock:** `/tmp/mase-updates-json.lock` (`UPDATES_LOCK` override for tests). Well-known `/tmp` path so `sudo -u mase` (no `XDG_RUNTIME_DIR`) and a session `deploy` still serialize against each other.
 - **`ensure_updates_lock`:** opens the path with `O_NOFOLLOW|O_APPEND|O_CREAT` (Python; bash redirects cannot set `O_NOFOLLOW`), refuses a symlink or a file owned by someone else. Finding #8125 / commit `c2a5c8d`.
@@ -48,7 +48,9 @@ Derived, not hand-edited. Regenerated from helm's public channel list (`GET /api
 
 Runs at the top of `mase-fi-daily-summary` (nightly), which then runs `mase-fi-purge-private`, and can be run by hand. Helm also runs it after every `helm project update --visibility` / `--showcase-*` write, so a channel change shows without waiting for the nightly run. Leaves `.projects` untouched if helm is unreachable or returns nothing.
 
-Projects not in the helm registry, or whose channel must differ from their helm name (e.g. `porssi` ↔ `spot-price`), live in `scripts/showcase-extra.json`. Extras are applied first and win on slug, so that override replaces the API row.
+Projects not in the helm registry, or whose channel must differ from their helm name (e.g. `porssi` ↔ `spot-price`), live in `scripts/showcase-extra.json`. Extras are applied first and win on slug, so that override replaces the API row. An extra whose slug is not in helm's reply goes through `feed_embargo_gate` before it is listed: helm left it out because it is held back, or because it is not in the registry. A held-back or undetermined extra is dropped until a later refresh.
+
+The extras file is also the list of channel aliases. The client accepts a project's channel name in `entry.project`, but helm answers "clear" for a name it does not know, so every script that asks helm about a project, or matches rows against helm's lists, translates through `scripts/showcase-extra.sh`: `resolve_project_ref` (alias → slug) and `with_channel_aliases` (names → names plus aliases). A missing file means no aliases; a malformed one is an error, never an empty list. An extra's `channel` must not equal another project's helm name, because the purge would then treat the two as one project.
 
 ## `.entries`
 
@@ -73,7 +75,7 @@ Both go through helm's `scripts/log-commits-to-updates` (one jq pass under the s
 
 ### Feed visibility and embargo — keeping a project out of the feed
 
-A project is public unless its visibility resolves private. Visibility is a helm setting (`helm project update <name> --visibility public|private|inherit`): the project's own setting wins, else the nearest registered ancestor that has one, else public. Going private purges that project's rows from both feed files (`scripts/mase-fi-purge-private`, also run nightly by `mase-fi-daily-summary` right after the channel-list refresh). Going public again does not backfill. A purge failure alerts through `mase-notify` and does not fail the nightly summary; the next night retries.
+A project is public unless its visibility resolves private. Visibility is a helm setting (`helm project update <name> --visibility public|private|inherit`): the project's own setting wins, else the nearest registered ancestor that has one, else public. Going private purges that project's rows, alias-stamped ones included, from both feed files (`scripts/mase-fi-purge-private`, also run nightly by `mase-fi-daily-summary` right after the channel-list refresh). Going public again does not backfill. A purge failure alerts through `mase-notify` and does not fail the nightly summary; the next night retries.
 
 A purge that removes rows first copies both live files to `/var/lib/mase-fi/backups/` (`BACKUP_DIR`; directory 0700, files 0600) as `<live file name>.pre-purge.<UTC stamp>.json`, so those copies still hold the private rows. If the directory or either copy cannot be made, the purge writes nothing and exits non-zero, which the nightly run alerts on. The purge expires only files matching `*.pre-purge.*.json`: every run, including nights with nothing to purge, deletes those older than 30 days (`find -mtime +30`), and each new copy prunes its live file's copies to the newest 20. Any other file in the directory is never touched. Exclude that directory from host-level backups of `/var/lib`, or the rows outlive the 30 days there.
 
@@ -81,14 +83,14 @@ A purge that removes rows first copies both live files to `/var/lib/mase-fi/back
 
 helm owns the decision, because it knows where each project's repo is and what its visibility resolves to: `helm project embargo <project>` exits **0** when the project is clear, **3** when it is embargoed or private (the line names which), anything else when it could not tell. The details are in helm's `docs/deployment.md` § Feed visibility and embargo. On this side:
 
-- `feed_embargo_gate <project>` in `scripts/updates-write.sh` runs that command (`HELM_BIN`, default the absolute path of the VPS's helm CLI) under `timeout` (`HELM_TIMEOUT`, default 20s) and returns 0 only on a clear answer; a helm that does not answer in time counts as could-not-tell. **Any writer that takes a project name calls it before writing.**
+- `feed_embargo_gate <project>` in `scripts/updates-write.sh` runs that command (`HELM_BIN`, default the absolute path of the VPS's helm CLI) under `timeout` (`HELM_TIMEOUT`, default 20s) and returns 0 only on a clear answer; a helm that does not answer in time counts as could-not-tell. It resolves a channel alias to the slug before asking. **Any writer that takes a project name calls it before writing.**
 - `mase-fi-update` calls it before touching the file: a held-back project exits **3** with helm's line on stderr, an undetermined check exits 1. helm's `deploy --update` reports the 3 as an info line and still succeeds.
 - `mase-fi-daily-summary` calls it per project, before the commits go to the summarizer. This covers `log` rows written before a project's `.embargo` existed, which are still in the day's batch. A project skipped because the check could not be made is counted and alerted through `mase-notify`.
-- `mase-fi-projects` needs no gate of its own: helm's channel list already omits a private or embargoed project. `mase-fi-purge-private` is what removes rows already published; it reads `GET /api/projects/private` and writes nothing if that list is missing or malformed.
+- `mase-fi-projects` relies on helm's channel list, which already omits a private or embargoed project, and calls the gate for the rows it adds itself from `showcase-extra.json`. `mase-fi-purge-private` is what removes rows already published; it reads `GET /api/projects/private` and writes nothing if that list is missing or malformed. If only the alias list is unreadable, it purges the helm names and exits non-zero, which the nightly run alerts on.
 
 ### Feature entries — `scripts/mase-fi-update`
 
-`mase-fi-update <project> <text> [date]` prepends one `feature` entry (helm's `deploy --update "<text>"` calls it). It refuses a project helm's check holds back — private or embargoed (above). Features are the only manual category; a leading `feature`/`project` word before the project is accepted and ignored, so older callers keep working. Omitted date defaults to today in `Europe/Helsinki` (`TZ="Europe/Helsinki" date +%Y-%m-%d`), matching daily-summary. A supplied `[date]` must be a real `YYYY-MM-DD` calendar day — anything else is refused before the flock.
+`mase-fi-update <project> <text> [date]` prepends one `feature` entry (helm's `deploy --update "<text>"` calls it). A channel alias is stored as the project's slug. It refuses a project helm's check holds back — private or embargoed (above). Features are the only manual category; a leading `feature`/`project` word before the project is accepted and ignored, so older callers keep working. Omitted date defaults to today in `Europe/Helsinki` (`TZ="Europe/Helsinki" date +%Y-%m-%d`), matching daily-summary. A supplied `[date]` must be a real `YYYY-MM-DD` calendar day — anything else is refused before the flock.
 
 On the laptop/desktop, `mase-fi-update` is a **machine-configs wrapper** (`.local/bin/mase-fi-update`, synced by `config-sync`) that SSHes to the VPS and runs `scripts/mase-fi-update` via `sudo -n -u mase` — `Host vps` logs in as root there, and the writer must run as mase (root can't take the mase-owned flock under `fs.protected_regular`). The wrapper forwards `UPDATES_FILE`, so `UPDATES_FILE=/tmp/x.json mase-fi-update wander "…"` exercises the whole chain against a throwaway file; a "broken on the laptop" report starts with that wrapper, not this script.
 

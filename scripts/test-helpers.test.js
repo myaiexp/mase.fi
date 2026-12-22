@@ -8,7 +8,7 @@ import { runScript, scriptEnv } from './test-helpers.js';
 
 const LIVE_VARS = [
   'UPDATES_FILE', 'ARCHIVE_FILE', 'CLAUDE_BIN', 'SHOWCASE_API', 'PRIVATE_API',
-  'BACKUP_DIR', 'PURGE_BIN', 'NOTIFY_CMD',
+  'BACKUP_DIR', 'PURGE_BIN', 'NOTIFY_CMD', 'SHOWCASE_EXTRA',
 ];
 // A name that resolves to no script: if the guard ever regresses, bash fails on the
 // missing file instead of a real pipeline script running against the live store.
@@ -59,6 +59,7 @@ describe('scriptEnv', () => {
     expect(def(e.UPDATES_LOCK).startsWith(tmpdir())).toBe(true);
     expect(def(e.HELM_BIN).startsWith(tmpdir())).toBe(true);
     expect(def(e.CLAUDE_BIN).startsWith(tmpdir())).toBe(true);
+    expect(def(e.SHOWCASE_EXTRA).startsWith(tmpdir())).toBe(true);
     expect('ARCHIVE_FILE' in e).toBe(false); // the script derives it beside UPDATES_FILE
   });
 
@@ -75,6 +76,7 @@ describe('scriptEnv', () => {
     process.env.BACKUP_DIR = '/var/lib/mase-fi/backups';
     process.env.PURGE_BIN = '/home/mase/Projects/mase.fi/scripts/mase-fi-purge-private';
     process.env.NOTIFY_CMD = '/usr/local/bin/mase-notify';
+    process.env.SHOWCASE_EXTRA = '/home/mase/Projects/mase.fi/scripts/showcase-extra.json';
     process.env.ARCHIVE_FILE = '/var/lib/mase-fi/updates-archive.json';
     const e = env();
     expect(e.CLAUDE_BIN).not.toBe('/home/mase/.local/bin/claude');
@@ -83,6 +85,7 @@ describe('scriptEnv', () => {
     expect(e.BACKUP_DIR).not.toBe('/var/lib/mase-fi/backups');
     expect(e.PURGE_BIN).not.toBe('/home/mase/Projects/mase.fi/scripts/mase-fi-purge-private');
     expect(e.NOTIFY_CMD).not.toBe('/usr/local/bin/mase-notify');
+    expect(e.SHOWCASE_EXTRA).not.toBe('/home/mase/Projects/mase.fi/scripts/showcase-extra.json');
     expect('ARCHIVE_FILE' in e).toBe(false);
   });
 
