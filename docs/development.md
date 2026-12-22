@@ -1,0 +1,24 @@
+# Development
+
+Local data, type-checking and test-helper conventions. Commands and gates are in `CLAUDE.md` § Development; the content-pipeline script tests have their own harness (`docs/content-pipeline.md` § Tests).
+
+## Local data
+
+`pnpm dev` serves the app through Vite, and the app fetches its data at runtime. There is no `public/` in the checkout, so drop gitignored fixtures there:
+
+- `public/updates.json`: `{"entries":[…],"projects":[…]}`, for the homepage. Without it the fetch 404s and the app gets `projects: [], entries: [], loadFailed: true`, which renders an empty shell with a load-failure notice.
+- `public/projects.json`: `{"projects":[…]}`, for the 404 page.
+
+## Types
+
+The source is plain JS checked as strict TypeScript, tests included (`tsconfig.json`: `allowJs` + `checkJs` + `strict`).
+
+- Annotate with JSDoc. Shared data shapes live in `src/types.d.ts`, imported as `/** @import { Entry } from './types.js' */`.
+- No `@ts-ignore` / `@ts-expect-error`. Cast to `any` only for a deliberately malformed value, with a comment saying so.
+
+## Test helpers
+
+These two files are the only home for such helpers, so a suite helper file (`*-test-helpers.js`) never redefines one:
+
+- `src/data-test-helpers.js`: the `appData` / `entry` / `project` fixture builders, built on `emptyData` in `src/empty-data.js`.
+- `src/dom-test-helpers.js`: DOM lookups that throw on a miss (selector first, scope second), rect stubs, the document-listener tracker, and the literal-markup assertion.

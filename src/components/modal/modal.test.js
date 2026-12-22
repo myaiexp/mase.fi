@@ -2,6 +2,7 @@
 // <base-modal> tests: open/close, slots, backdrop/Escape dismissal, focus trap, close event
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createModal } from './modal-test-helpers.js';
+import { modalStyles } from './modal-styles.js';
 import { $shadow, trackDocumentListeners } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
@@ -12,12 +13,36 @@ afterEach(() => {
   document.querySelectorAll('base-modal').forEach(el => el.remove());
 });
 
+// isOpen reads a private flag; what displays the dialog is the `open` attribute
+// plus the :host([open]) rule. jsdom does not apply shadow stylesheets, so the
+// tests check the two halves: the attribute here, the rule in its own test.
+/** @param {HTMLElement} modal */
+const isShown = (modal) => modal.hasAttribute('open');
+
+/**
+ * The `display` modal-styles.js declares for exactly `selector`, last rule wins.
+ * @param {string} selector
+ */
+function declaredDisplay(selector) {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(modalStyles.cssText);
+  const rules = /** @type {CSSStyleRule[]} */ ([...sheet.cssRules]);
+  return rules.filter((r) => r.selectorText === selector).map((r) => r.style.display).filter(Boolean).at(-1);
+}
+
 describe('base-modal', () => {
   it('starts hidden; open() makes it visible', () => {
     const modal = createModal();
     expect(modal.isOpen).toBe(false);
+    expect(isShown(modal)).toBe(false);
     modal.open();
     expect(modal.isOpen).toBe(true);
+    expect(isShown(modal)).toBe(true);
+  });
+
+  it('the stylesheet hides the backdrop unless the host has the open attribute', () => {
+    expect(declaredDisplay('[data-backdrop]')).toBe('none');
+    expect(declaredDisplay(':host([open]) [data-backdrop]')).toBe('flex');
   });
 
   it('close() hides modal and dispatches close event', () => {
@@ -30,6 +55,7 @@ describe('base-modal', () => {
 
     modal.close();
     expect(modal.isOpen).toBe(false);
+    expect(isShown(modal)).toBe(false);
     expect(handler).toHaveBeenCalledOnce();
   });
 
@@ -42,6 +68,7 @@ describe('base-modal', () => {
     document.dispatchEvent(event);
 
     expect(modal.isOpen).toBe(false);
+    expect(isShown(modal)).toBe(false);
   });
 
   it('backdrop click closes modal', () => {
@@ -53,6 +80,7 @@ describe('base-modal', () => {
 
     backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(modal.isOpen).toBe(false);
+    expect(isShown(modal)).toBe(false);
   });
 
   it('click inside content does NOT close modal', () => {

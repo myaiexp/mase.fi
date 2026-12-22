@@ -15,7 +15,7 @@ The homepage's datastore is one JSON file plus an optional log archive. Five scr
 
 `daily` entries store `{date, category, project, summary}` only — they do **not** embed a `commits` array (that field duplicated the `#activity` log and was ~39% of the payload). Compact (`scripts/mase-fi-compact-updates`, which `mase-fi-daily-summary` runs at the end of every run) strips any leftover `commits` keys, archives old logs, and rewrites `stats`.
 
-Local `pnpm dev` reads `/updates.json` from Vite's `public/` dir. There is no `public/` in the checkout — drop a gitignored fixture at `public/updates.json` or the app degrades to `projects: [], entries: []`. See CLAUDE.md Deploy.
+Local `pnpm dev` reads `/updates.json` from Vite's `public/` dir. There is no `public/` in the checkout — drop a gitignored fixture at `public/updates.json` or the app degrades to `projects: [], entries: []`. Fixture shapes: `docs/development.md` § Local data.
 
 ## Shared writer — `scripts/updates-write.sh`
 

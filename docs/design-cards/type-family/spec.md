@@ -81,9 +81,8 @@ your own root, don't change `base.css`.
 - **One family. No second typeface.** Not for marketing, not for a display headline. Weight +
   `--fg-*` color + the size scale carry all hierarchy. A proportional face anywhere is a
   divergence — question it before shipping it.
-- **Only the two shipped files.** Author with 400 / 500 / 600 / 700; any other weight resolves
-  to the nearest range and buys nothing. Don't add a third weight file for emphasis — reach for
-  600/700, color, or size instead.
+- **Only the one shipped variable file.** Author with 400 / 500 / 600 / 700. Don't add another
+  font file for emphasis — reach for 600/700, color, or size instead.
 - **Features are opt-in locally, never global in `base.css`.** Want ligatures off or a
   stylistic set on? Set `font-feature-settings` on your app root (see the mase.fi precedent),
   not in the shared sheet.
