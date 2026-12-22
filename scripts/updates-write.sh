@@ -23,6 +23,8 @@
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/showcase-extra.sh"
 
 UPDATES_JSON_LOCK="${UPDATES_LOCK:-/tmp/mase-updates-json.lock}"
+# Seconds run_under_updates_lock waits for a busy lock before it refuses.
+UPDATES_LOCK_WAIT="${UPDATES_LOCK_WAIT:-30}"
 
 # The store lives in a mase-owned dir outside the webroot, served at /updates.json,
 # /updates-archive.json and /projects.json by nginx `alias` locations (sites-available/default). The
@@ -42,17 +44,19 @@ HELM_TIMEOUT="${HELM_TIMEOUT:-20}"
 
 # feed_embargo_gate <project>
 #
-#   Per-project feed embargo: a project whose repo root holds a `.embargo` file dated in
-#   the future has nothing written to the feed (docs/content-pipeline.md § Feed embargo).
-#   helm owns the decision — it knows where each project's repo is — and answers through
-#   `helm project embargo <project>`'s exit code. Every writer that takes a project name
-#   calls this before it writes. A channel alias is resolved to its helm name first,
-#   because helm answers "clear" for a name it does not know.
+#   Nothing is written to the feed for a project that is private or whose repo root holds
+#   a `.embargo` file still in force (docs/content-pipeline.md § Feed visibility and
+#   embargo). helm owns the decision — it knows each project's visibility and where its
+#   repo is — and answers through `helm project embargo <project>`'s exit code. Every
+#   writer that takes a project name calls this before it writes. A channel alias is
+#   resolved to its helm name first, because helm answers "clear" for a name it does
+#   not know.
 #
-#   Returns 0 ONLY when helm says the project is clear. 3 when it is embargoed, with
-#   helm's line (the file and its date) on stderr. 1 when the question could not be
-#   answered — helm down, missing, too old to know the verb, or silent past
-#   HELM_TIMEOUT (timeout's 124/137) — because an unanswered question must not publish.
+#   Returns 0 ONLY when helm says the project is clear. 3 when it is embargoed or
+#   private, with helm's line (which names the reason) on stderr. 1 when the question
+#   could not be answered — helm down, missing, too old to know the verb, or silent
+#   past HELM_TIMEOUT (timeout's 124/137) — because an unanswered question must not
+#   publish.
 #   timeout signals helm's whole process group, so a child still holding the
 #   $(...) pipe cannot keep the substitution open.
 feed_embargo_gate() {
@@ -116,13 +120,13 @@ is_updates_json() {
 #
 #   Runs `<fn> [args...]` while holding the updates.json flock, after checking
 #   <target> is well-formed JSON. The one owner of ensure_updates_lock,
-#   flock -w 30 on fd 9, the in-lock is_updates_json gate, and the 9>> redirect
-#   (O_APPEND, never O_TRUNC) — every writer goes through here so the timeout,
+#   flock -w $UPDATES_LOCK_WAIT on fd 9, the in-lock is_updates_json gate, and the
+#   9>> redirect (O_APPEND, never O_TRUNC) — every writer goes through here so the timeout,
 #   the open flags, and the gate cannot drift between them.
 #
 #   Returns 1 with "<reason> — <error-label>" on stderr if the lock is
-#   unusable, busy >30s, or <target> is malformed (<fn> is not called);
-#   otherwise returns <fn>'s status. <fn> runs in the locked subshell, so
+#   unusable, busy past UPDATES_LOCK_WAIT, or <target> is malformed (<fn> is not
+#   called); otherwise returns <fn>'s status. <fn> runs in the locked subshell, so
 #   variables it sets do not reach the caller.
 run_under_updates_lock() {
   local target="$1" label="$2" fn="$3"
@@ -136,8 +140,8 @@ run_under_updates_lock() {
     return 1
   }
   (
-    flock -w 30 9 || {
-      echo "updates.json lock busy >30s — $label" >&2
+    flock -w "$UPDATES_LOCK_WAIT" 9 || {
+      echo "updates.json lock busy >${UPDATES_LOCK_WAIT}s — $label" >&2
       exit 1
     }
     if ! is_updates_json "$target"; then

@@ -1,9 +1,10 @@
 # Tokens — CSS variables
 
-Every custom property in the design system, defined once on `:root` in `src/base.css` and
-served to every project via `<link rel="stylesheet" href="https://mase.fi/base.css">`. This
-is the canonical inventory; components consume these — they never hardcode the underlying
-values. Override `--accent` (or add project-local vars) after the link if a project needs it.
+Every custom property in the design system, defined once on `:root` in `src/base/tokens.css`,
+which the build inlines into the published `base.css` that every project links
+(`<link rel="stylesheet" href="https://mase.fi/base.css">`). This is the canonical inventory;
+components consume these — they never hardcode the underlying values. Override `--accent` (or
+add project-local vars) after the link if a project needs it.
 
 Aesthetic in one line: **AMOLED-true-black, zinc greys, one amber accent, monospace, square.**
 
@@ -59,7 +60,7 @@ consumer isn't using the alias.
 ## Accent (amber)
 
 One accent for the whole system. `--accent-glow` is the accent's tint surface (used for
-`.btn-primary`, `--accent-glow` fills, selection); it's the amber analog of a `--*-bg`.
+`.btn-primary`, `.label-accent`, active-row fills); it's the amber analog of a `--*-bg`.
 
 | Token | Value | Role |
 |---|---|---|
@@ -140,7 +141,7 @@ margin — no raw pixel values.
 ## Rules
 
 - **Never use raw hex.** Every color resolves through a token. If the color you need isn't
-  here, add it to `base.css` first — don't inline it.
+  here, add it to `src/base/tokens.css` first — don't inline it.
 - **Semantic tokens describe roles, not colors.** `--green` = success/working; don't use it
   for a decorative green. Same for the rest.
 - **`--radius` is zero.** The system is square. Rounding in a component is a divergence —
