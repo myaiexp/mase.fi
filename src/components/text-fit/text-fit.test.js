@@ -1,57 +1,10 @@
 // @vitest-environment jsdom
 // Tests for <base-text-fit>: render modes, the title tooltip, and the connect/disconnect lifecycle.
-import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installTextFitHooks, mountText, resizeObservers } from './text-fit-test-helpers.js';
 import { $, $$, shadow } from '../../dom-test-helpers.js';
 
-// Every ResizeObserver the component constructs, so lifecycle tests can assert
-// on the exact instance it disconnects.
-/** @type {{ disconnect: import('vitest').Mock }[]} */
-const resizeObservers = [];
-
-// Canvas mock MUST be installed before pretext initializes.
-// Pretext caches the canvas context as a module-level singleton on first use.
-beforeAll(() => {
-  const mockCtx = {
-    measureText: (/** @type {string} */ text) => ({ width: text.length * 8 }), // 8px per char (monospace sim)
-    font: '',
-  };
-  vi.stubGlobal('OffscreenCanvas', class {
-    getContext() { return mockCtx; }
-  });
-  HTMLCanvasElement.prototype.getContext = /** @type {HTMLCanvasElement['getContext']} */ (/** @type {unknown} */ (() => mockCtx));
-
-  // Mock ResizeObserver (not available in jsdom)
-  vi.stubGlobal('ResizeObserver', class {
-    /** @param {(entries: { target: Element, contentRect: { width: number } }[]) => void} cb */
-    constructor(cb) { this._cb = cb; resizeObservers.push(this); }
-    /** @param {Element} el */
-    observe(el) {
-      Promise.resolve().then(() => this._cb([{ target: el, contentRect: { width: 200 } }]));
-    }
-    unobserve() {}
-    disconnect = vi.fn();
-  });
-});
-
-// Import AFTER mocks are installed
-beforeAll(async () => {
-  await import('./text-fit.js'); // registers <base-text-fit>
-});
-
-/**
- * Mount an element, let the 200px ResizeObserver callback land, return its #text.
- * At 8px per character a line holds 25 characters.
- * @param {string} text
- * @param {Record<string, string>} [attrs]
- */
-async function mountText(text, attrs = {}) {
-  const el = document.createElement('base-text-fit');
-  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
-  el.textContent = text;
-  document.body.appendChild(el);
-  await new Promise(r => setTimeout(r, 0));
-  return { el, textEl: $('#text', shadow(el)) };
-}
+installTextFitHooks();
 
 const FIVE_WORDS = 'word word word word word';
 

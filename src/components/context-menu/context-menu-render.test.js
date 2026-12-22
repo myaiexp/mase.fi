@@ -2,7 +2,7 @@
 // base-context-menu rendering and viewport positioning
 import { describe, it, expect } from 'vitest';
 import { installMenuHooks, createMenu, menuOf, makeSampleItems } from './context-menu-test-helpers.js';
-import { stubRect } from '../../dom-test-helpers.js';
+import { $, HOSTILE_MARKUP, expectLiteralMarkup, stubRect } from '../../dom-test-helpers.js';
 
 describe('base-context-menu render', () => {
   installMenuHooks();
@@ -20,6 +20,12 @@ describe('base-context-menu render', () => {
     expect(spans.length).toBe(2);
     expect(spans[0].textContent).toBe('Copy');
     expect(spans[1].textContent).toBe('Paste');
+  });
+
+  it('shows markup in an item label as text', () => {
+    const cm = createMenu();
+    cm.show(100, 100, [{ label: HOSTILE_MARKUP, action: () => {} }]);
+    expectLiteralMarkup($('.item', menuOf(cm)));
   });
 
   // 9. Separator items render as divider elements (<hr>)

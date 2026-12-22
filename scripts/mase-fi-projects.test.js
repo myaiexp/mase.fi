@@ -1,10 +1,11 @@
 // Golden-file tests for mase-fi-projects: the showcase merge (map/unique_by/
 // sort_by + extra-file overlay) and the leave-.projects-unchanged safety valves
-// (API down, non-array reply, zero projects, malformed target).
+// (API down, non-array reply, zero projects, malformed target or extras file),
+// plus the shape of the shipped showcase-extra.json.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, writeHelmStub, readHelmCalls } from './test-helpers.js';
+import { SCRIPTS_DIR, makeTempDir, cleanup, writeJson, readJson, runScript, writeHelmStub, readHelmCalls } from './test-helpers.js';
 
 /** @type {string} */
 let dir;
@@ -141,13 +142,45 @@ describe('mase-fi-projects — extras held back from the feed', () => {
     expect(readFileSync(file, 'utf8')).toBe(before);
   });
 
-  it('leaves .projects unchanged and fails when the extras file is malformed', () => {
+  it.each([
+    ['invalid JSON', '[{"slug":"my-solver",'],
+    ['nothing', ''],
+    ['an object instead of an array', '{"slug":"my-solver","channel":"solver"}'],
+    ['a row without a channel', '[{"slug":"my-solver"}]'],
+  ])('leaves .projects unchanged and exits 1 when the extras file holds %s', (_what, content) => {
     const before = readFileSync(file, 'utf8');
-    writeFileSync(extraFile, '[{"slug":"my-solver"}]');
+    writeFileSync(extraFile, content);
     const r = run({ SHOWCASE_API: setApi([ALPHA]), SHOWCASE_EXTRA: extraFile });
-    expect(r.status).not.toBe(0);
+    expect(r.status).toBe(1);
     expect(r.stderr).toContain(extraFile);
     expect(readFileSync(file, 'utf8')).toBe(before);
+  });
+});
+
+// The other suites run on fixtures. This reads the file the nightly run publishes from:
+// the script checks only slug and channel, so a row missing the rest would go out as nulls.
+describe('the shipped showcase-extra.json', () => {
+  /** @returns {Record<string, unknown>[]} */
+  const shipped = () => JSON.parse(readFileSync(join(SCRIPTS_DIR, 'showcase-extra.json'), 'utf8'));
+
+  it('is an array of rows with every published field filled in', () => {
+    const extras = shipped();
+    expect(Array.isArray(extras)).toBe(true);
+    for (const row of extras) {
+      expect(row).toEqual({
+        name: expect.stringMatching(/\S/),
+        channel: expect.stringMatching(/\S/),
+        slug: expect.stringMatching(/\S/),
+        url: expect.stringMatching(/^https:\/\//),
+        desc: expect.stringMatching(/\S/),
+      });
+    }
+  });
+
+  // Slug and channel are both match keys for entry.project, compared ignoring case.
+  it('has no slug or channel that also belongs to another row', () => {
+    const keys = shipped().flatMap((row) => [...new Set([row.slug, row.channel].map((k) => String(k).toLowerCase()))]);
+    expect(keys).toEqual([...new Set(keys)]);
   });
 });
 

@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { inlineBaseCss } from '../../../scripts/build-base-css.js';
+import { HOSTILE_MARKUP, expectLiteralMarkup } from '../../dom-test-helpers.js';
 
 // The visual contract. BaseToast only stamps these classes; a second inline
 // geometry would not show up in the DOM assertions below.
@@ -52,6 +53,11 @@ describe('BaseToast', () => {
     expect(firstToast().textContent).toBe('test message');
     // Omitted type is info, the same class an explicit 'info' gets.
     expect(firstToast().className).toBe('toast toast-info');
+  });
+
+  it('shows markup in the message as text', () => {
+    BaseToast.show(HOSTILE_MARKUP);
+    expectLiteralMarkup(firstToast());
   });
 
   it('toast auto-removes after duration', () => {

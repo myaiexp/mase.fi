@@ -1,7 +1,7 @@
-// Typed DOM lookups, geometry stubs and a document-listener tracker for jsdom tests: a missing
-// element throws, never returns null. Every lookup takes the selector first and the scope second,
-// like querySelector on a root.
-import { vi } from 'vitest';
+// Typed DOM lookups, geometry stubs, a literal-markup assertion and a document-listener tracker
+// for jsdom tests: a missing element throws, never returns null. Every lookup takes the selector
+// first and the scope second, like querySelector on a root.
+import { expect, vi } from 'vitest';
 
 /**
  * The first match for `sel` under `root`. A miss throws with the selector, which
@@ -102,4 +102,16 @@ export function trackDocumentListeners() {
       .map(([type]) => type),
     restore: () => { add.mockRestore(); remove.mockRestore(); },
   };
+}
+
+/** A caller-supplied string that becomes an element if it ever reaches an HTML sink. */
+export const HOSTILE_MARKUP = '<img src=x onerror=1>';
+
+/**
+ * Assert that `el` shows HOSTILE_MARKUP as literal text, not as a parsed element.
+ * @param {Element} el
+ */
+export function expectLiteralMarkup(el) {
+  expect(el.textContent).toBe(HOSTILE_MARKUP);
+  expect(el.querySelector('img')).toBeNull();
 }

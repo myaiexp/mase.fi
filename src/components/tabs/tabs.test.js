@@ -2,7 +2,7 @@
 // <base-tabs> tests: rendering, selection, keyboard nav, tab-change, ARIA panel wiring
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createTabs, tabButtons, collectTabChanges } from './tabs-test-helpers.js';
-import { $$shadow, $shadow, shadow } from '../../dom-test-helpers.js';
+import { $$shadow, $shadow, HOSTILE_MARKUP, expectLiteralMarkup, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./tabs.js');
@@ -26,6 +26,11 @@ describe('base-tabs', () => {
     expect((buttons[0].textContent ?? '').trim()).toBe('Alpha');
     expect((buttons[1].textContent ?? '').trim()).toBe('Beta');
     expect((buttons[2].textContent ?? '').trim()).toBe('Gamma');
+  });
+
+  it('shows markup in a tab label as text', () => {
+    const { tabs } = createTabs([{ label: HOSTILE_MARKUP }]);
+    expectLiteralMarkup(tabButtons(tabs)[0]);
   });
 
   it('first tab is active by default', () => {
