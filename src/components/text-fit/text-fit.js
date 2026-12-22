@@ -11,7 +11,6 @@ import { shadowStyles } from '../shared/shadow-styles.js';
 const styles = shadowStyles([
   '  :host { display: block; min-width: 0; max-width: 100%; overflow: hidden; }',
   '  #text { font: inherit; white-space: pre-wrap; overflow-wrap: break-word; }',
-  '  :host([mode="fit"]) #text, :host(:not([mode])) #text { white-space: nowrap; }',
   '  .jl { display: block; white-space: nowrap; }',
 ].join('\n'));
 
@@ -135,27 +134,30 @@ class BaseTextFit extends HTMLElement {
       prepared = this.#prepared = doPrepare(this.#fullText, font);
     }
 
+    const parsedLines = parseInt(this.getAttribute('lines') ?? '', 10);
+    const lineLimit = Number.isFinite(parsedLines) ? parsedLines : 1;
+    const mode = this.getAttribute('mode') || 'fit';
+    const isFit = mode !== 'justify' && mode !== 'wrap';
+
+    // A one-line fit must never wrap, even where pretext measures a hair
+    // narrower than the browser paints. Any other limit needs the stylesheet's
+    // pre-wrap, or the newlines between laid-out lines collapse into one row.
+    this.#textEl.style.whiteSpace = isFit && lineLimit === 1 ? 'nowrap' : '';
+
     const maxWidth = width ?? this.getBoundingClientRect().width;
     if (maxWidth <= 0) {
       this.#textEl.textContent = this.#fullText;
       return;
     }
 
-    const parsedLines = parseInt(this.getAttribute('lines') ?? '', 10);
-    const lineLimit = Number.isFinite(parsedLines) ? parsedLines : 1;
-    const mode = this.getAttribute('mode') || 'fit';
-
-    if (lineLimit === 0 && mode !== 'justify') {
-      this.#textEl.textContent = this.#fullText;
-      return;
-    }
-
     if (mode === 'justify') {
       this.#renderJustified(prepared, maxWidth, lineLimit);
-    } else if (mode === 'wrap') {
-      this.#textEl.textContent = wrapOptimal(prepared, maxWidth, lineLimit);
+    } else if (isFit) {
+      this.#textEl.textContent = truncate(prepared, maxWidth, lineLimit === 0 ? Infinity : lineLimit);
     } else {
-      this.#textEl.textContent = truncate(prepared, maxWidth, lineLimit);
+      this.#textEl.textContent = lineLimit === 0
+        ? this.#fullText
+        : wrapOptimal(prepared, maxWidth, lineLimit);
     }
   }
 

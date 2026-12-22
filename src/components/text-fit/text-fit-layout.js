@@ -176,8 +176,9 @@ export function truncate(prepared, maxWidth, maxLines, ellipsis = '…') {
 }
 
 // Wrap text to minimize ragged width. When it fits within maxLines, binary-
-// search the narrowest width that still fits (balanced lines); when it exceeds
-// maxLines, wrap at maxWidth and truncate the last kept line with an ellipsis.
+// search the narrowest width that needs no more lines than maxWidth does
+// (balanced lines; aiming for maxLines would split words that fit). When it
+// exceeds maxLines, wrap at maxWidth and end the last kept line with an ellipsis.
 /**
  * @param {Prepared} prepared
  * @param {number} maxWidth
@@ -194,7 +195,7 @@ export function wrapOptimal(prepared, maxWidth, maxLines) {
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
       const midStats = measureLineStats(prepared, mid);
-      if (midStats.lineCount <= maxLines) hi = mid;
+      if (midStats.lineCount <= stats.lineCount) hi = mid;
       else lo = mid + 1;
     }
     return collectLines(prepared, lo).join('\n');

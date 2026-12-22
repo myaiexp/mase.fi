@@ -73,12 +73,18 @@ describe('truncate', () => {
     expect(result).toBe('Hello');
   });
 
-  it('truncates and adds ellipsis when text overflows', () => {
-    const prepared = prep('A'.repeat(50));
-    // 50 chars * 8px = 400px > 200px
-    const result = truncate(prepared, 200, 1);
-    expect(result).toContain('\u2026');
-    expect(result.length).toBeLessThan(50);
+  it('keeps the longest prefix that fits beside the ellipsis', () => {
+    // 200px holds 25 chars: 24 of text plus the ellipsis.
+    expect(truncate(prep('A'.repeat(50)), 200, 1)).toBe('A'.repeat(24) + '…');
+  });
+
+  it('returns only the ellipsis when nothing fits beside it', () => {
+    expect(truncate(prep('A'.repeat(50)), 8, 1)).toBe('…');
+  });
+
+  it('fills maxLines lines and truncates the last', () => {
+    const five = 'word word word word word';
+    expect(truncate(prep('word '.repeat(100)), 200, 3)).toBe(`${five} \n${five} \n${five}…`);
   });
 
   it('handles empty text', () => {
@@ -98,28 +104,25 @@ describe('wrapOptimal', () => {
     expect(wrapOptimal(prep(''), 200, 2)).toBe('');
   });
 
-  it('balances width when text fits within maxLines (no truncation)', () => {
-    // 'aaa bbb ccc' = 11 chars * 8px = 88px, fits in 1 line at 200px.
-    // stats.lineCount (1) <= maxLines (3) -> balanced binary-search branch.
-    const result = wrapOptimal(prep('aaa bbb ccc'), 200, 3);
-    expect(result).not.toContain('…');
-    expect(result.split('\n').length).toBeLessThanOrEqual(3);
-    for (const w of ['aaa', 'bbb', 'ccc']) expect(result).toContain(w);
+  it('balances line widths when text fits within maxLines', () => {
+    // Greedy wrapping at 200px gives 'aaa bbb ccc ddd eee fff' / 'ggg hhh'.
+    const text = 'aaa bbb ccc ddd eee fff ggg hhh';
+    expect(wrapOptimal(prep(text), 200, 2)).toBe('aaa bbb ccc ddd \neee fff ggg hhh');
+  });
+
+  it('balances over the lines the text needs, not over maxLines', () => {
+    expect(wrapOptimal(prep('aaa bbb ccc'), 200, 3)).toBe('aaa bbb ccc');
+    const text = 'aaa bbb ccc ddd eee fff ggg hhh';
+    expect(wrapOptimal(prep(text), 200, 5)).toBe('aaa bbb ccc ddd \neee fff ggg hhh');
   });
 
   it('truncates last line with ellipsis when text exceeds maxLines', () => {
-    // Far more than 2 lines of text -> overflow branch, last line truncated.
-    const result = wrapOptimal(prep('word '.repeat(100)), 200, 2);
-    expect(result.split('\n').length).toBe(2);
-    expect(result).toContain('…');
+    const five = 'word word word word word';
+    expect(wrapOptimal(prep('word '.repeat(100)), 200, 2)).toBe(`${five} \n${five}…`);
   });
 
-  it('wraps without truncation when maxLines is 0', () => {
-    // maxLines=0 -> neither balanced nor overflow branch; collect all wrapped lines.
-    // 19 chars * 8px = 152px > 100px container -> must wrap to multiple lines.
-    const result = wrapOptimal(prep('aaa bbb ccc ddd eee'), 100, 0);
-    expect(result).not.toContain('…');
-    for (const w of ['aaa', 'bbb', 'ccc', 'ddd', 'eee']) expect(result).toContain(w);
-    expect(result.split('\n').length).toBeGreaterThan(1);
+  it('wraps greedily without truncation when maxLines is 0', () => {
+    // 100px holds 12 chars.
+    expect(wrapOptimal(prep('aaa bbb ccc ddd eee'), 100, 0)).toBe('aaa bbb ccc \nddd eee');
   });
 });

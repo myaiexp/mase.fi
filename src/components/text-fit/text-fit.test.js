@@ -38,6 +38,23 @@ beforeAll(async () => {
   await import('./text-fit.js'); // registers <base-text-fit>
 });
 
+/**
+ * Mount an element, let the 200px ResizeObserver callback land, return its #text.
+ * At 8px per character a line holds 25 characters.
+ * @param {string} text
+ * @param {Record<string, string>} [attrs]
+ */
+async function mountText(text, attrs = {}) {
+  const el = document.createElement('base-text-fit');
+  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+  el.textContent = text;
+  document.body.appendChild(el);
+  await new Promise(r => setTimeout(r, 0));
+  return { el, textEl: $('#text', shadow(el)) };
+}
+
+const FIVE_WORDS = 'word word word word word';
+
 describe('base-text-fit', () => {
   it('renders full text when it fits', async () => {
     const el = document.createElement('base-text-fit');
@@ -48,25 +65,50 @@ describe('base-text-fit', () => {
     expect($('#text', shadow(el)).textContent).toBe('Short');
   });
 
-  it('truncates with ellipsis when text overflows single line', async () => {
-    const el = document.createElement('base-text-fit');
-    // 50 chars * 8px = 400px > 200px container
-    el.textContent = 'A'.repeat(50);
-    document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
-    const rendered = $('#text', shadow(el)).textContent;
-    expect(rendered).toContain('\u2026');
-    expect(rendered.length).toBeLessThan(50);
+  it('truncates to the longest prefix that fits beside the ellipsis', async () => {
+    const { textEl } = await mountText('A'.repeat(50));
+    expect(textEl.textContent).toBe('A'.repeat(24) + '…');
   });
 
-  it('respects lines attribute for multi-line truncation', async () => {
-    const el = document.createElement('base-text-fit');
+  it('truncates to exactly `lines` lines, the ellipsis on the last', async () => {
+    const { textEl } = await mountText('word '.repeat(100), { lines: '3' });
+    expect(textEl.textContent).toBe(`${FIVE_WORDS} \n${FIVE_WORDS} \n${FIVE_WORDS}…`);
+  });
+
+  // nowrap collapses the newlines truncate() joins its lines with, so only a
+  // one-line limit may set it; '' leaves the stylesheet's pre-wrap in force.
+  /** @type {{ attrs: Record<string, string>, whiteSpace: string }[]} */
+  const whiteSpaceCases = [
+    { attrs: {}, whiteSpace: 'nowrap' },
+    { attrs: { mode: 'fit', lines: '1' }, whiteSpace: 'nowrap' },
+    { attrs: { lines: 'junk' }, whiteSpace: 'nowrap' },
+    { attrs: { lines: '3' }, whiteSpace: '' },
+    { attrs: { mode: 'fit', lines: '3' }, whiteSpace: '' },
+    { attrs: { lines: '0' }, whiteSpace: '' },
+    { attrs: { mode: 'wrap' }, whiteSpace: '' },
+  ];
+  it.each(whiteSpaceCases)('white-space override for $attrs is $whiteSpace', async ({ attrs, whiteSpace }) => {
+    const { textEl } = await mountText('word '.repeat(100), attrs);
+    expect(textEl.style.whiteSpace).toBe(whiteSpace);
+  });
+
+  it('has no stylesheet rule that puts #text on one line', async () => {
+    const { el } = await mountText('any');
+    // jsdom has no adoptedStyleSheets, so the CSS is in a <style>, which it
+    // leaves unparsed inside a shadow root.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync($('style', shadow(el)).textContent);
+    const rules = /** @type {CSSStyleRule[]} */ (Array.from(sheet.cssRules))
+      .filter(r => r.selectorText.includes('#text'));
+    expect(rules.map(r => r.style.whiteSpace)).toEqual(['pre-wrap']);
+  });
+
+  it('follows a live change of the line limit', async () => {
+    const { el, textEl } = await mountText('word '.repeat(100));
     el.setAttribute('lines', '3');
-    el.textContent = 'word '.repeat(100);
-    document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
-    const rendered = $('#text', shadow(el)).textContent;
-    expect(rendered).toContain('\u2026');
+    expect(textEl.style.whiteSpace).toBe('');
+    el.removeAttribute('lines');
+    expect(textEl.style.whiteSpace).toBe('nowrap');
   });
 
   it('sets title to full text for tooltip', () => {
@@ -85,12 +127,13 @@ describe('base-text-fit', () => {
   });
 
   it('lines=0 disables truncation', async () => {
-    const el = document.createElement('base-text-fit');
-    el.setAttribute('lines', '0');
-    el.textContent = 'A'.repeat(50);
-    document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
-    expect($('#text', shadow(el)).textContent).toBe('A'.repeat(50));
+    const { textEl } = await mountText('A'.repeat(50), { lines: '0' });
+    expect(textEl.textContent).toBe('A'.repeat(50));
+  });
+
+  it('lines=0 collapses markup whitespace, which pre-wrap would paint', async () => {
+    const { textEl } = await mountText('\n    two\n    words\n  ', { lines: '0' });
+    expect(textEl.textContent).toBe('two words');
   });
 
   it('paints text synchronously on connect (no blank frame before RO fires)', () => {
@@ -222,7 +265,7 @@ describe('base-text-fit mode=justify', () => {
     await new Promise(r => setTimeout(r, 0));
     const spans = $$('.jl', shadow(el));
     expect(spans.length).toBe(2);
-    expect(spans[1].textContent).toContain('\u2026');
+    expect(spans[1].textContent).toBe(`${FIVE_WORDS}…`);
   });
 
   it('renders single line without word-spacing when text fits', async () => {
@@ -241,28 +284,12 @@ describe('base-text-fit mode=justify', () => {
 
 describe('base-text-fit mode=wrap', () => {
   it('wraps and truncates last line with ellipsis when exceeding lines limit', async () => {
-    const el = document.createElement('base-text-fit');
-    el.setAttribute('mode', 'wrap');
-    el.setAttribute('lines', '3');
-    el.textContent = 'word '.repeat(100);
-    document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
-    const rendered = $('#text', shadow(el)).textContent;
-    // Overflow branch: kept first 3 lines, last truncated with ellipsis.
-    expect(rendered.split('\n').length).toBe(3);
-    expect(rendered).toContain('…');
+    const { textEl } = await mountText('word '.repeat(100), { mode: 'wrap', lines: '3' });
+    expect(textEl.textContent).toBe(`${FIVE_WORDS} \n${FIVE_WORDS} \n${FIVE_WORDS}…`);
   });
 
-  it('renders short text without ellipsis in wrap mode', async () => {
-    const el = document.createElement('base-text-fit');
-    el.setAttribute('mode', 'wrap');
-    el.setAttribute('lines', '2');
-    el.textContent = 'tiny';
-    document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
-    const rendered = $('#text', shadow(el)).textContent;
-    // Balanced branch: fits within lines, no truncation.
-    expect(rendered).not.toContain('…');
-    expect(rendered.replace(/\n/g, '')).toBe('tiny');
+  it('keeps text that fits one line on one line', async () => {
+    const { textEl } = await mountText('tiny', { mode: 'wrap', lines: '2' });
+    expect(textEl.textContent).toBe('tiny');
   });
 });
