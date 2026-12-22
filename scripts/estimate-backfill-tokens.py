@@ -20,10 +20,11 @@
 #
 # Usage: estimate-backfill-tokens.py [--sample N] [--calib N] [--no-empirical]
 
+import argparse
+import http.client
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import urllib.request
 
@@ -69,9 +70,19 @@ def load_days():
     return sorted((d, p, c) for (d, p), c in groups.items() if len(c) > 1)
 
 
+class TokenApiUnavailable(Exception):
+    """No usable credentials, or count_tokens could not be reached or gave no count."""
+
+    def __init__(self, cause):
+        super().__init__(f"{type(cause).__name__}: {cause}")
+
+
 def oauth_token():
-    with open(CREDS) as f:
-        return json.load(f)["claudeAiOauth"]["accessToken"]
+    try:
+        with open(CREDS) as f:
+            return json.load(f)["claudeAiOauth"]["accessToken"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise TokenApiUnavailable(e) from e
 
 
 def count_tokens(text, token, system=None):
@@ -89,8 +100,12 @@ def count_tokens(text, token, system=None):
             "content-type": "application/json",
         },
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)["input_tokens"]
+    try:
+        # URLError, HTTPError and timeouts are all OSError.
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)["input_tokens"]
+    except (OSError, http.client.HTTPException, ValueError, KeyError) as e:
+        raise TokenApiUnavailable(e) from e
 
 
 BUCKETS = [(2, 4), (5, 9), (10, 19), (20, 39), (40, 10**9)]
@@ -147,84 +162,85 @@ def run_claude(commits):
     }
 
 
-def main():
-    args = sys.argv[1:]
-    sample_per = int(_flag(args, "--sample", 3))     # empirical claude -p calls per bucket
-    calib_per = int(_flag(args, "--calib", 3))       # free count_tokens calls per bucket
-    do_empirical = "--no-empirical" not in args
+def estimate_content(days, calib_per):
+    """Input tokens of the prompts we control, from a tok/char ratio measured on a sample."""
+    token = oauth_token()
+    system = system_prompt()
+    preamble = count_tokens("<commits>\n</commits>", token, system)
+    ratios = []
+    for _, _, commits in stratified(days, calib_per):
+        prompt = build_prompt(commits)
+        ratios.append((count_tokens(prompt, token, system) - preamble) / len(prompt))
+    ratio = sum(ratios) / len(ratios)
+    prompts_in = sum(int(len(build_prompt(c)) * ratio) for _, _, c in days)
+    return {
+        "preamble": preamble,
+        "ratio": ratio,
+        "sampled": len(ratios),
+        "total_in": preamble * len(days) + prompts_in,
+    }
 
-    days = load_days()
-    n = len(days)
-    total_commits = sum(len(c) for _, _, c in days)
-    print(f"Backfill population: {n} multi-commit project-days, {total_commits} commits total")
-    print(f"(single-commit days are verbatim — no model call — and excluded)\n")
 
-    # ---- content-only estimate via count_tokens (free) ----
-    try:
-        token = oauth_token()
-        system = system_prompt()
-        preamble_tok = count_tokens("<commits>\n</commits>", token, system)
-        calib = stratified(days, calib_per)
-        ratios = []
-        for _, _, commits in calib:
-            prompt = build_prompt(commits)
-            toks = count_tokens(prompt, token, system) - preamble_tok
-            ratios.append(toks / len(prompt))
-        r = sum(ratios) / len(ratios)
-        content_in = preamble_tok * n + sum(int(len(build_prompt(c)) * r) for _, _, c in days)
-        print("── Content-only (raw-API lower bound, the payload we control) ──")
-        print(f"  fixed preamble: {preamble_tok} tokens/call  ({preamble_tok * n:,} total)")
-        print(f"  calibrated ratio: {r:.3f} tok/char over {len(calib)} sampled prompts")
-        print(f"  total input tokens (prompt content): {content_in:,}")
-        print(f"  → raw-API input cost @ ${PRICE['in']}/1M: ${content_in / 1e6 * PRICE['in']:.2f} "
-              f"(intro ${content_in / 1e6 * PRICE_INTRO['in']:.2f})\n")
-    except Exception as e:
-        print(f"  content estimate skipped ({type(e).__name__}: {e})\n")
-
-    if not do_empirical:
-        return
-
-    # ---- empirical claude -p sample → extrapolate the true per-call cost ----
-    print(f"── Empirical: sampling real `claude -p` calls ({sample_per}/bucket) ──")
-    print("  (each carries Claude Code's own ambient context; cache warms as we go)")
+def sample_calls(days, sample_per):
+    """Run the stratified sample through `claude -p`; returns {bucket: [usage, ...]}."""
     per_bucket = {i: [] for i in range(len(BUCKETS))}
-    sample = stratified(days, sample_per)
-    for date, proj, commits in sample:
-        m = run_claude(commits)
-        b = bucket_of(len(commits))
-        if m:
-            per_bucket[b].append(m)
-            print(f"  {date} {proj:<18} {len(commits):>3}c  "
-                  f"in={m['in']:>5} cw={m['cache_write']:>6} cr={m['cache_read']:>6} "
-                  f"out={m['out']:>4}  ${m['cost']:.4f}")
-        else:
-            print(f"  {date} {proj:<18} {len(commits):>3}c  (call failed — skipped)")
+    for date, project, commits in stratified(days, sample_per):
+        usage = run_claude(commits)
+        print_sample(date, project, len(commits), usage)
+        if usage:
+            per_bucket[bucket_of(len(commits))].append(usage)
+    return per_bucket
 
-    # population per bucket
-    pop = {i: sum(1 for _, _, c in days if bucket_of(len(c)) == i) for i in range(len(BUCKETS))}
-    agg = {k: 0.0 for k in ["in", "cache_read", "cache_write", "out", "cost"]}
+
+def extrapolate(days, per_bucket):
+    """Each bucket's average call times its day count, summed.
+
+    Returns (totals, covered): covered is how many days sit in a sampled bucket;
+    the other days add nothing to the totals.
+    """
+    totals = {k: 0.0 for k in ["in", "cache_read", "cache_write", "out", "cost"]}
     covered = 0
-    for i in range(len(BUCKETS)):
-        s = per_bucket[i]
-        if not s or pop[i] == 0:
+    for bucket, samples in per_bucket.items():
+        day_count = sum(1 for _, _, c in days if bucket_of(len(c)) == bucket)
+        if not samples or day_count == 0:
             continue
-        covered += pop[i]
-        for k in agg:
-            avg = sum(x[k] for x in s) / len(s)
-            agg[k] += avg * pop[i]
+        covered += day_count
+        for k in totals:
+            totals[k] += sum(s[k] for s in samples) / len(samples) * day_count
+    return totals, covered
 
+
+def print_content(estimate, n):
+    preamble, total_in = estimate["preamble"], estimate["total_in"]
+    print("── Content-only (raw-API lower bound, the payload we control) ──")
+    print(f"  fixed preamble: {preamble} tokens/call  ({preamble * n:,} total)")
+    print(f"  calibrated ratio: {estimate['ratio']:.3f} tok/char over {estimate['sampled']} sampled prompts")
+    print(f"  total input tokens (prompt content): {total_in:,}")
+    print(f"  → raw-API input cost @ ${PRICE['in']}/1M: ${total_in / 1e6 * PRICE['in']:.2f} "
+          f"(intro ${total_in / 1e6 * PRICE_INTRO['in']:.2f})\n")
+
+
+def print_sample(date, project, commit_count, usage):
+    label = f"  {date} {project:<18} {commit_count:>3}c  "
+    if not usage:
+        print(f"{label}(call failed — skipped)")
+        return
+    print(f"{label}in={usage['in']:>5} cw={usage['cache_write']:>6} cr={usage['cache_read']:>6} "
+          f"out={usage['out']:>4}  ${usage['cost']:.4f}")
+
+
+def print_totals(totals, covered, n):
     if covered == 0:
         print("\n  No successful samples — cannot extrapolate.")
         return
-
+    grand = totals["in"] + totals["cache_read"] + totals["cache_write"] + totals["out"]
     print(f"\n── Estimated TOTAL for backfilling {n} days (extrapolated from samples) ──")
-    print(f"  variable input (our prompts):   {int(agg['in']):>12,} tok")
-    print(f"  cache reads (ambient context):  {int(agg['cache_read']):>12,} tok")
-    print(f"  cache writes (ambient context): {int(agg['cache_write']):>12,} tok")
-    print(f"  output (summaries + thinking):  {int(agg['out']):>12,} tok")
-    grand = agg["in"] + agg["cache_read"] + agg["cache_write"] + agg["out"]
+    print(f"  variable input (our prompts):   {int(totals['in']):>12,} tok")
+    print(f"  cache reads (ambient context):  {int(totals['cache_read']):>12,} tok")
+    print(f"  cache writes (ambient context): {int(totals['cache_write']):>12,} tok")
+    print(f"  output (summaries + thinking):  {int(totals['out']):>12,} tok")
     print(f"  grand total tokens:             {int(grand):>12,} tok")
-    print(f"  estimated cost (API-equivalent): ${agg['cost']:.2f}")
+    print(f"  estimated cost (API-equivalent): ${totals['cost']:.2f}")
     if covered < n:
         print(f"  note: {covered}/{n} days had a sampled bucket; rest assumed 0 "
               f"(widen --sample for full coverage)")
@@ -234,12 +250,48 @@ def main():
     print("  concurrent calls. Thinking output varies per call.")
 
 
-def _flag(args, name, default):
-    if name in args:
-        i = args.index(name)
-        if i + 1 < len(args):
-            return args[i + 1]
-    return default
+def positive_int(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Estimate the token count and cost of backfilling mase.fi daily summaries.")
+    parser.add_argument("--sample", type=positive_int, default=3, metavar="N",
+                        help="paid `claude -p` calls per commit-count bucket (default 3)")
+    parser.add_argument("--calib", type=positive_int, default=3, metavar="N",
+                        help="free count_tokens calls per commit-count bucket (default 3)")
+    parser.add_argument("--no-empirical", action="store_true",
+                        help="skip the paid `claude -p` sample")
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    days = load_days()
+    n = len(days)
+    print(f"Backfill population: {n} multi-commit project-days, "
+          f"{sum(len(c) for _, _, c in days)} commits total")
+    print("(single-commit days are verbatim — no model call — and excluded)\n")
+    if not days:
+        print("Nothing to estimate.")
+        return
+
+    try:
+        print_content(estimate_content(days, args.calib), n)
+    except TokenApiUnavailable as e:
+        print(f"  content estimate skipped ({e})\n")
+
+    if args.no_empirical:
+        return
+
+    print(f"── Empirical: sampling real `claude -p` calls ({args.sample}/bucket) ──")
+    print("  (each carries Claude Code's own ambient context; cache warms as we go)")
+    totals, covered = extrapolate(days, sample_calls(days, args.sample))
+    print_totals(totals, covered, n)
 
 
 if __name__ == "__main__":
