@@ -1,7 +1,7 @@
 // Lazy-load archived log entries into an already-normalized data object
 /** @import { AppData, Entry, RawEntry } from './types.js' */
 import { buildRefToChannel, isRawEntry, normalizeEntry } from './data-normalize.js';
-import { fetchJson } from './fetch-json.js';
+import { fetchFeedJson } from './fetch-json.js';
 import { compareEntries } from './entry-order.js';
 
 const ARCHIVE_URL = '/updates-archive.json';
@@ -44,7 +44,7 @@ function nextSeq(entries) {
 /** @param {AppData} data @returns {Promise<AppData>} */
 async function fetchAndMerge(data) {
   try {
-    const raw = /** @type {{ entries?: unknown } | null} */ (await fetchJson(ARCHIVE_URL));
+    const raw = /** @type {{ entries?: unknown } | null} */ (await fetchFeedJson(ARCHIVE_URL));
     // A payload without an entries array is a failure, not an empty merge:
     // marking it loaded would drop stats.archivedLogs from the totals.
     if (!Array.isArray(raw?.entries)) throw new Error(ARCHIVE_URL + ' has no entries array');

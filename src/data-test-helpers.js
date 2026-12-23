@@ -45,3 +45,40 @@ export function project(p) {
 export function stubFetch(payload) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => payload }));
 }
+
+/**
+ * Stub fetch with a real streamed Response: one chunk every `gapMs`, erroring on
+ * abort as a browser's body does. `stallAfter` stops sending after that many
+ * chunks without closing, like a connection that dies mid-download.
+ * @param {Uint8Array[]} chunks
+ * @param {number} gapMs
+ * @param {{ stallAfter?: number, only?: string }} [opts] `only`: other URLs get a 404
+ */
+export function stubStreamedFetch(chunks, gapMs, { stallAfter = Infinity, only } = {}) {
+  vi.stubGlobal('fetch', vi.fn(async (/** @type {string} */ url, /** @type {RequestInit} */ init) => {
+    if (only && url !== only) return new Response('', { status: 404 });
+    const signal = /** @type {AbortSignal} */ (init.signal);
+    /** @type {ReturnType<typeof setTimeout>} */
+    let timer;
+    return new Response(new ReadableStream({
+      start(ctl) {
+        let sent = 0;
+        const step = () => {
+          if (sent === chunks.length) return ctl.close();
+          if (sent === stallAfter) return;
+          ctl.enqueue(chunks[sent++]);
+          timer = setTimeout(step, gapMs);
+        };
+        timer = setTimeout(step, gapMs);
+        signal.addEventListener('abort', () => { clearTimeout(timer); ctl.error(signal.reason); });
+      },
+    }));
+  }));
+}
+
+/** `payload` as JSON bytes cut into `n` near-equal chunks. @param {unknown} payload @param {number} n */
+export function jsonChunks(payload, n) {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const size = Math.ceil(bytes.length / n);
+  return Array.from({ length: n }, (_, i) => bytes.slice(i * size, (i + 1) * size));
+}

@@ -4,7 +4,7 @@ import { projectLink } from './project-link.js';
 import { entryNow, parseEntryDate } from './dates.js';
 import { fetchDemos, raceTimeout, DEMOS_GRACE_MS } from './data-demos.js';
 import { buildRefToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlug } from './data-normalize.js';
-import { fetchJson } from './fetch-json.js';
+import { fetchFeedJson } from './fetch-json.js';
 import { compareEntries } from './entry-order.js';
 import { emptyData } from './empty-data.js';
 export { fetchDemos };
@@ -52,12 +52,12 @@ export async function fetchData() {
   // updates fetch, then grace-raced below so a hung manifest cannot stall init
   // once updates.json is in.
   const demosPromise = fetchDemos();
-  // One boundary for a failed fetch/parse (fetchJson rejects on a non-2xx) and
+  // One boundary for a failed fetch/parse (fetchFeedJson rejects on a non-2xx) and
   // any bug thrown while normalizing: main.js awaits this without a catch, so an
   // escape would stall the app shell. Bad rows never reach it — they are skipped.
   try {
     // Untyped JSON; a null/non-object body throws below and lands in the catch.
-    const raw = /** @type {{ projects?: unknown, entries?: unknown, stats?: unknown }} */ (await fetchJson(SOURCE_URL));
+    const raw = /** @type {{ projects?: unknown, entries?: unknown, stats?: unknown }} */ (await fetchFeedJson(SOURCE_URL));
 
     const projectRows = Array.isArray(raw.projects) ? raw.projects : [];
     const entryRows = Array.isArray(raw.entries) ? raw.entries : [];
