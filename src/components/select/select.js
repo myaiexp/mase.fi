@@ -5,7 +5,7 @@ import { applyMenuFlip } from '../shared/menu-flip.js';
 import { wrapIndex } from '../shared/menu-nav.js';
 import { mountShadow } from '../shared/mount-shadow.js';
 import { selectStyles } from './select-styles.js';
-import { buildMenu, markSelected, filterMenu, resetFilter } from './select-menu.js';
+import { buildMenu, enabledRows, filterMenu, markActive, markSelected, resetFilter, scrollToRow } from './select-menu.js';
 import { createLetterJump } from './letter-jump.js';
 import { upgradeProperties } from '../shared/upgrade-properties.js';
 import { createTrigger, fillSizer, makePlaceholderSpan } from './select-trigger.js';
@@ -104,9 +104,12 @@ class BaseSelect extends HTMLElement {
 
     this._menu.hidden = false;
 
-    const opts = this.#enabledOptionDivs();
-    this.#highlightIdx = opts.length ? 0 : -1;
-    this.#applyHighlight();
+    // Start on the current option so Enter keeps it. Only when opening: a repeat
+    // open() must not move a highlight the user or a query has placed.
+    if (opening) {
+      const current = enabledRows(this).findIndex((row) => row.dataset.value === this.value);
+      this.#highlight(Math.max(current, 0));
+    }
 
     addOverlayListeners(this, (e) => clickedOutside(e, this));
   }
@@ -215,17 +218,15 @@ class BaseSelect extends HTMLElement {
       return;
     }
 
-    const opts = this.#enabledOptionDivs();
+    const opts = enabledRows(this);
     if (!opts.length) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      this.#highlightIdx = wrapIndex(this.#highlightIdx, 1, opts.length);
-      this.#applyHighlight();
+      this.#highlight(wrapIndex(this.#highlightIdx, 1, opts.length));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      this.#highlightIdx = wrapIndex(this.#highlightIdx, -1, opts.length);
-      this.#applyHighlight();
+      this.#highlight(wrapIndex(this.#highlightIdx, -1, opts.length));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (this.#highlightIdx >= 0 && this.#highlightIdx < opts.length) {
@@ -233,43 +234,34 @@ class BaseSelect extends HTMLElement {
       }
     } else if (!this.#searchable && e.key.length === 1 && /[a-z]/i.test(e.key)) {
       const idx = this.#typeahead.jump(e.key, opts.map((o) => /** @type {string} */ (o.dataset.label)));
-      if (idx >= 0) {
-        this.#highlightIdx = idx;
-        this.#applyHighlight();
-      }
+      if (idx >= 0) this.#highlight(idx);
     }
   }
 
-  /** @returns {HTMLElement[]} */
-  #enabledOptionDivs() {
-    return [...this._menu.querySelectorAll('.option:not(.disabled)')].filter(
-      d => /** @type {HTMLElement} */ (d).style.display !== 'none'
-    ).map(d => /** @type {HTMLElement} */ (d));
-  }
-
-  #applyHighlight() {
-    const allOpts = [...this._menu.querySelectorAll('.option')];
-    const enabled = this.#enabledOptionDivs();
-    for (const o of allOpts) o.classList.remove('active');
-    if (this.#highlightIdx >= 0 && this.#highlightIdx < enabled.length) {
-      enabled[this.#highlightIdx].classList.add('active');
-    }
+  // Highlight the enabled row at `idx` and scroll the menu to it; none if there is no such row.
+  /** @param {number} idx */
+  #highlight(idx) {
+    const row = enabledRows(this)[idx];
+    this.#highlightIdx = row ? idx : -1;
+    markActive(this, row);
+    if (row) scrollToRow(this, row);
   }
 
   // --- Live edits ---
 
   // buildMenu makes new, unfiltered, unhighlighted rows. While open, re-apply the
   // query and keep the highlight on the same option (by value: consumers often
-  // replace the elements), else on the row now nearest its old position.
+  // replace the elements), else on the row now nearest its old position. No scroll:
+  // the edit is not the user's, who may have scrolled the menu elsewhere.
   #rebuildMenu() {
-    const highlighted = this.#enabledOptionDivs()[this.#highlightIdx]?.dataset.value;
+    const highlighted = enabledRows(this)[this.#highlightIdx]?.dataset.value;
     buildMenu(this);
     if (!this.#open) return;
     if (this.#searchable) this.#filterByQuery();
-    const enabled = this.#enabledOptionDivs();
+    const enabled = enabledRows(this);
     const kept = enabled.findIndex((o) => o.dataset.value === highlighted);
     this.#highlightIdx = kept >= 0 ? kept : Math.min(Math.max(this.#highlightIdx, 0), enabled.length - 1);
-    this.#applyHighlight();
+    markActive(this, enabled[this.#highlightIdx]);
   }
 
   // --- Filter (searchable) ---
@@ -291,9 +283,7 @@ class BaseSelect extends HTMLElement {
       this.#trigger.value = query;
     }
     this.#filterByQuery();
-    const enabled = this.#enabledOptionDivs();
-    this.#highlightIdx = enabled.length ? 0 : -1;
-    this.#applyHighlight();
+    this.#highlight(0);
   }
 }
 

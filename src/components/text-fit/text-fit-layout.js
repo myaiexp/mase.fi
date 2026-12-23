@@ -59,6 +59,10 @@ function collectLines(prepared, width) {
   return lines;
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+// Cuts between graphemes: a code-unit cut can halve an emoji, and the lone
+// surrogate left behind paints as a replacement glyph.
 /**
  * @param {string} lineText
  * @param {number} maxWidth
@@ -72,15 +76,17 @@ function truncateLastLine(lineText, maxWidth, ellipsis, font) {
 
   if (availWidth <= 0) return ellipsis;
 
-  // width(slice(0, j).trimEnd()) is monotonic non-decreasing in j, so binary
-  // search for the largest fitting prefix in O(log N) measurements. j = 0 (the
-  // empty string, width 0) always fits, so `best` is never left unset.
+  // ends[j] is where the prefix of j graphemes stops. Its trimmed width is
+  // monotonic non-decreasing in j, so binary search for the largest fitting
+  // prefix in O(log N) measurements. j = 0 (the empty string, width 0) always
+  // fits, so `best` is never left unset.
+  const ends = [0, ...Array.from(graphemes.segment(lineText), (g) => g.index + g.segment.length)];
   let lo = 0;
-  let hi = lineText.length;
+  let hi = ends.length - 1;
   let best = 0;
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1;
-    const candidate = lineText.slice(0, mid).trimEnd();
+    const candidate = lineText.slice(0, ends[mid]).trimEnd();
     const candidateWidth = measureNaturalWidth(doPrepare(candidate, font));
     if (candidateWidth <= availWidth) {
       best = mid;
@@ -89,7 +95,7 @@ function truncateLastLine(lineText, maxWidth, ellipsis, font) {
       hi = mid - 1;
     }
   }
-  return lineText.slice(0, best).trimEnd() + ellipsis;
+  return lineText.slice(0, ends[best]).trimEnd() + ellipsis;
 }
 
 // Break text into justified lines: non-last lines get a `wordSpacing` (px) that

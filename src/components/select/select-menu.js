@@ -1,5 +1,6 @@
 // Menu surface for <base-select> — builds option/group DOM from <base-option>
-// light children, marks the selected row, and applies/clears the search filter.
+// light children, marks the selected and highlighted rows, scrolls a row into
+// view, and applies/clears the search filter.
 // Each function takes the host <base-select> and operates on its `_menu`.
 
 /**
@@ -88,6 +89,34 @@ export function markSelected(select) {
   for (const div of /** @type {NodeListOf<HTMLElement>} */ (select._menu.querySelectorAll('.option'))) {
     div.classList.toggle('selected', div.dataset.value === v);
   }
+}
+
+// The rows the keyboard can land on: enabled and not filtered out.
+/**
+ * @param {SelectHost} select
+ * @returns {HTMLElement[]}
+ */
+export function enabledRows(select) {
+  return [.../** @type {NodeListOf<HTMLElement>} */ (select._menu.querySelectorAll('.option:not(.disabled)'))]
+    .filter((row) => row.style.display !== 'none');
+}
+
+// Move the .active class to `row`, or clear it when there is none.
+/** @param {SelectHost} select @param {HTMLElement | undefined} row */
+export function markActive(select, row) {
+  for (const o of select._menu.querySelectorAll('.option')) o.classList.toggle('active', o === row);
+}
+
+// Scroll the menu just far enough to show `row`. Not scrollIntoView: that also
+// scrolls the page and any overflow:hidden box around the select, which the user
+// cannot scroll back. The menu is positioned, so offsetTop is relative to it.
+/** @param {SelectHost} select @param {HTMLElement} row */
+export function scrollToRow(select, row) {
+  const menu = select._menu;
+  const top = row.offsetTop;
+  const bottom = top + row.offsetHeight;
+  if (top < menu.scrollTop) menu.scrollTop = top;
+  else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
 }
 
 // Hide options that don't match `query` (lowercased), hide group headers whose

@@ -119,3 +119,30 @@ describe('wrapOptimal', () => {
     expect(wrapOptimal(prep('aaa bbb ccc ddd eee'), 100, 0)).toBe('aaa bbb ccc \nddd eee');
   });
 });
+
+// The mock measures UTF-16 code units, so half an emoji measures narrower than the
+// whole one, as a lone surrogate does in a browser.
+describe('ellipsis cut on multi-code-unit characters', () => {
+  /** @type {{ name: string, char: string }[]} */
+  const chars = [
+    { name: 'an emoji', char: '😀' },
+    { name: 'a ZWJ sequence', char: '👩‍💻' },
+    { name: 'a flag', char: '🇫🇮' },
+    { name: 'a combining mark', char: 'e\u0301' },
+  ];
+
+  it.each(chars)('drops $name whole when only part of it fits', ({ char }) => {
+    // 200px holds 25 code units: the character ends the line, one unit too wide
+    // once the ellipsis is added.
+    const head = 'A'.repeat(25 - char.length);
+    const line = head + char + 'A'.repeat(30);
+    expect(truncate(prep(line), 200, 1)).toBe(head + '…');
+    expect(wrapOptimal(prep(line), 200, 1)).toBe(head + '…');
+    expect(justifyLines(prep(line), 200, 1)).toEqual([{ text: head + '…' }]);
+  });
+
+  it.each(chars)('keeps $name when all of it fits', ({ char }) => {
+    const fits = 'A'.repeat(24 - char.length) + char;
+    expect(truncate(prep(fits + 'A'.repeat(30)), 200, 1)).toBe(fits + '…');
+  });
+});
