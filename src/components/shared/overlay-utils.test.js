@@ -2,7 +2,7 @@
 // overlay-utils tests: outside-click and Escape close, deferred click attach, extra listeners, cleanup
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { addOverlayListeners, removeOverlayListeners } from './overlay-utils.js';
-import { nextTask } from '../../dom-test-helpers.js';
+import { nextTask, press } from '../../dom-test-helpers.js';
 /** @import { OverlayListener } from './overlay-utils.js' */
 /** @typedef {{ close: import('vitest').Mock<() => void>, _overlayListeners?: OverlayListener[] | null }} FakeOverlay */
 
@@ -42,7 +42,7 @@ function clickOn(target) {
 
 /** @param {string} key */
 function keydown(key) {
-  document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  press(document, key);
 }
 
 describe('overlay-utils', () => {

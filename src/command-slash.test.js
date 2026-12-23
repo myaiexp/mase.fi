@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setupDom, setChannels, ch, type, items } from './command-test-helpers.js';
 import { appData } from './data-test-helpers.js';
-import { $, byId } from './dom-test-helpers.js';
+import { $, byId, press } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),
@@ -81,7 +81,7 @@ describe('slash commands', () => {
 
   it('Enter on a command prints server-notice line(s) and does not navigate', () => {
     const input = type('/help');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(input, 'Enter');
     const out = notices();
     expect(out.length).toBeGreaterThan(1);
     expect(out[0].textContent).toMatch(/slash commands/);
@@ -91,10 +91,10 @@ describe('slash commands', () => {
 
   it('/clear removes existing notices', () => {
     let input = type('/help');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(input, 'Enter');
     expect(notices().length).toBeGreaterThan(0);
     input = type('/clear');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(input, 'Enter');
     expect(notices()).toHaveLength(0);
   });
 });

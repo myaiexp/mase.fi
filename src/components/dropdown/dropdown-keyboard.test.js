@@ -2,7 +2,7 @@
 // <base-dropdown> keyboard navigation: Tab close, arrow focus movement and wrapping
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createDropdown, getTrigger, menuOf } from './dropdown-test-helpers.js';
-import { $, $$ } from '../../dom-test-helpers.js';
+import { $, $$, press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./dropdown.js');
@@ -25,12 +25,23 @@ describe('base-dropdown keyboard', () => {
 
     const item = $('base-dropdown-item', el);
     expect(document.activeElement).toBe(item);
-    const press = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
-    item.dispatchEvent(press);
+    const tab = press(item, 'Tab', { shiftKey });
 
     expect(el.isOpen).toBe(false);
     expect(menuOf(el).hidden).toBe(true);
-    expect(press.defaultPrevented).toBe(false);
+    expect(tab.defaultPrevented).toBe(false);
+  });
+
+  it.each(['ArrowDown', 'ArrowUp', 'Enter'])('%s on an item is cancelled, so the page does not scroll', (key) => {
+    const el = createDropdown({ items: [{ value: 'a' }, { value: 'b' }] });
+    getTrigger(el).click();
+    expect(press($('base-dropdown-item', el), key).defaultPrevented).toBe(true);
+  });
+
+  it('a key the menu does not use is left to the browser', () => {
+    const el = createDropdown({ items: [{ value: 'a' }, { value: 'b' }] });
+    getTrigger(el).click();
+    expect(press($('base-dropdown-item', el), 'a').defaultPrevented).toBe(false);
   });
 
   it('ArrowDown moves focus to next item', () => {
@@ -45,7 +56,7 @@ describe('base-dropdown keyboard', () => {
     const items = $$('base-dropdown-item', el);
     expect(document.activeElement).toBe(items[0]);
 
-    items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(items[0], 'ArrowDown');
     expect(document.activeElement).toBe(items[1]);
   });
 
@@ -60,7 +71,7 @@ describe('base-dropdown keyboard', () => {
 
     const items = $$('base-dropdown-item', el);
     items[1].focus();
-    items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    press(items[1], 'ArrowUp');
     expect(document.activeElement).toBe(items[0]);
   });
 
@@ -75,7 +86,7 @@ describe('base-dropdown keyboard', () => {
 
     const items = $$('base-dropdown-item', el);
     items[1].focus();
-    items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(items[1], 'ArrowDown');
     expect(document.activeElement).toBe(items[0]);
   });
 
@@ -90,7 +101,7 @@ describe('base-dropdown keyboard', () => {
 
     const items = $$('base-dropdown-item', el);
     expect(document.activeElement).toBe(items[0]);
-    items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    press(items[0], 'ArrowUp');
     expect(document.activeElement).toBe(items[1]);
   });
 
@@ -106,10 +117,10 @@ describe('base-dropdown keyboard', () => {
 
     const items = $$('base-dropdown-item', el);
     // Enabled set is [A, C] — ArrowDown from A skips the disabled B.
-    items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(items[0], 'ArrowDown');
     expect(document.activeElement).toBe(items[2]);
     // ...and wraps from C back to A rather than stopping at the end.
-    items[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(items[2], 'ArrowDown');
     expect(document.activeElement).toBe(items[0]);
   });
 });

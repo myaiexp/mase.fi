@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { TYPEAHEAD_TIMEOUT_MS } from './letter-jump.js';
 import { createSelect, getMenu, getTrigger, getOptions } from './select-test-helpers.js';
+import { press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -24,12 +25,11 @@ describe('base-select keyboard', () => {
     el.addEventListener('change', (e) => received.push(/** @type {CustomEvent} */ (e).detail));
     expect(el.isOpen).toBe(false);
 
-    const press = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-    getTrigger(el).dispatchEvent(press);
+    const e = press(getTrigger(el), key);
 
     expect(el.isOpen).toBe(true);
     expect(getMenu(el).hidden).toBe(false);
-    expect(press.defaultPrevented).toBe(true); // the arrow must not scroll the page
+    expect(e.defaultPrevented).toBe(true); // the arrow must not scroll the page
     // Opening consumes the key: the highlight starts on the first enabled option
     // for both arrows, and nothing is selected yet.
     expect(getOptions(el).map((o) => o.classList.contains('active'))).toEqual([false, true, false]);
@@ -41,19 +41,30 @@ describe('base-select keyboard', () => {
     const el = createSelect({ searchable: true, options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] });
     expect(el.isOpen).toBe(false);
 
-    const press = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-    getTrigger(el).dispatchEvent(press);
+    const e = press(getTrigger(el), key);
 
     expect(el.isOpen).toBe(true);
-    expect(press.defaultPrevented).toBe(true);
+    expect(e.defaultPrevented).toBe(true);
     expect(getOptions(el)[0].classList.contains('active')).toBe(true);
   });
 
   it.each(['ArrowDown', 'ArrowUp'])('%s leaves a disabled select closed', (key) => {
     const el = createSelect({ disabled: true, options: [{ value: 'a', label: 'A' }] });
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press(getTrigger(el), key);
     expect(el.isOpen).toBe(false);
     expect(getMenu(el).hidden).toBe(true);
+  });
+
+  it.each(['ArrowDown', 'ArrowUp', 'Enter'])('%s on an open select is cancelled, so the page does not scroll', (key) => {
+    const el = createSelect({ options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] });
+    el.open();
+    expect(press(getTrigger(el), key).defaultPrevented).toBe(true);
+  });
+
+  it('Tab on an open select is left to the browser, which moves focus on', () => {
+    const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
+    el.open();
+    expect(press(getTrigger(el), 'Tab').defaultPrevented).toBe(false);
   });
 
   it('ArrowDown/Up navigates options', () => {
@@ -63,11 +74,11 @@ describe('base-select keyboard', () => {
     const opts = getOptions(el);
     expect(opts[0].classList.contains('active')).toBe(true);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(getTrigger(el), 'ArrowDown');
     expect(opts[1].classList.contains('active')).toBe(true);
     expect(opts[0].classList.contains('active')).toBe(false);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    press(getTrigger(el), 'ArrowUp');
     expect(opts[0].classList.contains('active')).toBe(true);
   });
 
@@ -76,13 +87,13 @@ describe('base-select keyboard', () => {
     el.open();
 
     const opts = getOptions(el);
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(getTrigger(el), 'ArrowDown');
     expect(opts[1].classList.contains('active')).toBe(true);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(getTrigger(el), 'ArrowDown');
     expect(opts[0].classList.contains('active')).toBe(true);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    press(getTrigger(el), 'ArrowUp');
     expect(opts[1].classList.contains('active')).toBe(true);
   });
 
@@ -95,7 +106,7 @@ describe('base-select keyboard', () => {
     el.open();
 
     const opts = getOptions(el);
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(getTrigger(el), 'ArrowDown');
     expect(opts[2].classList.contains('active')).toBe(true);
   });
 
@@ -108,8 +119,8 @@ describe('base-select keyboard', () => {
     const received = [];
     el.addEventListener('change', (e) => received.push(/** @type {CustomEvent} */ (e).detail));
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(getTrigger(el), 'ArrowDown');
+    press(getTrigger(el), 'Enter');
 
     expect(received).toHaveLength(1);
     expect(received[0].value).toBe('b');
@@ -120,7 +131,7 @@ describe('base-select keyboard', () => {
     const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
     el.open();
     expect(el.isOpen).toBe(true);
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    press(getTrigger(el), 'Tab');
     expect(el.isOpen).toBe(false);
   });
 
@@ -128,7 +139,7 @@ describe('base-select keyboard', () => {
     const el = createSelect({ options: [] });
     el.open();
     expect(el.isOpen).toBe(true);
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    press(getTrigger(el), 'Tab');
     expect(el.isOpen).toBe(false);
   });
 
@@ -141,7 +152,7 @@ describe('base-select keyboard', () => {
     el.open();
 
     const opts = getOptions(el);
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+    press(getTrigger(el), 'b');
     expect(opts[1].classList.contains('active')).toBe(true);
   });
 
@@ -154,13 +165,13 @@ describe('base-select keyboard', () => {
     el.open();
 
     const opts = getOptions(el);
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    press(getTrigger(el), 'a');
     expect(opts[0].classList.contains('active')).toBe(true);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    press(getTrigger(el), 'a');
     expect(opts[2].classList.contains('active')).toBe(true);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    press(getTrigger(el), 'a');
     expect(opts[0].classList.contains('active')).toBe(true);
   });
 
@@ -176,12 +187,12 @@ describe('base-select keyboard', () => {
 
     const opts = getOptions(el);
     const trigger = getTrigger(el);
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    press(trigger, 'a');
     expect(opts[0].classList.contains('active')).toBe(true);
 
     el.close();
     el.open();
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    press(trigger, 'a');
     expect(opts[0].classList.contains('active')).toBe(true);
     expect(opts[2].classList.contains('active')).toBe(false);
   });
@@ -198,11 +209,11 @@ describe('base-select keyboard', () => {
 
       const opts = getOptions(el);
       const trigger = getTrigger(el);
-      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+      press(trigger, 'a');
       expect(opts[0].classList.contains('active')).toBe(true);
 
       vi.advanceTimersByTime(TYPEAHEAD_TIMEOUT_MS);
-      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+      press(trigger, 'a');
       expect(opts[0].classList.contains('active')).toBe(true);
       expect(opts[2].classList.contains('active')).toBe(false);
     } finally {
@@ -231,7 +242,7 @@ describe('base-select keyboard', () => {
     const opts = getOptions(el);
     expect(opts[0].classList.contains('active')).toBe(true);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(getTrigger(el), 'ArrowDown');
     expect(opts[1].classList.contains('active')).toBe(true);
   });
 });

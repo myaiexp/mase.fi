@@ -14,7 +14,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderChanlist, setActiveChannel } from './sidebar.js';
 import { initChannels } from './channels.js';
 import { appData, entry } from './data-test-helpers.js';
-import { $, $$ } from './dom-test-helpers.js';
+import { $, $$, press } from './dom-test-helpers.js';
 
 // Mount the two containers renderChanlist writes into (built node-by-node so the
 // security hook's innerHTML ban doesn't apply to the test harness; renderChanlist
@@ -258,11 +258,6 @@ describe('renderChanlist escaping', () => {
 });
 
 describe('keyboard navigation', () => {
-  /** @param {HTMLElement} el @param {string} key */
-  function press(el, key) {
-    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-  }
-
   it('activates a sidebar row on Enter and Space (and not on other keys)', () => {
     mountContainers();
     const data = dataWithHeats([0.5, 0.5]);
@@ -271,9 +266,9 @@ describe('keyboard navigation', () => {
     const seen = [];
     renderChanlist(data, id => seen.push(id));
     const row = $('.chan[data-ch="p1"]');
-    press(row, 'Enter');
-    press(row, ' ');
-    press(row, 'a'); // ignored
+    expect(press(row, 'Enter').defaultPrevented).toBe(true);
+    expect(press(row, ' ').defaultPrevented).toBe(true); // Space would scroll the list
+    expect(press(row, 'a').defaultPrevented).toBe(false); // ignored
     expect(seen).toEqual(['p1', 'p1']);
   });
 });

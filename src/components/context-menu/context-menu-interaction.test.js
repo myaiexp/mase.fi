@@ -2,7 +2,7 @@
 // base-context-menu click, keyboard, close triggers and listener cleanup
 import { describe, it, expect, vi } from 'vitest';
 import { installMenuHooks, createMenu, menuOf, makeZone, makeSampleItems, fireContextMenu } from './context-menu-test-helpers.js';
-import { $shadow, shadow, nextTask, trackDocumentListeners } from '../../dom-test-helpers.js';
+import { $shadow, shadow, nextTask, press, trackDocumentListeners } from '../../dom-test-helpers.js';
 /** @import { MenuItem } from './context-menu.js' */
 
 describe('base-context-menu interaction', () => {
@@ -59,12 +59,12 @@ describe('base-context-menu interaction', () => {
     ]);
 
     // First ArrowDown: highlight A (index 0)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(document, 'ArrowDown');
     let highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('A');
 
     // Second ArrowDown: skip separator and disabled, highlight C (index 3)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(document, 'ArrowDown');
     highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('C');
   });
@@ -80,14 +80,28 @@ describe('base-context-menu interaction', () => {
     ]);
 
     // ArrowUp from -1 wraps to end: highlight C (index 3)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    press(document, 'ArrowUp');
     let highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('C');
 
     // Another ArrowUp: skip disabled and separator, highlight A (index 0)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    press(document, 'ArrowUp');
     highlighted = $shadow('.item.highlighted', cm);
     expect(highlighted.textContent).toBe('A');
+  });
+
+  // The menu closes on any scroll, so an arrow left to the browser would scroll the
+  // page and close it on the first press. Enter is the menu's even with no highlight.
+  it.each(['ArrowDown', 'ArrowUp', 'Enter'])('%s is cancelled while the menu is open', (key) => {
+    const cm = createMenu();
+    cm.show(100, 100, makeSampleItems());
+    expect(press(document.body, key).defaultPrevented).toBe(true);
+  });
+
+  it('a key the menu does not use is left to the browser', () => {
+    const cm = createMenu();
+    cm.show(100, 100, makeSampleItems());
+    expect(press(document.body, 'a').defaultPrevented).toBe(false);
   });
 
   // nextEnabledIndex stops after one lap; a loop without that bound never
@@ -101,11 +115,11 @@ describe('base-context-menu interaction', () => {
       { label: 'B', action, disabled: true },
     ]);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    press(document, key);
     expect(shadow(cm).querySelector('.item.highlighted')).toBeNull();
 
     // With no highlight, Enter has nothing to run and the menu stays up.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(document, 'Enter');
     expect(action).not.toHaveBeenCalled();
     expect(cm.isOpen).toBe(true);
   });
@@ -117,9 +131,9 @@ describe('base-context-menu interaction', () => {
     cm.show(100, 100, [{ label: 'Go', action }]);
 
     // Highlight first item
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(document, 'ArrowDown');
     // Enter
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(document, 'Enter');
 
     expect(action).toHaveBeenCalled();
     expect(cm.isOpen).toBe(false);
@@ -131,7 +145,7 @@ describe('base-context-menu interaction', () => {
     cm.show(100, 100, [{ label: 'A', action: () => {} }]);
     expect(cm.isOpen).toBe(true);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press(document, 'Escape');
     expect(cm.isOpen).toBe(false);
   });
 

@@ -2,7 +2,7 @@
 // <base-modal> lifecycle: removing or moving an open dialog closes it, and it can be opened again
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createModal } from './modal-test-helpers.js';
-import { trackDocumentListeners } from '../../dom-test-helpers.js';
+import { press, trackDocumentListeners } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -11,8 +11,6 @@ beforeAll(async () => {
 afterEach(() => {
   document.body.innerHTML = '';
 });
-
-const pressEscape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
 describe('base-modal lifecycle', () => {
   it('disconnect removes the document keydown listener', () => {
@@ -39,7 +37,7 @@ describe('base-modal lifecycle', () => {
 
     modal.open();
     expect(modal.isOpen).toBe(true);
-    pressEscape();
+    press(document, 'Escape');
     expect(modal.isOpen).toBe(false);
   });
 

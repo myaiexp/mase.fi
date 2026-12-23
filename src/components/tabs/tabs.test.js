@@ -2,7 +2,7 @@
 // <base-tabs> tests: rendering, selection, keyboard nav, tab-change, ARIA panel wiring
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createTabs, tabButtons, visiblePanels, collectTabChanges } from './tabs-test-helpers.js';
-import { $$shadow, $shadow, HOSTILE_MARKUP, expectLiteralMarkup, shadow } from '../../dom-test-helpers.js';
+import { $$shadow, $shadow, HOSTILE_MARKUP, expectLiteralMarkup, press, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./tabs.js');
@@ -105,21 +105,29 @@ describe('base-tabs', () => {
     ]);
     const bar = $shadow('[role="tablist"]', tabs);
     // Start at 0, ArrowRight => 1
-    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    press(bar, 'ArrowRight');
     expect(tabs.activeIndex).toBe(1);
     expect(visiblePanels(tabEls)).toEqual([1]);
     // ArrowRight => 2
-    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    press(bar, 'ArrowRight');
     expect(tabs.activeIndex).toBe(2);
     expect(visiblePanels(tabEls)).toEqual([2]);
     // ArrowRight wraps => 0
-    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    press(bar, 'ArrowRight');
     expect(tabs.activeIndex).toBe(0);
     expect(visiblePanels(tabEls)).toEqual([0]);
     // ArrowLeft wraps => 2
-    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    press(bar, 'ArrowLeft');
     expect(tabs.activeIndex).toBe(2);
     expect(visiblePanels(tabEls)).toEqual([2]);
+  });
+
+  it('arrow keys are cancelled, so the page does not scroll sideways; other keys are not', () => {
+    const { tabs } = createTabs([{ label: 'P' }, { label: 'Q' }]);
+    const bar = $shadow('[role="tablist"]', tabs);
+    expect(press(bar, 'ArrowRight').defaultPrevented).toBe(true);
+    expect(press(bar, 'ArrowLeft').defaultPrevented).toBe(true);
+    expect(press(bar, 'ArrowDown').defaultPrevented).toBe(false); // vertical scroll stays
   });
 
   it('arrow keys move focus to the newly selected tab button, skipping disabled tabs', () => {
@@ -132,11 +140,11 @@ describe('base-tabs', () => {
     buttons[0].focus();
     expect(shadow(tabs).activeElement).toBe(buttons[0]);
 
-    buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    press(buttons[0], 'ArrowRight');
     expect(shadow(tabs).activeElement).toBe(buttons[2]);
     expect(buttons[2].getAttribute('tabindex')).toBe('0');
 
-    buttons[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    press(buttons[2], 'ArrowLeft');
     expect(shadow(tabs).activeElement).toBe(buttons[0]);
   });
 
@@ -146,7 +154,7 @@ describe('base-tabs', () => {
     const first = tabButtons(tabs)[0];
     first.focus();
 
-    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    press(first, 'ArrowRight');
 
     expect(shadow(tabs).activeElement).toBe(tabButtons(tabs)[1]);
   });
@@ -175,7 +183,7 @@ describe('base-tabs', () => {
     const before = tabs.activeIndex;
     const events = collectTabChanges(tabs);
 
-    bar.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    press(bar, key);
 
     expect(tabs.activeIndex).toBe(before);
     expect(events).toEqual([]);
@@ -187,14 +195,13 @@ describe('base-tabs', () => {
       { label: 'Q' },
     ]);
     const bar = $shadow('[role="tablist"]', tabs);
-    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    press(bar, 'ArrowRight');
     const events = collectTabChanges(tabs);
 
-    const press = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-    bar.dispatchEvent(press);
+    const e = press(bar, key);
 
     expect(events).toEqual([{ index: 1, label: 'Q' }]);
-    expect(press.defaultPrevented).toBe(true);
+    expect(e.defaultPrevented).toBe(true);
     const buttons = tabButtons(tabs);
     expect(buttons[1].getAttribute('aria-selected')).toBe('true');
   });

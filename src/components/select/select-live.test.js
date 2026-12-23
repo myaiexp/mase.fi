@@ -2,7 +2,7 @@
 // Edits after <base-select> connects: option attributes and labels, and edits while the menu is open.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getTrigger, getOptions, visibleLabels } from './select-test-helpers.js';
-import { $, nextTask } from '../../dom-test-helpers.js';
+import { $, nextTask, press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -84,14 +84,6 @@ function typeQuery(el, text) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/**
- * @param {HTMLElement} el
- * @param {string} key
- */
-function press(el, key) {
-  getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-}
-
 /** @param {HTMLElement} el */
 const activeLabels = (el) => getOptions(el).filter((o) => o.classList.contains('active')).map((o) => o.dataset.label);
 
@@ -121,13 +113,13 @@ describe('base-select edits while a searchable menu is open', () => {
     const el = createSelect({ searchable: true, options: FRUIT });
     el.open();
     typeQuery(el, 'an');
-    press(el, 'ArrowDown');
+    press(getTrigger(el), 'ArrowDown');
     expect(activeLabels(el)).toEqual(['Cranberry']);
     insertOption(el, 'm', 'Mango', el.firstElementChild);
     await nextTask();
 
     expect(activeLabels(el)).toEqual(['Cranberry']);
-    press(el, 'Enter');
+    press(getTrigger(el), 'Enter');
     expect(el.value).toBe('c');
   });
 
@@ -168,19 +160,19 @@ describe('base-select edits while a plain menu is open', () => {
   it('keeps the highlight on the same option when one lands above it', async () => {
     const el = createSelect({ options: FRUIT });
     el.open();
-    press(el, 'ArrowDown');
+    press(getTrigger(el), 'ArrowDown');
     insertOption(el, 'z', 'Zucchini', el.firstElementChild);
     await nextTask();
 
     expect(activeLabels(el)).toEqual(['Banana']);
-    press(el, 'Enter');
+    press(getTrigger(el), 'Enter');
     expect(el.value).toBe('b');
   });
 
   it('moves the highlight to the last row when the highlighted last option is removed', async () => {
     const el = createSelect({ options: FRUIT });
     el.open();
-    press(el, 'ArrowUp');
+    press(getTrigger(el), 'ArrowUp');
     expect(activeLabels(el)).toEqual(['Cranberry']);
     el.lastElementChild?.remove();
     await nextTask();

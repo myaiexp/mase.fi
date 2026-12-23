@@ -2,6 +2,7 @@
 // <base-select> highlight: where it starts on open, and the menu scrolling to keep it in view
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getMenu, getOptions, getTrigger, insertText, visibleLabels } from './select-test-helpers.js';
+import { press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -11,11 +12,6 @@ afterEach(() => { document.body.innerHTML = ''; });
 
 const ABC = [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana' }, { value: 'c', label: 'Cherry' }];
 
-/** @param {HTMLElement} el @param {string} key */
-function press(el, key) {
-  getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-}
-
 /** @param {HTMLElement} el */
 function activeLabels(el) {
   return getOptions(el).filter((o) => o.classList.contains('active')).map((o) => o.dataset.label);
@@ -24,9 +20,9 @@ function activeLabels(el) {
 describe('base-select highlight on open', () => {
   it('Enter right after a keyboard open keeps the current value', () => {
     const el = createSelect({ value: 'c', options: ABC });
-    press(el, 'ArrowDown');
+    press(getTrigger(el), 'ArrowDown');
     expect(activeLabels(el)).toEqual(['Cherry']);
-    press(el, 'Enter');
+    press(getTrigger(el), 'Enter');
     expect(el.value).toBe('c');
     expect(el.isOpen).toBe(false);
   });
@@ -35,7 +31,7 @@ describe('base-select highlight on open', () => {
     const el = createSelect({ searchable: true, value: 'c', options: ABC });
     getTrigger(el).dispatchEvent(new Event('focus'));
     expect(el.isOpen).toBe(true);
-    press(el, 'Enter');
+    press(getTrigger(el), 'Enter');
     expect(el.value).toBe('c');
     expect(getTrigger(el).value).toBe('Cherry');
   });
@@ -43,7 +39,7 @@ describe('base-select highlight on open', () => {
   it('arrows step from the current option, counting enabled options only', () => {
     const el = createSelect({ value: 'b', options: [{ value: 'x', label: 'X', disabled: true }, ...ABC] });
     el.open();
-    press(el, 'ArrowDown');
+    press(getTrigger(el), 'ArrowDown');
     expect(activeLabels(el)).toEqual(['Cherry']);
   });
 
@@ -67,7 +63,7 @@ describe('base-select highlight on open', () => {
   it('a second open() leaves the highlight where the user moved it', () => {
     const el = createSelect({ value: 'c', options: ABC });
     el.open();
-    press(el, 'ArrowUp');
+    press(getTrigger(el), 'ArrowUp');
     el.open();
     expect(activeLabels(el)).toEqual(['Banana']);
   });
@@ -95,25 +91,25 @@ describe('base-select keeps the highlight in view', () => {
   it('ArrowDown scrolls only once the highlight passes the last visible row', () => {
     const el = tallSelect();
     el.open();
-    for (let i = 0; i < 7; i++) press(el, 'ArrowDown');
+    for (let i = 0; i < 7; i++) press(getTrigger(el), 'ArrowDown');
     expect(getMenu(el).scrollTop).toBe(0);
-    press(el, 'ArrowDown'); // row 8 ends at 225
+    press(getTrigger(el), 'ArrowDown'); // row 8 ends at 225
     expect(getMenu(el).scrollTop).toBe(25);
   });
 
   it('ArrowUp from the first row scrolls to the last, and ArrowDown back to the top', () => {
     const el = tallSelect();
     el.open();
-    press(el, 'ArrowUp');
+    press(getTrigger(el), 'ArrowUp');
     expect(getMenu(el).scrollTop).toBe(20 * ROW - VIEW);
-    press(el, 'ArrowDown');
+    press(getTrigger(el), 'ArrowDown');
     expect(getMenu(el).scrollTop).toBe(0);
   });
 
   it('a letter jump scrolls to its match', () => {
     const el = tallSelect();
     el.open();
-    press(el, 'z');
+    press(getTrigger(el), 'z');
     expect(activeLabels(el)).toEqual(['Zulu']);
     expect(getMenu(el).scrollTop).toBe(16 * ROW - VIEW);
   });

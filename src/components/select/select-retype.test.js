@@ -2,6 +2,7 @@
 // <base-select searchable>: typing into the closed control, and the disabled trigger
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getTrigger, getOptions, insertText, visibleLabels } from './select-test-helpers.js';
+import { press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -14,14 +15,6 @@ const FRUIT = [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana' }];
 /** @param {{ disabled?: boolean, searchable?: boolean }} [spec] */
 function fruitSelect({ disabled = false, searchable = true } = {}) {
   return createSelect({ searchable, disabled, value: 'a', options: FRUIT });
-}
-
-/**
- * @param {HTMLElement} target
- * @param {string} key
- */
-function press(target, key) {
-  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
 }
 
 describe('base-select searchable: typing while closed', () => {

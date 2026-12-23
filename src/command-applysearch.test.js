@@ -4,9 +4,9 @@
 // feed:relayout re-apply. The lower-level applySearch(el, term) unit tests
 // against pretext-laid-out rows live in command-search.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setupDom, setChannels, ch, type, press, feedRow } from './command-test-helpers.js';
+import { setupDom, setChannels, ch, type, feedRow } from './command-test-helpers.js';
 import { appData } from './data-test-helpers.js';
-import { $, byId } from './dom-test-helpers.js';
+import { $, byId, press } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),

@@ -61,14 +61,6 @@ export function entriesAt(iso) {
   return /** @type {Entry[]} */ (/** @type {unknown} */ ([{ date: iso }])); // date-only on purpose
 }
 
-/**
- * @param {EventTarget} el
- * @param {string} key
- */
-export function press(el, key) {
-  el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-}
-
 // jsdom mount helper shared by tests that stage rows in #feed for applySearch.
 /**
  * @param {string} raw

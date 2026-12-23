@@ -1,7 +1,7 @@
-// Typed DOM lookups, geometry, text-width and reduced-motion stubs, a literal-markup
-// assertion, a document-listener tracker and a next-task wait for the test suites: a missing
-// element throws, never returns null. Every lookup takes the selector first and the scope
-// second, like querySelector on a root.
+// Typed DOM lookups, a key press, geometry, text-width and reduced-motion stubs, a
+// literal-markup assertion, a document-listener tracker and a next-task wait for the test
+// suites: a missing element throws, never returns null. Every lookup takes the selector
+// first and the scope second, like querySelector on a root.
 import { expect, vi } from 'vitest';
 
 /**
@@ -67,6 +67,21 @@ export function $shadow(sel, host) {
  */
 export function $$shadow(sel, host) {
   return $$(sel, shadow(host));
+}
+
+/**
+ * Press `key` on `target` as a browser delivers it: bubbling, composed and cancelable.
+ * jsdom performs no default action (no scroll, no text insertion, no focus move), so a
+ * handler that must stop one shows it only through the returned event's `defaultPrevented`.
+ * @param {EventTarget} target
+ * @param {string} key
+ * @param {KeyboardEventInit} [init] modifiers
+ * @returns {KeyboardEvent}
+ */
+export function press(target, key, init = {}) {
+  const e = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...init });
+  target.dispatchEvent(e);
+  return e;
 }
 
 /**

@@ -2,9 +2,9 @@
 // Command input key sequences: leftover slash→help, Tab-complete, global
 // shortcuts, Escape, and autocomplete choose (Enter/click channel navigation).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { setupDom, setChannels, ch, type, press, items, cc } from './command-test-helpers.js';
+import { setupDom, setChannels, ch, type, items, cc } from './command-test-helpers.js';
 import { appData } from './data-test-helpers.js';
-import { $, byId } from './dom-test-helpers.js';
+import { $, byId, press } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),
@@ -46,7 +46,7 @@ afterEach(() => {
 describe('autocomplete choose', () => {
   it('Enter navigates to the top-ranked match and clears the input', () => {
     const el = type('/exp');
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(el, 'Enter');
     expect(channels.navigate).toHaveBeenCalledWith('explorer');
     expect(el.value).toBe('');
   });
@@ -123,6 +123,24 @@ describe('Tab-complete', () => {
   });
 });
 
+// Unprevented, the browser would also move the caret (arrows) or focus (Tab).
+describe('popup keys and the browser default', () => {
+  it.each(['ArrowDown', 'ArrowUp', 'Tab', 'Enter'])('%s is cancelled while the popup is open', (key) => {
+    const el = type('/');
+    expect(press(el, key).defaultPrevented).toBe(true);
+  });
+
+  it('a character typed while the popup is open is not cancelled', () => {
+    expect(press(type('/'), 'e').defaultPrevented).toBe(false);
+  });
+
+  it.each(['ArrowDown', 'ArrowUp', 'Tab', 'Enter'])('%s is left to the browser while the popup is closed', (key) => {
+    const el = type('wander');
+    expect(cc().hidden).toBe(true);
+    expect(press(el, key).defaultPrevented).toBe(false);
+  });
+});
+
 describe('arrow highlight', () => {
   it('ArrowUp from the first row wraps to the last row', () => {
     const el = type('/'); // home, explorer, activity
@@ -136,8 +154,10 @@ describe('arrow highlight', () => {
 });
 
 describe('global shortcuts (window keydown, non-input target)', () => {
+  // The handler writes the character itself; an uncancelled key would type it a second
+  // time into the input it just focused.
   it('"/" focuses the command input in slash mode', () => {
-    press(document.body, '/');
+    expect(press(document.body, '/').defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(input());
     expect(input().value).toBe('/');
     expect(byId('cmd').classList.contains('mode-slash')).toBe(true);
@@ -145,7 +165,7 @@ describe('global shortcuts (window keydown, non-input target)', () => {
   });
 
   it('"?" focuses the command input in help mode', () => {
-    press(document.body, '?');
+    expect(press(document.body, '?').defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(input());
     expect(input().value).toBe('?');
     expect(byId('cmd').classList.contains('mode-help')).toBe(true);
@@ -203,7 +223,7 @@ describe('global shortcuts (window keydown, non-input target)', () => {
   it('does not steal "/" when another input is focused', () => {
     const other = document.createElement('input');
     document.body.appendChild(other);
-    press(other, '/');
+    expect(press(other, '/').defaultPrevented).toBe(false); // it still types there
     expect(input().value).toBe('');
     expect(document.activeElement).not.toBe(input());
   });

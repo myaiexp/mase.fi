@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setupDom, setChannels, ch, type, items, cc } from './command-test-helpers.js';
 import { appData } from './data-test-helpers.js';
-import { $, byId } from './dom-test-helpers.js';
+import { $, byId, press } from './dom-test-helpers.js';
 
 // command-complete.js reads getChannels/chAccent from the registry leaf;
 // command.js only needs navigate from the routing orchestrator. Stub both so
@@ -115,7 +115,7 @@ describe('autocomplete render', () => {
   it('ArrowUp from the first row wraps to the last rendered row, not an unrendered match', () => {
     setChannels(registry, Array.from({ length: 10 }, (_, i) => ch(`chan${i}`)));
     const el = type('/');
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    press(el, 'ArrowUp');
     expect(el.getAttribute('aria-activedescendant')).toBe('cc-opt-7');
     expect(items()[7].classList.contains('selected')).toBe(true);
   });
@@ -123,7 +123,7 @@ describe('autocomplete render', () => {
   it('re-rendering the same query keeps the ArrowDown highlight', () => {
     setChannels(registry, [ch('explorer'), ch('home'), ch('editor')]);
     const el = type('/e'); // all three contain "e"
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(el, 'ArrowDown');
     type('/e');
     expect(el.getAttribute('aria-activedescendant')).toBe('cc-opt-1');
     expect(items()[1].classList.contains('selected')).toBe(true);
@@ -133,7 +133,7 @@ describe('autocomplete render', () => {
     setChannels(registry, [ch('explorer'), ch('home'), ch('editor')]);
     const el = type('/e');
     expect(items()).toHaveLength(3);
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); // → row 2
+    press(el, 'ArrowUp'); // → row 2
     setChannels(registry, [ch('explorer'), ch('home')]);
     type('/e');
     expect(items()).toHaveLength(2);
@@ -172,7 +172,7 @@ describe('combobox ARIA', () => {
 
   it('ArrowDown moves aria-activedescendant and aria-selected to the next option', () => {
     const el = type('/o');
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    press(el, 'ArrowDown');
     expect(input().getAttribute('aria-activedescendant')).toBe('cc-opt-1');
     const opts = options();
     expect(opts[0].getAttribute('aria-selected')).toBe('false');

@@ -3,7 +3,7 @@
 // nested shadow roots and hidden ancestors inside the dialog.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createModal } from './modal-test-helpers.js';
-import { $, $shadow, shadow } from '../../dom-test-helpers.js';
+import { $, $shadow, press, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -29,9 +29,7 @@ function focused() {
  * @param {{ shiftKey?: boolean }} [opts]
  */
 function pressTab({ shiftKey = false } = {}) {
-  const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, composed: true, cancelable: true });
-  /** @type {Element} */ (focused()).dispatchEvent(e);
-  return e.defaultPrevented;
+  return press(/** @type {Element} */ (focused()), 'Tab', { shiftKey }).defaultPrevented;
 }
 
 /** @param {string} html */

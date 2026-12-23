@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createDropdown } from '../dropdown/dropdown-test-helpers.js';
 import { createSelect } from '../select/select-test-helpers.js';
 import { createModal } from '../modal/modal-test-helpers.js';
-import { $ } from '../../dom-test-helpers.js';
+import { $, press } from '../../dom-test-helpers.js';
 /** @import { ContextMenuEl } from '../context-menu/context-menu-test-helpers.js' */
 
 beforeAll(async () => {
@@ -39,15 +39,8 @@ const MENUS = [
   ['context menu', contextMenu],
 ];
 
-/**
- * A press as the browser delivers it: from the focused node up, and cancelable.
- * @param {EventTarget} [target]
- */
-function pressEscape(target = document.body) {
-  const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
-  target.dispatchEvent(e);
-  return e;
-}
+/** @param {EventTarget} [target] the focused node */
+const pressEscape = (target = document.body) => press(target, 'Escape');
 
 describe('a menu open over an open modal', () => {
   it.each(MENUS)('the first Escape closes only the %s, the second closes the modal', (_name, create) => {

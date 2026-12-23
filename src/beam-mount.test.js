@@ -12,6 +12,19 @@ vi.mock('@chenglou/pretext', () => ({
   measureNaturalWidth: (/** @type {unknown} */ prepared) => String(prepared).length * 8,
 }));
 
+// Fake timers drive requestAnimationFrame too (one frame per 16ms) and count
+// a pending frame in getTimerCount.
+const FRAME_MS = 16;
+// The cycle's phase lengths, as beam.js sets them.
+const FIRST_DELAY_MS = 1600;
+const SWEEP_MS = 2400;
+const HOLD_MS = 600;
+const REFORM_MS = 1900;
+const REST_MS = 24000;
+
+const beamOf = (/** @type {HTMLElement} */ host) => /** @type {HTMLElement} */ (host.querySelector('.ascii-beam'));
+const charsOf = (/** @type {HTMLElement} */ host) => [...host.querySelectorAll('.bch')].map((el) => el.textContent).join('');
+
 function makeHost() {
   const el = document.createElement('div');
   el.className = 'ascii';
@@ -96,6 +109,31 @@ describe('mountBeam', () => {
     expect(b.classList.contains('beam-host')).toBe(true);
   });
 
+  // The sweep leaves every glyph blank. Only the reform brings the logo back, so a
+  // cycle that stops after the sweep leaves #home without one.
+  it('a full cycle blanks the logo, reforms it, then rests until the next sweep', () => {
+    stubReducedMotion(false);
+    const host = makeHost();
+    mountBeam(host, 'AB');
+
+    vi.advanceTimersByTime(FIRST_DELAY_MS + SWEEP_MS + 2 * FRAME_MS);
+    expect(charsOf(host)).toBe('  ');
+    expect(vi.getTimerCount()).toBe(1); // the hold before the reform
+
+    // The reform beam itself restores the glyphs; they do not pop in when it ends.
+    vi.advanceTimersByTime(HOLD_MS + REFORM_MS - 10 * FRAME_MS);
+    expect(charsOf(host)).toBe('AB');
+    expect(beamOf(host).style.opacity).not.toBe('0');
+
+    vi.advanceTimersByTime(12 * FRAME_MS);
+    expect(charsOf(host)).toBe('AB');
+    expect(beamOf(host).style.opacity).toBe('0');
+    expect(vi.getTimerCount()).toBe(1); // the rest before the next sweep
+
+    vi.advanceTimersByTime(REST_MS + SWEEP_MS + 2 * FRAME_MS);
+    expect(charsOf(host)).toBe('  '); // the cycle repeats
+  });
+
   it('unmountBeam cancels the loop immediately and restores the host', () => {
     stubReducedMotion(false);
     const host = makeHost();
@@ -118,21 +156,15 @@ describe('mountBeam', () => {
   it('self-cleans on the next scheduled play when the host has been detached', () => {
     // The leak: leaving #home replaces #pinned (detaching ~300 spans) without
     // tearing down the rAF/timeout chain. play() must notice isConnected and
-    // run cleanup so a missed unmountBeam still dies. FIRST_DELAY_MS = 1600.
+    // run cleanup so a missed unmountBeam still dies.
     stubReducedMotion(false);
     const host = makeHost();
     mountBeam(host, 'AB');
     expect(vi.getTimerCount()).toBe(1);
     host.remove();
-    vi.advanceTimersByTime(1600);
+    vi.advanceTimersByTime(FIRST_DELAY_MS);
     expect(vi.getTimerCount()).toBe(0);
   });
-
-  // Fake timers drive requestAnimationFrame too (one frame per 16ms) and count
-  // a pending frame in getTimerCount.
-  const FRAME_MS = 16;
-  const beamOf = (/** @type {HTMLElement} */ host) => /** @type {HTMLElement} */ (host.querySelector('.ascii-beam'));
-  const charsOf = (/** @type {HTMLElement} */ host) => [...host.querySelectorAll('.bch')].map((el) => el.textContent).join('');
 
   it('self-cleans within one frame when the host is detached mid-sweep', () => {
     // play()'s entry check only runs between phases. A host detached while a
@@ -141,7 +173,7 @@ describe('mountBeam', () => {
     stubReducedMotion(false);
     const host = makeHost();
     mountBeam(host, 'AB');
-    vi.advanceTimersByTime(1600 + 3 * FRAME_MS);
+    vi.advanceTimersByTime(FIRST_DELAY_MS + 3 * FRAME_MS);
     expect(beamOf(host).style.opacity).not.toBe('0'); // the sweep is running
     expect(vi.getTimerCount()).toBe(1); // the next frame
 
@@ -171,7 +203,7 @@ describe('mountBeam', () => {
     stubReducedMotion(false);
     const host = makeHost();
     mountBeam(host, 'AB');
-    vi.advanceTimersByTime(1600 + 3 * FRAME_MS);
+    vi.advanceTimersByTime(FIRST_DELAY_MS + 3 * FRAME_MS);
     const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame');
 
     host.click();
