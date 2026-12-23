@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fetchFeedJson, fetchJson, FETCH_TIMEOUT_MS } from './fetch-json.js';
 import { fetchData } from './data.js';
 import { loadArchive } from './data-archive.js';
-import { appData, jsonChunks, stubStreamedFetch } from './data-test-helpers.js';
+import { appData, hungFetch, jsonChunks, stubStreamedFetch } from './data-test-helpers.js';
 
 // Seven gaps of 5s (six chunks, then the close): 35s in total, never 8s of silence.
 const GAP_MS = 5000;
@@ -39,9 +39,7 @@ describe('fetchFeedJson', () => {
   });
 
   it('aborts when no headers arrive within the timeout', async () => {
-    vi.stubGlobal('fetch', vi.fn((/** @type {string} */ _url, /** @type {RequestInit & { signal: AbortSignal }} */ init) => new Promise((_, reject) => {
-      init.signal.addEventListener('abort', () => reject(init.signal.reason));
-    })));
+    vi.stubGlobal('fetch', hungFetch());
     const settled = expect(fetchFeedJson('/x')).rejects.toMatchObject({ name: 'TimeoutError' });
     await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS);
     await settled;

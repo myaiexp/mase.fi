@@ -1,10 +1,9 @@
 // Unit tests for the pure text-fit-layout algorithms: justifyLines, truncate, wrapOptimal.
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { stubTextMeasure } from '../../dom-test-helpers.js';
 
 const DEFAULT_FONT = '13px monospace';
 
-// Canvas mock MUST be installed before pretext initializes.
-// Pretext caches the canvas context as a module-level singleton on first use.
 /** @import { Prepared } from './text-fit-layout.js' */
 /** @type {typeof import('./text-fit-layout.js').justifyLines} */
 let justifyLines;
@@ -15,13 +14,7 @@ let wrapOptimal;
 /** @type {typeof import('@chenglou/pretext').prepareWithSegments} */
 let prepareWithSegments;
 beforeAll(async () => {
-  const mockCtx = {
-    measureText: (/** @type {string} */ text) => ({ width: text.length * 8 }), // 8px per char (monospace sim)
-    font: '',
-  };
-  vi.stubGlobal('OffscreenCanvas', class {
-    getContext() { return mockCtx; }
-  });
+  stubTextMeasure(); // 8px per character
   ({ justifyLines, truncate, wrapOptimal } = await import('./text-fit-layout.js'));
   ({ prepareWithSegments } = await import('@chenglou/pretext'));
 });

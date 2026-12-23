@@ -1,6 +1,7 @@
-// Typed DOM lookups, geometry and reduced-motion stubs, a literal-markup assertion and a
-// document-listener tracker for jsdom tests: a missing element throws, never returns null. Every lookup takes the selector
-// first and the scope second, like querySelector on a root.
+// Typed DOM lookups, geometry, text-width and reduced-motion stubs, a literal-markup
+// assertion, a document-listener tracker and a next-task wait for the test suites: a missing
+// element throws, never returns null. Every lookup takes the selector first and the scope
+// second, like querySelector on a root.
 import { expect, vi } from 'vitest';
 
 /**
@@ -89,6 +90,22 @@ export function unstubRect(el) {
 }
 
 /**
+ * Stub OffscreenCanvas, which jsdom and node lack, so the real pretext library measures
+ * every character as `charWidth` px wide. Call it before the first layout: pretext keeps
+ * the first canvas context it gets for the life of the module.
+ * @param {number} [charWidth]
+ */
+export function stubTextMeasure(charWidth = 8) {
+  const ctx = {
+    measureText: (/** @type {string} */ text) => ({ width: text.length * charWidth }),
+    font: '',
+  };
+  vi.stubGlobal('OffscreenCanvas', class {
+    getContext() { return ctx; }
+  });
+}
+
+/**
  * Stub matchMedia, which jsdom lacks, so prefers-reduced-motion reads as `reduced`.
  * Any other query reports no match, so code asking the wrong one fails its test.
  * Undo with vi.unstubAllGlobals().
@@ -124,7 +141,9 @@ export function trackDocumentListeners() {
 
 /**
  * Resolve in the next task, after every queued microtask and any zero-delay timer
- * set earlier. The overlays attach their outside-click listener that late.
+ * set earlier. Await it for work that lands that late: the outside-click listener an
+ * overlay attaches one task after opening, a MutationObserver or stubbed ResizeObserver
+ * callback, or the continuation of an already settled promise.
  * @returns {Promise<void>}
  */
 export function nextTask() {

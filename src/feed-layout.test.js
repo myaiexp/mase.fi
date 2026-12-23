@@ -5,7 +5,7 @@
 // measureFeedMetrics / relayoutAll are tested in feed-layout-metrics.test.js.
 // @chenglou/pretext/rich-inline is fully mocked so each branch (incl. the
 // regression-prone fallbacks) is driven deterministically without depending on
-// real text measurement.
+// real text measurement; feed-layout-pretext.test.js runs the real library.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Mock the rich-inline subpath the module under test imports. These vi.fn()s let

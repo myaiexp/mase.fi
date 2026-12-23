@@ -20,5 +20,5 @@ The source is plain JS checked as strict TypeScript, tests included (`tsconfig.j
 
 These two files are the only home for such helpers, so neither a suite nor its helper file (`*-test-helpers.js`) redefines one:
 
-- `src/data-test-helpers.js`: the `appData` / `entry` / `project` fixture builders, built on `emptyData` in `src/empty-data.js`, and `stubFetch(payload)` for a fetch that succeeds.
-- `src/dom-test-helpers.js`: DOM lookups that throw on a miss (selector first, scope second), rect stubs, `stubReducedMotion(reduced)` (the only `matchMedia` stub), the document-listener tracker, `nextTask()` (await it before a click that should close an overlay: the outside-click listener attaches one task after open), and the literal-markup assertion.
+- `src/data-test-helpers.js`: the `appData` / `entry` / `project` fixture builders, built on `emptyData` in `src/empty-data.js`, `stubFetch(payload)` for a fetch that succeeds, and `hungFetch()` for one that never answers until its signal aborts.
+- `src/dom-test-helpers.js`: DOM lookups that throw on a miss (selector first, scope second), rect stubs, `stubTextMeasure()` (fixed-width characters for suites that run the real pretext), `stubReducedMotion(reduced)` (the only `matchMedia` stub), the document-listener tracker, `nextTask()` (await it to let an observer callback or a settled promise's continuation run, and before a click that should close an overlay: the outside-click listener attaches one task after open), and the literal-markup assertion.

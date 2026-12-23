@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { start } from './notfound-page.js';
 import { installNotFound, removeNotFound } from './notfound-test-helpers.js';
+import { hungFetch } from './data-test-helpers.js';
 import { $, byId } from './dom-test-helpers.js';
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 
@@ -209,12 +210,10 @@ describe('start() — the matching ladder', () => {
 
   it('a hung projects.json is cut off at 1500ms: the page still renders, with a warning', async () => {
     loc.pathname = '/blgo';
-    fetchMock.mockImplementation((url, opts = {}) => {
-      if (opts.method === 'HEAD') return Promise.resolve({ ok: false, status: 404 });
-      return new Promise((_, reject) => {
-        opts.signal?.addEventListener('abort', () => reject(opts.signal?.reason));
-      });
-    });
+    const hung = hungFetch();
+    fetchMock.mockImplementation((url, opts) => (
+      opts?.method === 'HEAD' ? Promise.resolve({ ok: false, status: 404 }) : hung(url, opts)
+    ));
     const done = start();
     await vi.advanceTimersByTimeAsync(1500);
     await done;

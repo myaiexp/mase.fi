@@ -5,7 +5,7 @@
 // its top-level code runs against that case's boot decision and media query.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appData } from './data-test-helpers.js';
-import { byId, stubReducedMotion } from './dom-test-helpers.js';
+import { byId, nextTask, stubReducedMotion } from './dom-test-helpers.js';
 
 const m = vi.hoisted(() => {
   /** @type {string[]} */
@@ -55,8 +55,6 @@ let resolveData = () => {};
 const app = () => byId('app');
 const boot = () => document.getElementById('boot');
 const initCalls = () => m.order.filter((n) => INIT_ORDER.includes(n));
-// init() awaits the data promise; let its continuation run.
-const settle = () => new Promise((r) => setTimeout(r, 0));
 
 /** Import main.js fresh under one boot decision and reduced-motion setting. */
 /** @param {{ skip: boolean, reduced?: boolean }} opts */
@@ -89,11 +87,11 @@ describe('main.js skip-boot path', () => {
     expect(m.runBoot).not.toHaveBeenCalled();
 
     // Nothing is wired until the data promise settles.
-    await settle();
+    await nextTask();
     expect(initCalls()).toEqual([]);
 
     resolveData();
-    await settle();
+    await nextTask();
     expect(initCalls()).toEqual(INIT_ORDER);
     expect(m.initChannels).toHaveBeenCalledWith(data);
     expect(m.renderChanlist).toHaveBeenCalledWith(data, m.navigate);
@@ -137,15 +135,15 @@ describe('main.js boot path', () => {
     expect(boot()).not.toBeNull();
 
     resolveData();
-    await settle();
+    await nextTask();
     expect(initCalls()).toEqual([]);
 
     window.dispatchEvent(new Event('mase:booted'));
-    await settle();
+    await nextTask();
     expect(initCalls()).toEqual(INIT_ORDER);
 
     window.dispatchEvent(new Event('mase:booted'));
-    await settle();
+    await nextTask();
     expect(initCalls()).toEqual(INIT_ORDER);
   });
 });
@@ -161,10 +159,10 @@ describe('main.js late demos', () => {
     };
     m.fetchData.mockImplementation(() => Promise.resolve(late));
     await loadMain({ skip: true });
-    await settle();
+    await nextTask();
     expect(m.applyLateDemos).not.toHaveBeenCalled();
     resolveDemos(['explorer']);
-    await settle();
+    await nextTask();
     expect(m.applyLateDemos).toHaveBeenCalledWith(['explorer']);
     // Wiring happens after the channel is on screen, not before init.
     expect(m.order.indexOf('applyInitialChannel')).toBeLessThan(m.order.indexOf('applyLateDemos'));

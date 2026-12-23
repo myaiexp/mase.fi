@@ -2,7 +2,7 @@
 // Tests for <base-text-fit>: render modes, the title tooltip, and the connect/disconnect lifecycle.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installTextFitHooks, mountText, resizeObservers } from './text-fit-test-helpers.js';
-import { $, $$, shadow } from '../../dom-test-helpers.js';
+import { $, $$, nextTask, shadow } from '../../dom-test-helpers.js';
 
 installTextFitHooks();
 
@@ -13,7 +13,7 @@ describe('base-text-fit', () => {
     const el = document.createElement('base-text-fit');
     el.textContent = 'Short';
     document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
+    await nextTask();
     // 'Short' = 5 chars * 8px = 40px, container is 200px -> fits
     expect($('#text', shadow(el)).textContent).toBe('Short');
   });
@@ -199,7 +199,7 @@ describe('base-text-fit mode=justify', () => {
     // Use text where middle lines don't perfectly fill 200px (25 chars at 8px/char)
     el.textContent = 'over the lazy dog and then some more words to fill this out well';
     document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
+    await nextTask();
     const spans = $$('.jl', shadow(el));
     expect(spans.length).toBeGreaterThan(1);
     // At least one non-last line should have word-spacing (lines that don't fill maxWidth exactly)
@@ -215,7 +215,7 @@ describe('base-text-fit mode=justify', () => {
     el.setAttribute('lines', '2');
     el.textContent = 'word '.repeat(100);
     document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
+    await nextTask();
     const spans = $$('.jl', shadow(el));
     expect(spans.length).toBe(2);
     expect(spans[1].textContent).toBe(`${FIVE_WORDS}…`);
@@ -227,7 +227,7 @@ describe('base-text-fit mode=justify', () => {
     el.setAttribute('lines', '0');
     el.textContent = 'Short text';
     document.body.appendChild(el);
-    await new Promise(r => setTimeout(r, 0));
+    await nextTask();
     const spans = $$('.jl', shadow(el));
     expect(spans.length).toBe(1);
     // Single line = last line, no word-spacing

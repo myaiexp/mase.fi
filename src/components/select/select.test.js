@@ -245,7 +245,7 @@ describe('base-select', () => {
     o.textContent = 'B';
     el.appendChild(o);
 
-    await new Promise(r => setTimeout(r, 0));
+    await nextTask();
     expect(getOptions(el)).toHaveLength(2);
   });
 

@@ -2,16 +2,11 @@
 // Edits after <base-select> connects: option attributes and labels, and edits while the menu is open.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getTrigger, getOptions, visibleLabels } from './select-test-helpers.js';
-import { $ } from '../../dom-test-helpers.js';
+import { $, nextTask } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
 });
-
-// MutationObserver delivers on a microtask; the child-add suite flushes the same way.
-function flushObserver() {
-  return new Promise((r) => setTimeout(r, 0));
-}
 
 describe('base-select live option edits', () => {
   afterEach(() => { document.body.innerHTML = ''; });
@@ -22,7 +17,7 @@ describe('base-select live option edits', () => {
       { value: 'b', label: 'Beta' },
     ] });
     $('base-option', el).setAttribute('disabled', '');
-    await flushObserver();
+    await nextTask();
 
     getTrigger(el).click();
     const row = getOptions(el)[0];
@@ -36,7 +31,7 @@ describe('base-select live option edits', () => {
   it('commits a value attribute changed after connect', async () => {
     const el = createSelect({ options: [{ value: 'a', label: 'Alpha' }] });
     $('base-option', el).setAttribute('value', 'b');
-    await flushObserver();
+    await nextTask();
 
     getTrigger(el).click();
     getOptions(el)[0].click();
@@ -46,7 +41,7 @@ describe('base-select live option edits', () => {
   it('shows an action button added after connect', async () => {
     const el = createSelect({ options: [{ value: 'a', label: 'Alpha' }] });
     $('base-option', el).setAttribute('action', '');
-    await flushObserver();
+    await nextTask();
 
     const btn = $('.action-btn', getOptions(el)[0]);
     expect(btn).not.toBeNull();
@@ -61,7 +56,7 @@ describe('base-select live option edits', () => {
     const el = createSelect({ value: 'a', options: [{ value: 'a', label: 'Alpha' }] });
     expect(getTrigger(el).textContent).toBe('Alpha');
     $('base-option', el).textContent = 'Beta';
-    await flushObserver();
+    await nextTask();
     expect(getTrigger(el).textContent).toBe('Beta');
   });
 });
@@ -115,7 +110,7 @@ describe('base-select edits while a searchable menu is open', () => {
     typeQuery(el, 'ban');
     insertOption(el, 'd', 'Urban');
     insertOption(el, 'e', 'Elder');
-    await flushObserver();
+    await nextTask();
 
     expect(getTrigger(el).value).toBe('ban');
     expect(visibleLabels(el)).toEqual(['Banana', 'Urban']);
@@ -129,7 +124,7 @@ describe('base-select edits while a searchable menu is open', () => {
     press(el, 'ArrowDown');
     expect(activeLabels(el)).toEqual(['Cranberry']);
     insertOption(el, 'm', 'Mango', el.firstElementChild);
-    await flushObserver();
+    await nextTask();
 
     expect(activeLabels(el)).toEqual(['Cranberry']);
     press(el, 'Enter');
@@ -141,11 +136,11 @@ describe('base-select edits while a searchable menu is open', () => {
     el.open();
     typeQuery(el, 'zu');
     insertOption(el, 'k', 'Kiwi');
-    await flushObserver();
+    await nextTask();
     expect($('.no-matches', el._menu).style.display).toBe('');
 
     insertOption(el, 'z', 'Zucchini');
-    await flushObserver();
+    await nextTask();
     expect($('.no-matches', el._menu).style.display).toBe('none');
     expect(activeLabels(el)).toEqual(['Zucchini']);
   });
@@ -158,7 +153,7 @@ describe('base-select edits while a searchable menu is open', () => {
     el.setAttribute('placeholder', 'Pick one');
     expect(getTrigger(el).value).toBe('ban');
     expect(getTrigger(el).getAttribute('placeholder')).toBe('Pick one');
-    await flushObserver();
+    await nextTask();
     expect(getTrigger(el).value).toBe('ban');
     expect(visibleLabels(el)).toEqual(['Banana']);
 
@@ -175,7 +170,7 @@ describe('base-select edits while a plain menu is open', () => {
     el.open();
     press(el, 'ArrowDown');
     insertOption(el, 'z', 'Zucchini', el.firstElementChild);
-    await flushObserver();
+    await nextTask();
 
     expect(activeLabels(el)).toEqual(['Banana']);
     press(el, 'Enter');
@@ -188,7 +183,7 @@ describe('base-select edits while a plain menu is open', () => {
     press(el, 'ArrowUp');
     expect(activeLabels(el)).toEqual(['Cranberry']);
     el.lastElementChild?.remove();
-    await flushObserver();
+    await nextTask();
     expect(activeLabels(el)).toEqual(['Banana']);
   });
 
@@ -197,7 +192,7 @@ describe('base-select edits while a plain menu is open', () => {
     el.open();
     insertOption(el, 'a', 'Apple');
     insertOption(el, 'b', 'Banana');
-    await flushObserver();
+    await nextTask();
     expect(activeLabels(el)).toEqual(['Apple']);
   });
 });

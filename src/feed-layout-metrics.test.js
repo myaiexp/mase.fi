@@ -12,7 +12,7 @@ vi.mock('@chenglou/pretext/rich-inline', () => ({
 import { prepareRichInline, walkRichInlineLineRanges } from '@chenglou/pretext/rich-inline';
 import { measureFeedMetrics, relayoutAll } from './feed-layout.js';
 import { makeRow, setNormalPath } from './feed-layout-test-helpers.js';
-import { $ } from './dom-test-helpers.js';
+import { $, stubRect } from './dom-test-helpers.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -32,7 +32,7 @@ describe('measureFeedMetrics', () => {
     document.body.appendChild(feed);
 
     const probe = $('.feed-row .msg', feed);
-    probe.getBoundingClientRect = () => /** @type {DOMRect} */ ({ width: 250 }); // only width is read
+    stubRect(probe, { width: 250 });
 
     const m = measureFeedMetrics(feed);
     expect(m).not.toBeNull();
@@ -56,7 +56,7 @@ describe('relayoutAll', () => {
     document.body.appendChild(feed);
 
     const probe = $('.feed-row .msg', feed);
-    probe.getBoundingClientRect = () => /** @type {DOMRect} */ ({ width: 0 }); // only width is read
+    stubRect(probe, { width: 0 });
 
     relayoutAll(feed);
     expect(prepareRichInline).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe('relayoutAll', () => {
     document.body.appendChild(feed);
 
     const probe = $('.feed-row .msg', feed);
-    probe.getBoundingClientRect = () => /** @type {DOMRect} */ ({ width: 300 }); // only width is read
+    stubRect(probe, { width: 300 });
 
     setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
 

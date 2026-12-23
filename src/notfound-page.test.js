@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { effectivePath, startCountdown, probePrefixes } from './notfound-page.js';
 import { installNotFound, removeNotFound, PLAN } from './notfound-test-helpers.js';
+import { hungFetch } from './data-test-helpers.js';
 import { byId, stubReducedMotion } from './dom-test-helpers.js';
 
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
@@ -64,13 +65,10 @@ describe('probePrefixes', () => {
     vi.useFakeTimers();
     /** @type {string[]} */
     const seen = [];
+    const hung = hungFetch();
     fetchMock.mockImplementation((url, opts) => {
       seen.push(String(url));
-      if (url === '/a/b') {
-        return new Promise((_, reject) => {
-          opts?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-        });
-      }
+      if (url === '/a/b') return hung(url, opts);
       return Promise.resolve({ ok: true, status: 200 });
     });
     const pending = probePrefixes('/a/b/c');

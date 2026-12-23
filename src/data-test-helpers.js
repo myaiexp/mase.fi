@@ -1,4 +1,4 @@
-// Shared test fixtures: full AppData, normalized entries and projects, a fetch stub
+// Shared test fixtures: full AppData, normalized entries and projects, fetch stubs
 import { vi } from 'vitest';
 import { emptyData } from './empty-data.js';
 
@@ -44,6 +44,20 @@ export function project(p) {
 /** @param {unknown} payload */
 export function stubFetch(payload) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => payload }));
+}
+
+/**
+ * A fetch that never answers until its signal aborts, then rejects with the abort
+ * reason as a browser does. Without a signal it hangs for good. Returned unstubbed, so
+ * a per-URL mock can hand it only the requests that should hang.
+ */
+export function hungFetch() {
+  return vi.fn((/** @type {string} */ _url, /** @type {RequestInit | undefined} */ init) => (
+    /** @type {Promise<never>} */ (new Promise((_, reject) => {
+      const signal = init?.signal;
+      signal?.addEventListener('abort', () => reject(signal.reason));
+    }))
+  ));
 }
 
 /**

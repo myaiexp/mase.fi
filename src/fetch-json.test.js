@@ -1,11 +1,7 @@
 // Unit tests for the time-boxed fetch primitives: timeout, body-read cap, status check.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fetchWithTimeout, fetchJson } from './fetch-json.js';
-
-// A fetch that never answers until its signal aborts, then rejects like a browser.
-const hungFetch = () => vi.fn((/** @type {string} */ _url, /** @type {RequestInit & { signal: AbortSignal }} */ init) => new Promise((_, reject) => {
-  init.signal.addEventListener('abort', () => reject(init.signal.reason));
-}));
+import { hungFetch } from './data-test-helpers.js';
 
 afterEach(() => {
   vi.useRealTimers();

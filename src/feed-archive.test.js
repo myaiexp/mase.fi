@@ -5,7 +5,7 @@
 // failure paths: feed-archive-failure.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { entry, stubFetch } from './data-test-helpers.js';
-import { stubReducedMotion } from './dom-test-helpers.js';
+import { nextTask, stubReducedMotion } from './dom-test-helpers.js';
 import { installFeedDom, removeFeedStubs, archiveData, lastIo, rows, sentinel, dayHeaders, distinctDays } from './feed-test-helpers.js';
 
 /** @import { AppData } from './types.js' */
@@ -142,7 +142,7 @@ describe('renderFeed archive lazy-load', () => {
     renderFeed('home', data, { immediate: true, navigate: () => {} });
     held[settle]();
     await vi.waitFor(() => expect(data[settledFlag]).toBe(true));
-    await new Promise((r) => setTimeout(r, 0)); // let the feed's own .then run
+    await nextTask(); // let the feed's own .then run
     expect(rows().map((r) => r.dataset['raw'])).toEqual(['home row']);
     expect(document.querySelector('.load-notice')).toBeNull();
   });

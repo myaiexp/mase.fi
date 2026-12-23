@@ -2,6 +2,7 @@
 // Archive lazy-load failure paths in the #activity feed: a failed fetch retires
 // the sentinel, and a throw while revealing archived rows warns once.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { nextTask } from './dom-test-helpers.js';
 import { installFeedDom, removeFeedStubs, archiveData, later, lastIo, rows, sentinel } from './feed-test-helpers.js';
 
 /** @import { AppData } from './types.js' */
@@ -43,7 +44,7 @@ describe('renderFeed when the archive fetch fails', () => {
       expect(data.archiveLoaded).toBe(false);
 
       io.fire(); // a late intersection must not fetch again
-      await new Promise((r) => setTimeout(r, 0));
+      await nextTask();
       expect(fetchMock).toHaveBeenCalledOnce();
     });
   }

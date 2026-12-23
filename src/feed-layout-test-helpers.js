@@ -1,4 +1,4 @@
-// Row and pretext-mock builders shared by the feed-layout tests (the test files vi.mock the module)
+// Row builder for the feed-layout tests, and a pretext-mock driver for the ones that vi.mock the module
 import { vi } from 'vitest';
 import { prepareRichInline, walkRichInlineLineRanges, materializeRichInlineLineRange } from '@chenglou/pretext/rich-inline';
 

@@ -27,9 +27,6 @@ function item(value) {
   return i;
 }
 
-// The observer callback is a microtask; a macrotask boundary guarantees it ran.
-const flushObserver = () => new Promise((r) => setTimeout(r, 0));
-
 describe('base-dropdown lifecycle', () => {
   afterEach(() => {
     document.body.innerHTML = '';
@@ -42,7 +39,7 @@ describe('base-dropdown lifecycle', () => {
 
     const late = item('late');
     el.appendChild(late);
-    await flushObserver();
+    await nextTask();
 
     /** @type {string[]} */
     const received = [];
@@ -60,7 +57,7 @@ describe('base-dropdown lifecycle', () => {
 
     const trigger = button('Open');
     el.appendChild(trigger);
-    await flushObserver();
+    await nextTask();
 
     trigger.click();
     expect(el.isOpen).toBe(true);
@@ -74,7 +71,7 @@ describe('base-dropdown lifecycle', () => {
 
     const newTrigger = button('New');
     oldTrigger.replaceWith(newTrigger);
-    await flushObserver();
+    await nextTask();
 
     // Detached, the old trigger still receives its own click — a leftover listener
     // would toggle the menu open.
@@ -134,7 +131,7 @@ describe('base-dropdown lifecycle', () => {
 
     const late = item('late');
     el.appendChild(late);
-    await flushObserver();
+    await nextTask();
 
     /** @type {string[]} */
     const received = [];

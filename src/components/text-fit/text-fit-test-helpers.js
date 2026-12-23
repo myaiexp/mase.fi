@@ -1,6 +1,6 @@
-// Shared canvas and ResizeObserver mocks and the mount helper for the <base-text-fit> test files
+// Text-width stub, ResizeObserver mock and the mount helper for the <base-text-fit> test files
 import { beforeAll, vi } from 'vitest';
-import { $, shadow } from '../../dom-test-helpers.js';
+import { $, nextTask, shadow, stubTextMeasure } from '../../dom-test-helpers.js';
 
 // Every ResizeObserver the component constructs, so lifecycle tests can assert
 // on the exact instance it disconnects.
@@ -9,17 +9,8 @@ export const resizeObservers = [];
 
 /** Registers the mocks, then imports the component; call at the top level of a test file. */
 export function installTextFitHooks() {
-  // Canvas mock MUST be installed before pretext initializes.
-  // Pretext caches the canvas context as a module-level singleton on first use.
   beforeAll(async () => {
-    const mockCtx = {
-      measureText: (/** @type {string} */ text) => ({ width: text.length * 8 }), // 8px per char (monospace sim)
-      font: '',
-    };
-    vi.stubGlobal('OffscreenCanvas', class {
-      getContext() { return mockCtx; }
-    });
-    HTMLCanvasElement.prototype.getContext = /** @type {HTMLCanvasElement['getContext']} */ (/** @type {unknown} */ (() => mockCtx));
+    stubTextMeasure(); // 8px per character
 
     // Mock ResizeObserver (not available in jsdom)
     vi.stubGlobal('ResizeObserver', class {
@@ -48,6 +39,6 @@ export async function mountText(text, attrs = {}) {
   for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
   el.textContent = text;
   document.body.appendChild(el);
-  await new Promise(r => setTimeout(r, 0));
+  await nextTask();
   return { el, textEl: $('#text', shadow(el)) };
 }
