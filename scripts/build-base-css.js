@@ -9,7 +9,7 @@
 // dropped here, so the published bytes are the sheet's own and an unchanged design
 // system keeps the same hash (the pins only break when the CSS itself changes).
 import process from 'node:process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,7 +46,10 @@ export function inlineBaseCss(indexPath) {
 }
 
 // CLI: node scripts/build-base-css.js <out-path>
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Node resolves symlinks in import.meta.url but not in argv[1]; compared raw, a run
+// through a symlinked path would exit 0 without writing the sheet.
+const entry = process.argv[1];
+if (entry && existsSync(entry) && fileURLToPath(import.meta.url) === realpathSync(entry)) {
   const outPath = process.argv[2];
   if (!outPath) {
     console.error('usage: node scripts/build-base-css.js <out-path>');

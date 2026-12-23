@@ -3,7 +3,7 @@
 import process from 'node:process';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, statSync, symlinkSync, lstatSync } from 'node:fs';
+import { readFileSync, writeFileSync, statSync, symlinkSync, lstatSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
 
@@ -34,6 +34,17 @@ describe('ensure_updates_lock — O_NOFOLLOW, no truncate', () => {
     expect(r.status).toBe(0);
     expect(lstatSync(lock).isSymbolicLink()).toBe(false);
     expect(statSync(lock).mode & 0o777).toBe(0o600);
+  });
+
+  // Anyone who can open the lock for reading can flock it and stall every writer.
+  it('tightens an existing group/world-readable lock to 0600, contents kept', () => {
+    const lock = join(dir, 'updates.json.lock');
+    writeFileSync(lock, 'sentinel-bytes');
+    chmodSync(lock, 0o644);
+    const r = ensureLock(lock);
+    expect(r.status).toBe(0);
+    expect(statSync(lock).mode & 0o777).toBe(0o600);
+    expect(readFileSync(lock, 'utf8')).toBe('sentinel-bytes');
   });
 
   it('refuses a symlink and leaves the victim file intact', () => {

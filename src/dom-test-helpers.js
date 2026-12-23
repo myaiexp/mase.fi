@@ -103,15 +103,20 @@ export function stubReducedMotion(reduced) {
 
 /**
  * Record document listeners from now on. `live()` names the event types added
- * since and not removed again; `restore()` puts the real methods back.
+ * since and not removed again; `restore()` puts the real methods back. A removal
+ * counts only with the capture flag the listener was added with, as in the DOM.
  * @returns {{ live: () => string[], restore: () => void }}
  */
 export function trackDocumentListeners() {
   const add = vi.spyOn(document, 'addEventListener');
   const remove = vi.spyOn(document, 'removeEventListener');
+  /** @param {boolean | EventListenerOptions | undefined} options */
+  const capture = (options) => (typeof options === 'object' ? !!options.capture : !!options);
   return {
     live: () => add.mock.calls
-      .filter(([type, fn]) => !remove.mock.calls.some(([t, f]) => t === type && f === fn))
+      .filter(([type, fn, opts]) => !remove.mock.calls.some(
+        ([t, f, o]) => t === type && f === fn && capture(o) === capture(opts),
+      ))
       .map(([type]) => type),
     restore: () => { add.mockRestore(); remove.mockRestore(); },
   };

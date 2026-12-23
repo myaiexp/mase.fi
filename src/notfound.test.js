@@ -42,11 +42,15 @@ describe('parentPrefixes', () => {
 });
 
 describe('isJunkPath', () => {
-  it('flags scanner patterns and oversized paths', () => {
-    expect(isJunkPath('/wp-admin/setup.php')).toBe(true);
-    expect(isJunkPath('/.env')).toBe(true);
+  // Each path matches exactly one pattern, so losing any one pattern fails a case.
+  it.each(['/wp-admin', '/index.php', '/.env', '/a%2Fb', '/default.asp', '/run.cgi'])('flags %s', (path) => {
+    expect(isJunkPath(path)).toBe(true);
+  });
+  it('flags oversized paths', () => {
     expect(isJunkPath('/x' + 'a'.repeat(130))).toBe(true);
-    expect(isJunkPath('/a%2Fb')).toBe(true);
+  });
+  it.each(['/x.phpx', '/x.environment', '/x.cgis'])('passes %s: an extension matches only as a whole word', (path) => {
+    expect(isJunkPath(path)).toBe(false);
   });
   it('passes ordinary wrong paths', () => {
     expect(isJunkPath('/explorer/operator')).toBe(false);

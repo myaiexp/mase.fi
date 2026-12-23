@@ -2,7 +2,8 @@
 // base-context-menu click, keyboard, close triggers and listener cleanup
 import { describe, it, expect, vi } from 'vitest';
 import { installMenuHooks, createMenu, menuOf, makeZone, makeSampleItems, fireContextMenu } from './context-menu-test-helpers.js';
-import { $shadow, shadow, nextTask } from '../../dom-test-helpers.js';
+import { $shadow, shadow, nextTask, trackDocumentListeners } from '../../dom-test-helpers.js';
+/** @import { MenuItem } from './context-menu.js' */
 
 describe('base-context-menu interaction', () => {
   installMenuHooks();
@@ -165,26 +166,40 @@ describe('base-context-menu interaction', () => {
     expect(cm.isOpen).toBe(false);
   });
 
-  // 24. Another contextmenu event closes the current menu
-  it('another contextmenu event closes the current menu', () => {
+  // 24. A right-click no zone answers closes the current menu. The native menu is
+  // about to open, and a right-click sends no `click` for the outside-click listener.
+  it('a contextmenu event outside every zone closes the current menu', () => {
     const cm = createMenu();
     cm.register('zone', {
       selector: '.zone',
       items: () => [{ label: 'A', action: () => {} }],
     });
 
+    fireContextMenu(makeZone());
+    expect(cm.isOpen).toBe(true);
+
+    const second = fireContextMenu(document.body);
+    expect(cm.isOpen).toBe(false);
+    expect(menuOf(cm).hidden).toBe(true);
+    expect(second.defaultPrevented).toBe(false);
+  });
+
+  it.each([['null', null], ['an empty list', []]])('a contextmenu event whose zone returns %s closes the current menu', (_name, declined) => {
+    const cm = createMenu();
+    /** @type {import('vitest').Mock<() => MenuItem[] | null>} */
+    const items = vi.fn(() => declined);
+    items.mockReturnValueOnce([{ label: 'A', action: () => {} }]);
+    cm.register('zone', { selector: '.zone', items });
     const zone = makeZone();
 
     fireContextMenu(zone);
     expect(cm.isOpen).toBe(true);
 
-    // Fire another contextmenu — should close first and reopen
-    fireContextMenu(zone);
-    expect(cm.isOpen).toBe(true);
-
-    // Verify the menu was rebuilt (close was called internally)
-    const menu = menuOf(cm);
-    expect(menu.querySelectorAll('.item').length).toBe(1);
+    const second = fireContextMenu(zone);
+    expect(items).toHaveBeenCalledTimes(2);
+    expect(cm.isOpen).toBe(false);
+    expect(menuOf(cm).hidden).toBe(true);
+    expect(second.defaultPrevented).toBe(false);
   });
 
   // 25. disconnectedCallback removes document contextmenu listener
@@ -202,19 +217,34 @@ describe('base-context-menu interaction', () => {
     expect(items).not.toHaveBeenCalled();
   });
 
-  // 26. close() removes all document listeners
-  it('close() removes all document listeners', () => {
+  // 26. close() removes what show() added; disconnecting removes the rest
+  it('close() leaves only the connection listeners on document, and disconnect removes those', async () => {
+    const listeners = trackDocumentListeners();
     const cm = createMenu();
+    const connected = ['contextmenu', 'keydown', 'pointerdown'];
+    expect(listeners.live().sort()).toEqual(connected);
+
+    cm.show(100, 100, [{ label: 'A', action: () => {} }]);
+    await nextTask(); // outside-click listener attaches in the next task
+    expect(listeners.live().sort()).toEqual(['click', 'contextmenu', 'keydown', 'keydown', 'keydown', 'pointerdown']);
+
+    cm.close();
+    expect(listeners.live().sort()).toEqual(connected);
+
+    cm.remove();
+    expect(listeners.live()).toEqual([]);
+  });
+
+  // A leaked window listener would only close a closed menu again, which isOpen
+  // cannot show, so this counts the calls.
+  it.each(['scroll', 'blur'])('window %s after close() no longer reaches the menu', (type) => {
+    const cm = createMenu();
+    const close = vi.spyOn(cm, 'close');
     cm.show(100, 100, [{ label: 'A', action: () => {} }]);
     cm.close();
+    close.mockClear();
 
-    // Escape should not cause errors or re-close
-    expect(cm.isOpen).toBe(false);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(cm.isOpen).toBe(false);
-
-    // Scroll should not cause errors
-    window.dispatchEvent(new Event('scroll'));
-    expect(cm.isOpen).toBe(false);
+    window.dispatchEvent(new Event(type));
+    expect(close).not.toHaveBeenCalled();
   });
 });
