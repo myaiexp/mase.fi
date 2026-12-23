@@ -121,8 +121,15 @@ describe('fuzzyCandidates', () => {
     // A different path that merely shares the segment still matches.
     expect(hrefs('/Games')).toContain('/games');
   });
-  it('caps at three candidates', () => {
-    expect(fuzzyCandidates('/games', routes).length).toBeLessThanOrEqual(3);
+  it('keeps the three closest of four matches, closest first', () => {
+    // Distances 4, 3, 2, 1 from the typed path, all within its cap of 4. Farthest
+    // first, so keeping the first three in route order would keep the wrong ones.
+    const slugs = ['abcdwxyz', 'abcdexyz', 'abcdefyz', 'abcdefgz'];
+    const near = buildRoutes({ projects: slugs.map((slug) => ({ slug, url: `https://mase.fi/${slug}` })) });
+    const hits = (/** @type {typeof near} */ rs) => fuzzyCandidates('/abcdefgh', rs).map((c) => [c.route.href, c.distance]);
+    // The farthest one does match on its own, so only the cap can drop it below.
+    expect(hits(near.slice(0, 1))).toEqual([['/abcdwxyz', 4]]);
+    expect(hits(near)).toEqual([['/abcdefgz', 1], ['/abcdefyz', 2], ['/abcdexyz', 3]]);
   });
 });
 
