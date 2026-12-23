@@ -136,7 +136,9 @@ export function justifyLines(prepared, maxWidth, maxLines) {
     } else if (isLast) {
       result.push({ text });
     } else {
-      const spaceCount = (text.match(/ /g) || []).length;
+      // The space the line broke at is still in `text`, but it collapses when
+      // painted and `width` excludes it, so it takes no share of the slack.
+      const spaceCount = (text.trimEnd().match(/ /g) || []).length;
       if (spaceCount > 0 && naturalWidth < maxWidth) {
         result.push({ text, wordSpacing: (maxWidth - naturalWidth) / spaceCount });
       } else {

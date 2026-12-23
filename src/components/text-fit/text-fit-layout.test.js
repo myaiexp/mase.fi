@@ -33,28 +33,26 @@ describe('justifyLines', () => {
     expect(result).toEqual([]);
   });
 
-  it('returns lines with wordSpacing for non-last lines', () => {
+  it('stretches every non-last line to exactly maxWidth', () => {
     const result = justifyLines(prep('one two three four five six seven eight nine ten eleven twelve'), 200, 0);
     expect(result.length).toBeGreaterThan(1);
-    // First line should have wordSpacing
-    if (result.length > 1) {
-      expect(result[0].wordSpacing).toBeDefined();
-      expect(result[0].wordSpacing).toBeGreaterThan(0);
+    // 'one two three four five': 184px of ink, 4 gaps, 16px of slack.
+    expect(result[0].wordSpacing).toBe(4);
+    for (const { text, wordSpacing } of result.slice(0, -1)) {
+      // The space the line broke at collapses when painted, so it neither
+      // takes up width nor stretches.
+      const painted = text.trimEnd();
+      const gaps = painted.split(' ').length - 1;
+      expect(painted.length * 8 + gaps * (wordSpacing ?? 0)).toBeCloseTo(200);
     }
-    // Last line should NOT have wordSpacing
     expect(result[result.length - 1].wordSpacing).toBeUndefined();
   });
 
-  it('handles single-word lines without wordSpacing', () => {
-    // A line with just one word has no spaces to distribute
-    const result = justifyLines(prep('Supercalifragilisticexpialidocious is a long word'), 200, 0);
-    // Any line with 0 spaces should not have wordSpacing
-    for (const line of result) {
-      const spaceCount = (line.text.match(/ /g) || []).length;
-      if (spaceCount === 0) {
-        expect(line.wordSpacing).toBeUndefined();
-      }
-    }
+  it('leaves a single-word line that falls short of maxWidth unstretched', () => {
+    // 16 characters are 128px of 200px, and the two words do not fit together.
+    const result = justifyLines(prep(`${'a'.repeat(16)} ${'b'.repeat(16)}`), 200, 0);
+    expect(result).toHaveLength(2);
+    expect(result[0].wordSpacing).toBeUndefined();
   });
 });
 

@@ -12,9 +12,9 @@ afterEach(() => {
 });
 
 describe('fetchData project heat + recency', () => {
-  // Monday 15 Jun 2026 12:00 UTC. cutoff = this instant minus 30*86400000 =
-  // 16 May 2026 12:00 UTC. Entries on/after that instant count toward heat;
-  // older ones still set lastActivity (and therefore sort).
+  // Monday 15 Jun 2026 12:00 UTC is 15:00 in Helsinki, the zone entry stamps
+  // are written in, so the cutoff is 2026-05-16T15:00 as a stamp. Entries at or
+  // after it count toward heat; older ones still set lastActivity (and sort).
   const NOW = new Date('2026-06-15T12:00:00.000Z');
   const IN = '2026-06-10T12:00';       // 5d before NOW — inside the window
   const OUT = '2026-05-01T12:00';      // 45d before NOW — outside
@@ -52,6 +52,22 @@ describe('fetchData project heat + recency', () => {
     expect(cold.heat).toBe(0);
     // Recency still records the out-of-window entry — heat and sort are separate.
     expect(cold.lastActivity).toBeGreaterThan(0);
+  });
+
+  it('puts the cutoff exactly 30 days back on the Helsinki clock the stamps use', async () => {
+    const data = await load(
+      [
+        { name: 'Edge', channel: 'edge' },
+        { name: 'Past', channel: 'past' },
+      ],
+      [
+        { category: 'log', project: 'edge', date: '2026-05-16T15:00', text: 'at the cutoff' },
+        { category: 'log', project: 'past', date: '2026-05-16T14:59', text: 'a minute older' },
+      ],
+    );
+    const { edge, past } = byChannel(data.projects);
+    expect(edge.heat).toBe(1);
+    expect(past.heat).toBe(0);
   });
 
   it('a feature row for an unshown project never renders, so it never sets the heat ceiling', async () => {

@@ -12,7 +12,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { playSwitchTransition } from './transition.js';
 import { stubReducedMotion } from './dom-test-helpers.js';
 
-// jsdom returns '' for animationDuration, so durMs falls back to 420 (see
+// jsdom returns '' for animationDuration, so unless a test stubs
+// getComputedStyle, durMs falls back to 420 (see
 // transition.js: parseFloat('') * 1000 || 420). The mid-sweep swap fires at
 // 420 * 0.33 ≈ 138.6ms; the safety net fires at 420 + 200 = 620ms. These
 // constants pin the timing the tests advance fake timers through.
@@ -90,6 +91,39 @@ describe('playSwitchTransition — normal animated path', () => {
     expect(overlay.children.length).toBe(0);
     // ...and the cleanup path did not re-invoke onMid.
     expect(onMid).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('playSwitchTransition — values read from the rendered overlay', () => {
+  it('times the swap and the safety cleanup from the computed animation duration', () => {
+    stubReducedMotion(false);
+    vi.stubGlobal('getComputedStyle', () => ({ animationDuration: '1s' }));
+    const overlay = mountOverlay();
+    const onMid = vi.fn();
+
+    playSwitchTransition(onMid);
+
+    vi.advanceTimersByTime(329);
+    expect(onMid).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2); // 331ms, past a third of 1s
+    expect(onMid).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(868); // 1199ms, long past the fallback's 620ms
+    expect(overlay.classList.contains('active')).toBe(true);
+    vi.advanceTimersByTime(1); // 1200ms = 1s + 200ms
+    expect(overlay.classList.contains('active')).toBe(false);
+    expect(overlay.children.length).toBe(0);
+  });
+
+  it('sweeps 40px past the bottom of the overlay', () => {
+    stubReducedMotion(false);
+    const overlay = mountOverlay();
+    Object.defineProperty(overlay, 'clientHeight', { value: 600 });
+
+    playSwitchTransition(vi.fn());
+
+    const scan = /** @type {HTMLElement} */ (overlay.querySelector('.scan'));
+    expect(scan.style.getPropertyValue('--scan-to')).toBe('640px');
   });
 });
 

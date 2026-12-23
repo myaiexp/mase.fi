@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // renderFeed tests: newest-WINDOW_SIZE windowing and scroll-up lazy reveal (with
-// day-separator seam dedup), proj-pill chip navigation, layout-before-scroll-
-// compensation ordering. Switch-time jitter lives in feed-jitter.test.js. jsdom has no
-// IntersectionObserver/ResizeObserver and no layout, so the observers are stubbed
-// (feed-test-helpers.js; the IO stub is hand-fired to simulate scroll-up). Archive
-// lazy-load lives in feed-archive*.test.js.
+// day-separator seam dedup), proj-pill chip navigation, opening scrolled to the
+// newest row, layout before every scroll write. Switch-time jitter lives in
+// feed-jitter.test.js. jsdom has no IntersectionObserver/ResizeObserver and no
+// layout, so the observers are stubbed (feed-test-helpers.js; the IO stub is
+// hand-fired to simulate scroll-up). Archive lazy-load lives in feed-archive*.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   installFeedDom, removeFeedStubs, makeData, lastIo, distinctDays, rows, dayHeaders, sentinel,
@@ -160,12 +160,14 @@ describe('renderFeed chip navigation', () => {
   });
 });
 
+// Opening a channel and revealing older rows both set scrollTop from a
+// scrollHeight that is only right once the rows are laid out.
 // jsdom has no layout. scrollHeight stays at BASE until layoutRow runs, then
 // grows by ROW_GROWTH per prepended row — the growth revealOlder must add to
 // scrollTop, and only after those calls. A frozen scrollHeight makes the delta
 // 0, so dropping the addition, doubling it, or reading the pre-layout height
 // still passes an order-only check.
-describe('revealOlder lays out before scroll compensation', () => {
+describe('scroll position follows layout', () => {
   /** @type {string[]} */
   let order;
   /** @type {typeof import('./feed.js').renderFeed} */
@@ -209,6 +211,12 @@ describe('revealOlder lays out before scroll compensation', () => {
 
   afterEach(() => {
     vi.doUnmock('./feed-layout.js');
+  });
+
+  it('opens at the newest row, scrolling only after the rows are laid out', () => {
+    localRender('activity', makeData(450), { immediate: true, navigate: () => {} });
+    expect(scrollTop).toBe(BASE_HEIGHT);
+    expect(order).toEqual(['relayoutAll', 'scroll']);
   });
 
   it('adds exactly the post-layout scrollHeight growth, after layoutRow', () => {
