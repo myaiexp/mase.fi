@@ -136,6 +136,29 @@ describe('compact_updates_json — strip commits + archive old logs (finding #88
     expect(readOut(hotDst).stats?.totalCommits).toBe(3);
   });
 
+  // An object key must be a string: one numeric project used to fail the whole compact,
+  // and with it the purge, which left the private rows public.
+  it('keeps rows whose project is not a string and counts them with the project-less ones', () => {
+    const projects = [undefined, null, 42, false, ['x'], { a: 1 }];
+    /** @param {string} date */
+    const malformed = (date) => projects.map((project, i) => (
+      { date, category: 'log', text: `row ${i}`, ...(project === undefined ? {} : { project }) }));
+    const recent = malformed('2026-08-20');
+    writeFileSync(hotSrc, JSON.stringify({
+      projects: [],
+      entries: [...recent, ...malformed('2026-01-01'), { date: '2026-08-20', category: 'log', project: 'beta', text: 'ok' }],
+    }));
+    writeFileSync(archSrc, JSON.stringify({ entries: [] }));
+    const r = compactViaShell(hotSrc, archSrc, hotDst, archDst, '2026-06-01');
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(readOut(hotDst).entries.slice(0, -1)).toEqual(recent);
+    expect(readOut(archDst).entries).toHaveLength(projects.length);
+    expect(readOut(hotDst).stats).toMatchObject({
+      totalCommits: 13, commitsByProject: { '': 12, beta: 1 }, archivedByProject: { '': 6 },
+    });
+  });
+
   it('keeps every log in the hot file when none are older than the cutoff', () => {
     writeFileSync(hotSrc, JSON.stringify({
       projects: [],
