@@ -24,7 +24,11 @@ export class FakeIntersectionObserver {
   /** @param {Element} el */
   unobserve(el) { this.targets = this.targets.filter(t => t !== el); }
   disconnect() { this.disconnected = true; this.targets = []; }
-  fire() { this.cb([{ isIntersecting: true }]); }
+  /**
+   * Deliver one record. A browser also sends one right after observe(), with
+   * isIntersecting false when the target is out of range: `fire(false)`.
+   */
+  fire(isIntersecting = true) { this.cb([{ isIntersecting }]); }
 }
 export class NoopResizeObserver { observe() {} unobserve() {} disconnect() {} }
 

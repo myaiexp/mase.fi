@@ -55,6 +55,14 @@ describe('renderFeed windowing', () => {
     expect(rows().at(-1)?.dataset.raw).toBe('commit 449'); // newest still anchored at the bottom
   });
 
+  it('reveals nothing when the observer reports the sentinel out of range', () => {
+    renderFeed('activity', makeData(450), { immediate: true, navigate: () => {} });
+    lastIo().fire(false); // the browser's first callback: the feed opens at the bottom
+    expect(rows().length).toBe(200);
+    expect(sentinel()).toBeTruthy();
+    expect(lastIo().targets).toContain(sentinel());
+  });
+
   it('never duplicates a day header at the batch seam', () => {
     const data = makeData(450); // 15 days, 30/day; the 200-boundary splits day 9
     renderFeed('activity', data, { immediate: true, navigate: () => {} });

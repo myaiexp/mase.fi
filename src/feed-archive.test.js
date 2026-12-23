@@ -62,6 +62,14 @@ describe('renderFeed archive lazy-load', () => {
     expect(data.archiveLoaded).toBe(true);
   });
 
+  it('does not fetch the archive while the sentinel is out of range', () => {
+    const { fetchMock } = holdFetch();
+    render(archiveData(80)); // fits one window, so the next step is the fetch
+    lastIo().fire(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentinel()).toBeTruthy();
+  });
+
   // The topic line is written by navigate() from the hot window. Archive rows
   // land later, on the feed, which must not import the router — channels hears
   // feed:archive and recomputes the count. Finding #12603.

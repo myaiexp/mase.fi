@@ -1,6 +1,6 @@
 // Golden-file tests for mase-fi-daily-summary's reply cleaning: clean_lines()'s
-// drop-regexes, the project-prefix strip and truncate_summary(). The regexes only ran through a canned-clean claude stub before this split — this
-// file drives the narration/refusal/preamble paths the bug history cares about.
+// drop-regexes, the project-prefix strip and truncate_summary(), driven through a
+// claude stub. One case per drop rule: mase-fi-daily-summary-clean-rules.test.js.
 // Grouping + summary-branch and fallback/skip/lock-guard suites live in
 // mase-fi-daily-summary.test.js, the ntfy alerts in mase-fi-daily-summary-alerts.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
