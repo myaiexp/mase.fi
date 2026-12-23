@@ -107,6 +107,11 @@ describe('mase-fi-update — refusal paths (no silent corruption)', () => {
     expect(r.stdout).toMatch(/Usage: mase-fi-update <project> <text> \[date\]/);
   });
 
+  it('--help gives private visibility and .embargo as the two reasons for exit 3', () => {
+    const help = update(['--help']).stdout.replace(/\s+/g, ' ');
+    expect(help).toMatch(/private visibility[^:]*\.embargo[^:]*: exit 3/);
+  });
+
   it('refuses a malformed updates.json and leaves it byte-for-byte intact', () => {
     writeFileSync(file, '{ this is not json ');
     const before = readFileSync(file, 'utf8');

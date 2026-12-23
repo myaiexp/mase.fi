@@ -17,21 +17,21 @@ structural, not shadow — see the **elevation** card for the overlay contract.
 |---|---|---|
 | `--bg` | `#09090b` | Page background (AMOLED-true-black) |
 | `--bg-surface` | `#131316` | Sticky headers, topbar, inline cards |
-| `--bg-raised` | `#18181c` | Inputs, buttons, raised cards |
+| `--bg-raised` | `#18181c` | Inputs, buttons, raised cards, popup menus, toasts |
 | `--bg-hover` | `#27272a` | Any hover state — sits **on top of** whatever surface it's over |
 | `--bg-overlay` | `#1f1f24` | Modal body — two steps above `--bg-raised` |
 | `--bg-overlay-rim` | `#26262c` | Modal header/footer — one tick brighter than the body |
 
 ## Borders
 
-1px dividers only — the system has no drop shadows. Overlays escalate to `--border-overlay`
-so they don't bleed into the black.
+1px dividers, not shadows; the one drop shadow is on popup menus (**elevation** card § Menu
+surface). Modals escalate to `--border-overlay` so they don't bleed into the black.
 
 | Token | Value | Role |
 |---|---|---|
-| `--border` | `#27272a` | Default 1px dividers, control borders |
+| `--border` | `#27272a` | Default 1px dividers, control borders, popup-menu perimeter |
 | `--border-hover` | `#3f3f46` | Hover / focus border |
-| `--border-overlay` | `#3f3f46` | Modal / popover perimeter against pure black |
+| `--border-overlay` | `#3f3f46` | Modal perimeter against pure black |
 | `--border-color` | → `--border` | Alias consumed by `base-components.js` — don't redefine |
 
 ## Accent outlines

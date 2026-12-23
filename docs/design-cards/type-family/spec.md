@@ -53,9 +53,9 @@ the browser's weight-fallback algorithm.
 | Weight | Renders from | Role |
 |---|---|---|
 | 400 | wght 400 | Body, prose, meta, timestamps, form/input text |
-| 500 | wght 500 | Labels, badges (`.status`/`.tag`/`.label`), buttons, section + form labels, subtle emphasis |
+| 500 | wght 500 | Labels, badges (`.status`/`.tag`/`.label`), buttons, form labels, subtle emphasis |
 | 600 | wght 600 | Nicks, subheads, active-channel, dense-row emphasis (mase.fi app) |
-| 700 | wght 700 | Headings (`h1`/`h2`/`h3`), `.bold`, hard emphasis |
+| 700 | wght 700 | Headings (`h1`/`h2`/`h3`), `.section-header`, `.bold`, hard emphasis |
 
 ## Features
 

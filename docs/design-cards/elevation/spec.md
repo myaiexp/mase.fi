@@ -1,13 +1,15 @@
 # Elevation
 
 On AMOLED-black bg (`#09090b`), a single-step surface bump is invisible. Elevation is
-**structural** — each layer has a named role, and overlays jump two steps plus a stronger
-rim. No drop shadows: `box-shadow` doesn't render on pure black and isn't the aesthetic.
+**structural** — each layer has a named role, and modals jump two steps plus a stronger
+rim. `box-shadow` is not an elevation tool here: it doesn't render on pure black. The one
+drop shadow in the system is on popup menus (§ Menu surface).
 
 This card owns the **overlay contract** — which surface sits on which rung, the rim
-escalation, and the backdrop scrim. The underlying token *values* are owned by the
-**tokens** card (already on `:root` in `base.css`); the themeability of surfaces is owned
-by the **themes** card. This card codifies how those tokens compose into an overlay.
+escalation, the menu surface, and the backdrop scrim. The underlying token *values* are
+owned by the **tokens** card (already on `:root` in `base.css`); the themeability of
+surfaces is owned by the **themes** card. This card codifies how those tokens compose into
+an overlay.
 
 ## The layers
 
@@ -17,20 +19,21 @@ The five surface tokens + hover all ship on `:root` in `base.css` (tokens card):
 |---|---|---|
 | `--bg` | `#09090b` | Page background (AMOLED-true-black) |
 | `--bg-surface` | `#131316` | Sticky headers, topbar, inline cards |
-| `--bg-raised` | `#18181c` | Inputs, buttons, raised cards |
+| `--bg-raised` | `#18181c` | Inputs, buttons, raised cards, popup menus, toasts |
 | `--bg-hover` | `#27272a` | Any hover state (doesn't replace a surface; sits on top) |
 | `--bg-overlay` | `#1f1f24` | **Modal body** — two steps above `--bg-raised` |
 | `--bg-overlay-rim` | `#26262c` | Modal header/footer — one tick brighter than the body |
 
 ## Border escalation
 
-Overlays get a stronger perimeter so they don't bleed into the black. All three ship on
-`:root` (tokens card):
+Modals get a stronger perimeter so they don't bleed into the black. Popup menus
+keep the default `--border`; a toast's perimeter is its type color at 40%. All three tokens
+ship on `:root` (tokens card):
 
 ```css
---border:          #27272a;   /* default — 1px row dividers */
+--border:          #27272a;   /* default — 1px row dividers, menu perimeter */
 --border-hover:    #3f3f46;   /* hover/focus */
---border-overlay:  #3f3f46;   /* modal/popover perimeter */
+--border-overlay:  #3f3f46;   /* modal perimeter */
 ```
 
 ## Modal contract (shipped in base.css)
@@ -57,6 +60,25 @@ on `--bg-overlay`, perimeter on `--border-overlay`.
 This contract was proven in helm's `web/helm.css` first; this card lifts it into `base.css`
 so **every** project that loads the sheet inherits an overlay-lifted modal, not just helm.
 
+## Menu surface (shipped in base-components.js)
+
+The popup menus of `<base-select>`, `<base-dropdown>` and `<base-context-menu>` share one
+surface, `MENU_SURFACE_CSS` in `src/components/shared/menu-styles.js`. They do not take the
+modal lift:
+
+| Property | Value |
+|---|---|
+| Background | `--bg-raised` |
+| Perimeter | 1px `--border-color` (→ `--border`) |
+| Shadow | `0 4px 12px rgba(0,0,0,0.4)` |
+
+A menu opens over app content with no scrim behind it, so the shadow darkens the rows it
+covers around its edge. Over bare `--bg` the shadow is invisible and the border alone marks
+the edge.
+
+A menu placed inside a `<base-modal>` inherits the three tokens the modal re-points, so
+there it renders on `--bg-overlay` with a `--border-overlay` perimeter.
+
 ## Backdrop
 
 The overlay scrim (`.modal-backdrop`, and the component's `[data-backdrop]`) is a neutral
@@ -79,13 +101,16 @@ Filed as an idea for helm's `themes.css` if Mase wants theme-tracking overlays.
 ## Rules
 
 - **No drop shadows for elevation.** They don't render on pure-black and they're not our
-  aesthetic. `box-shadow` appears nowhere in `base.css`; keep it that way.
+  aesthetic. No rule in `base.css` sets `box-shadow`; keep it that way. The menu surface's
+  shadow is the only exception, and a new popup menu interpolates `MENU_SURFACE_CSS`
+  instead of writing its own.
 - **Elevation is not a ramp.** There are exactly three app-level surfaces (`bg`,
   `bg-surface`, `bg-raised`) plus two overlay surfaces. Don't add intermediates.
 - **Hover is additive**, not a replacement. `--bg-hover` sits on top of whatever the row's
   background is — it's one token, visibly the same in every layer. Don't invent per-surface
   hover tints.
-- **The rim matters.** On pure-black, a raised surface without `--border-overlay` looks like
-  it's floating in a void. Always include the 1px perimeter on overlays.
+- **The rim matters.** On pure-black, a surface with no perimeter bleeds into the void.
+  Every overlay has a 1px one: `--border-overlay` on modals, `--border-color` on menus,
+  the type color at 40% on toasts.
 - **The backdrop is a scrim, not a surface.** Pure-black luminance, theme-independent, never
   tokenized.
