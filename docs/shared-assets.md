@@ -14,9 +14,17 @@ nginx (`$shared_cc` in `conf.d/cache-control-map.conf`) keys on `$status:$arg_v`
 
 ## Consumer rules
 
-- **Link shared assets unversioned.** Never append a `?v=` keyed to your own deploy hash: that pins the asset immutably to a string that never changes when *mase.fi's* content does, so deploys go unseen until the consumer redeploys.
+- **Link shared assets unversioned, unless you pin them.** Never append a `?v=` keyed to your own deploy hash: that pins the asset immutably to a string that never changes when *mase.fi's* content does, so deploys go unseen until the consumer redeploys.
 - **A consumer service worker must not `cacheFirst` them** — that defeats revalidation regardless of the HTTP header.
-- **SRI pins (`integrity="sha384-…"`) need a consumer redeploy on every mase.fi deploy.** A stale pin is not degraded: the browser refuses to load the file at all, silently. The server build runs `helm/scripts/check-sri-pins` after copying to the webroot and alerts "mase.fi: stale SRI pins" with the list of apps holding stale pins (advisory — it never fails the apex publish).
+- **An SRI pin (`integrity="sha384-…"`) goes on the hash-named copy, never on the plain URL** (next section).
+
+## Hash-named copies for SRI pins
+
+The build also writes each file to `/shared/<name>.<first 16 hex of its sha384>.<ext>` (`scripts/build-shared-copies.js`, last step of `pnpm build`) and prints the URL and `integrity` value of both. nginx's `location ^~ /shared/` sends them `immutable` for a year with the CORS header SRI needs.
+
+- **Why the plain URL cannot be pinned:** its bytes change with the design system, while browsers and the Cloudflare edge may each keep serving older bytes under `stale-while-revalidate`. On 2026-12-23 ghost's pin matched the origin and the edge still answered with an earlier build, which the browser refused.
+- **Copies are never deleted.** The server build only adds to the web root's `shared/`, so a mase.fi deploy cannot break an app that pins an older copy. Each distinct build adds about 110 KB.
+- **A pinned app stays on its version until it is re-pinned.** Moving it means replacing both the URL and the `integrity` value and deploying that app. `helm/scripts/check-sri-pins` lists the pins that are behind, with the values to use; the server build prints that list in the deploy output and alerts Mase only when a pinned URL does not deliver the pinned bytes.
 
 ## The `/fonts/` exception
 

@@ -41,7 +41,7 @@ Apps requiring login support `?demo` query param (per-app, not centrally).
 
 - Shared web components from `src/components/`, published as `https://mase.fi/base-components.js`. Build, per-component API and conventions: `docs/base-components.md`
 - **base.css source:** `src/base.css` is an `@import` index of the section partials in `src/base/*.css`; the build inlines them into one byte-stable `dist/base.css` (`scripts/build-base-css.js`). Edit a partial, never the published file. Details: `docs/shared-assets.md` § Source layout
-- **Cross-origin caching:** `base.css`, `base-components.js`, and `/fonts/` are served with a status-gated Cache-Control map (`$shared_cc`), and consumers link the CSS and JS unversioned and never `cacheFirst` them. Contract: `docs/shared-assets.md`
+- **Cross-origin caching:** `base.css`, `base-components.js`, and `/fonts/` are served with a status-gated Cache-Control map (`$shared_cc`), and consumers link the CSS and JS unversioned and never `cacheFirst` them; an SRI-pinned consumer links the hash-named copy under `/shared/` instead. Contract: `docs/shared-assets.md`
 
 ## Deploy
 
