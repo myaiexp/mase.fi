@@ -1,6 +1,7 @@
 // <base-modal> — centered overlay dialog with slots, focus trap, and Escape/backdrop dismiss
 
 import { mountShadow } from '../shared/mount-shadow.js';
+import { claimEscape, pushOverlay, removeOverlay } from '../shared/overlay-stack.js';
 import { modalStyles, modalTemplate } from './modal-styles.js';
 
 const FOCUSABLE_SELECTORS = [
@@ -74,6 +75,7 @@ class BaseModal extends HTMLElement {
     if (this.#open) return;
     this.#open = true;
     this.setAttribute('open', '');
+    pushOverlay(this);
 
     // Bind and register keydown handler
     this.#onKeyDown = (e) => this._handleKeyDown(e);
@@ -94,6 +96,7 @@ class BaseModal extends HTMLElement {
   close() {
     this.#open = false;
     this.removeAttribute('open');
+    removeOverlay(this);
 
     if (this.#onKeyDown) {
       document.removeEventListener('keydown', this.#onKeyDown);
@@ -107,8 +110,10 @@ class BaseModal extends HTMLElement {
   _handleKeyDown(e) {
     if (!this.#open) return;
 
-    if (e.key === 'Escape') {
-      e.preventDefault();
+    // Already cancelled means something inside the dialog used the key: an open
+    // menu, or a widget of the host page. This listener is in the bubble phase so
+    // that such a widget gets its turn first.
+    if (!e.defaultPrevented && claimEscape(e, this)) {
       this.close();
       return;
     }
