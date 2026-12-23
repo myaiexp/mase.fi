@@ -81,6 +81,7 @@ export default defineConfig({
         'src/components/shared/menu-flip.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/shared/menu-nav.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/shared/mount-shadow.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/shared/overlay-stack.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/shared/overlay-utils.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/shared/upgrade-properties.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/shared/shadow-styles.js': { lines: 98, functions: 100, statements: 98, branches: 80 },
