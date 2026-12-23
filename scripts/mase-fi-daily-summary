@@ -67,9 +67,10 @@ on_exit() {
 }
 trap on_exit EXIT
 
+# Not a skip path: a vanished or misconfigured store means a broken feed, so alert.
 if [[ ! -f "$UPDATES_FILE" ]]; then
-    echo "No updates.json found"
-    exit 0
+    echo "No updates.json at $UPDATES_FILE" >&2
+    exit 1
 fi
 
 # Channel list, then drop rows for projects that have gone private. Both are

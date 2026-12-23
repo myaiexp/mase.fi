@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Archive lazy-load in the #activity feed: the sentinel survives while an archive
 // remains, and merged rows land in sorted order, including among rows already
-// shown. Failure paths: feed-archive-failure.test.js.
+// shown, and a fetch that settles after a channel switch touches nothing. Other
+// failure paths: feed-archive-failure.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { entry, stubFetch } from './data-test-helpers.js';
 import { stubReducedMotion } from './dom-test-helpers.js';
@@ -22,6 +23,25 @@ afterEach(removeFeedStubs);
 
 /** @param {AppData} data */
 const render = (data) => renderFeed('activity', data, { immediate: true, navigate: () => {} });
+
+// A fetch that stays in flight until the test settles it.
+function holdFetch() {
+  /** @type {(v: unknown) => void} */
+  let resolve = () => {};
+  /** @type {(e: Error) => void} */
+  let reject = () => {};
+  const held = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const fetchMock = vi.fn(() => held);
+  vi.stubGlobal('fetch', fetchMock);
+  return {
+    fetchMock,
+    release: () => resolve({
+      ok: true,
+      json: async () => ({ entries: [{ category: 'log', date: '2026-01-01T10:00', text: 'archived-old' }] }),
+    }),
+    fail: () => reject(new Error('timeout')),
+  };
+}
 
 describe('renderFeed archive lazy-load', () => {
   it('keeps the sentinel when in-memory logs fit but an archive remains', () => {
@@ -90,24 +110,41 @@ describe('renderFeed archive lazy-load', () => {
   });
 
   it('shows archive rows in a render that began while another render was fetching', async () => {
-    /** @type {((v: unknown) => void) | undefined} */
-    let release;
-    const fetchMock = vi.fn(() => new Promise((resolve) => { release = resolve; }));
-    vi.stubGlobal('fetch', fetchMock);
+    const { fetchMock, release } = holdFetch();
     const data = archiveData(80);
     render(data);
     lastIo().fire(); // first render starts the fetch
     render(data); // re-render mid-flight
     lastIo().fire(); // joins the in-flight load
-    release?.({
-      ok: true,
-      json: async () => ({ entries: [{ category: 'log', date: '2026-01-01T10:00', text: 'archived-old' }] }),
-    });
-    await vi.waitFor(() => {
-      expect(rows().some((r) => r.dataset['raw'] === 'archived-old')).toBe(true);
-    });
+    release();
+    await vi.waitFor(() => expect(sentinel()).toBeNull());
+    // Exact list: the first render's result, if applied too, adds a second copy.
+    expect(rows().map((r) => r.dataset['raw'])).toEqual([
+      'archived-old',
+      ...Array.from({ length: 80 }, (_, i) => `commit ${i}`),
+    ]);
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(sentinel()).toBeNull();
+  });
+
+  // The fetch outlives the channel that asked for it; its rows and its failure
+  // notice belong to #activity only.
+  it.each(/** @type {const} */ ([
+    ['arrives', 'release', 'archiveLoaded'],
+    ['fails', 'fail', 'archiveFailed'],
+  ]))('leaves #home alone when the archive %s after a switch away', async (_label, settle, settledFlag) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const held = holdFetch();
+    const data = archiveData(80);
+    data.entries.push(entry('daily', 'home', { date: '2026-06-10T10:00', text: 'home row' }));
+    render(data);
+    lastIo().fire();
+    expect(held.fetchMock).toHaveBeenCalledOnce();
+    renderFeed('home', data, { immediate: true, navigate: () => {} });
+    held[settle]();
+    await vi.waitFor(() => expect(data[settledFlag]).toBe(true));
+    await new Promise((r) => setTimeout(r, 0)); // let the feed's own .then run
+    expect(rows().map((r) => r.dataset['raw'])).toEqual(['home row']);
+    expect(document.querySelector('.load-notice')).toBeNull();
   });
 });
 

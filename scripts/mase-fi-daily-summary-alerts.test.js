@@ -6,7 +6,7 @@
 // unreachable, so every run is hermetic.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
-import { chmodSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, SCRIPTS_DIR, writeClaudeStub, writeHelmStub } from './test-helpers.js';
 
 // Each run spawns the whole script (jq, curl, the compactor, the stubs): ~2s alone on
@@ -202,6 +202,17 @@ describe('mase-fi-daily-summary — hard-abort alert (on_exit)', () => {
     expect(r.status).not.toBe(0);
     expect(curl.pushes()).toMatch(new RegExp(`daily-summary FAILED \\(exit ${r.status}\\)`));
     expect(readFileSync(file, 'utf8')).toBe('{"entries":[1]}');
+  });
+
+  // A vanished or misconfigured store is a broken homepage, not a day with nothing to do.
+  it('pushes the FAILED alert and creates nothing when the store does not exist', () => {
+    const curl = fakeNotify();
+    const before = readdirSync(dir);
+    const r = run(curl.env);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`No updates.json at ${file}`);
+    expect(curl.pushes().match(/^Title: .*$/gm)).toEqual(['Title: mase.fi daily-summary FAILED (exit 1)']);
+    expect(readdirSync(dir).filter((f) => f !== 'notify-calls')).toEqual(before);
   });
 
   it('stays quiet on an intentional skip (exit 0)', () => {

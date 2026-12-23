@@ -70,6 +70,9 @@ compact_updates_json() {
     # "" | split("T") is [], so an undated entry must default back to "" — a
     # null day sorts below every cutoff and would age out even when cutoff is "".
     def entry_day: ((.date // "") | split("T")[0]) // "";
+    # Stats key for a row. Object keys must be strings, so a missing or non-string
+    # project counts under "" instead of failing the compact and the purge.
+    def project_key: if (.project | type) == "string" then .project else "" end;
     def log_key: [(.date // ""), (.project // ""), (.text // .summary // ""), (.category // "")];
 
     . as $root
@@ -93,16 +96,16 @@ compact_updates_json() {
               logLast:  (($all_logs | map(entry_day) | map(select(length > 0)) | max) // null),
               commitsByProject: (
                 $all_logs
-                | group_by(.project // "")
-                | map({key: (.[0].project // ""), value: length})
+                | group_by(project_key)
+                | map({key: (.[0] | project_key), value: length})
                 | from_entries
               ),
               archive: (($arch_entries | length) > 0),
               archivedLogs: ($arch_entries | length),
               archivedByProject: (
                 $arch_entries
-                | group_by(.project // "")
-                | map({key: (.[0].project // ""), value: length})
+                | group_by(project_key)
+                | map({key: (.[0] | project_key), value: length})
                 | from_entries
               )
             }
