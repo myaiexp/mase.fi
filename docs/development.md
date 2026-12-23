@@ -18,7 +18,7 @@ The source is plain JS checked as strict TypeScript, tests included (`tsconfig.j
 
 ## Test helpers
 
-These two files are the only home for such helpers, so a suite helper file (`*-test-helpers.js`) never redefines one:
+These two files are the only home for such helpers, so neither a suite nor its helper file (`*-test-helpers.js`) redefines one:
 
-- `src/data-test-helpers.js`: the `appData` / `entry` / `project` fixture builders, built on `emptyData` in `src/empty-data.js`.
-- `src/dom-test-helpers.js`: DOM lookups that throw on a miss (selector first, scope second), rect stubs, the document-listener tracker, and the literal-markup assertion.
+- `src/data-test-helpers.js`: the `appData` / `entry` / `project` fixture builders, built on `emptyData` in `src/empty-data.js`, and `stubFetch(payload)` for a fetch that succeeds.
+- `src/dom-test-helpers.js`: DOM lookups that throw on a miss (selector first, scope second), rect stubs, `stubReducedMotion(reduced)` (the only `matchMedia` stub), the document-listener tracker, and the literal-markup assertion.

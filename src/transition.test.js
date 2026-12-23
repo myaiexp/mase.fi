@@ -10,6 +10,7 @@
 // it is stubbed; fake timers drive the midpoint + safety setTimeouts.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { playSwitchTransition } from './transition.js';
+import { stubReducedMotion } from './dom-test-helpers.js';
 
 // jsdom returns '' for animationDuration, so durMs falls back to 420 (see
 // transition.js: parseFloat('') * 1000 || 420). Midpoint swap fires at
@@ -17,12 +18,6 @@ import { playSwitchTransition } from './transition.js';
 // constants pin the timing the tests advance fake timers through.
 const MIDPOINT_MS = 140; // just past 138.6
 const SAFETY_MS = 620;
-
-// jsdom does not implement matchMedia; bare matchMedia(...) would ReferenceError.
-/** @param {boolean} matches */
-function stubReducedMotion(matches) {
-  vi.stubGlobal('matchMedia', (/** @type {string} */ query) => ({ matches, media: query }));
-}
 
 // Build the #feed-overlay element the normal (animated) path reads and mutates.
 function mountOverlay() {

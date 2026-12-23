@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // <base-tabs> tests: rendering, selection, keyboard nav, tab-change, ARIA panel wiring
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createTabs, tabButtons, collectTabChanges } from './tabs-test-helpers.js';
+import { createTabs, tabButtons, visiblePanels, collectTabChanges } from './tabs-test-helpers.js';
 import { $$shadow, $shadow, HOSTILE_MARKUP, expectLiteralMarkup, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
@@ -34,36 +34,39 @@ describe('base-tabs', () => {
   });
 
   it('first tab is active by default', () => {
-    const { tabs } = createTabs([
+    const { tabs, tabEls } = createTabs([
       { label: 'One' },
       { label: 'Two' },
     ]);
     expect(tabs.activeIndex).toBe(0);
+    expect(visiblePanels(tabEls)).toEqual([0]);
     const buttons = tabButtons(tabs);
     expect(buttons[0].getAttribute('aria-selected')).toBe('true');
     expect(buttons[1].getAttribute('aria-selected')).toBe('false');
   });
 
   it('clicking tab button switches active panel', () => {
-    const { tabs } = createTabs([
+    const { tabs, tabEls } = createTabs([
       { label: 'First', content: 'Panel 1' },
       { label: 'Second', content: 'Panel 2' },
     ]);
     const buttons = tabButtons(tabs);
     buttons[1].click();
     expect(tabs.activeIndex).toBe(1);
+    expect(visiblePanels(tabEls)).toEqual([1]);
     expect(buttons[1].getAttribute('aria-selected')).toBe('true');
     expect(buttons[0].getAttribute('aria-selected')).toBe('false');
   });
 
   it('selectTab(index) switches programmatically', () => {
-    const { tabs } = createTabs([
+    const { tabs, tabEls } = createTabs([
       { label: 'A' },
       { label: 'B' },
       { label: 'C' },
     ]);
     tabs.selectTab(2);
     expect(tabs.activeIndex).toBe(2);
+    expect(visiblePanels(tabEls)).toEqual([2]);
     const buttons = tabButtons(tabs);
     expect(buttons[2].getAttribute('aria-selected')).toBe('true');
     expect(buttons[0].getAttribute('aria-selected')).toBe('false');
@@ -82,19 +85,20 @@ describe('base-tabs', () => {
   });
 
   it('disabled tab cannot be selected', () => {
-    const { tabs } = createTabs([
+    const { tabs, tabEls } = createTabs([
       { label: 'Enabled' },
       { label: 'Disabled', disabled: true },
     ]);
     tabs.selectTab(1);
     // Should remain on 0
     expect(tabs.activeIndex).toBe(0);
+    expect(visiblePanels(tabEls)).toEqual([0]);
     const buttons = tabButtons(tabs);
     expect(buttons[0].getAttribute('aria-selected')).toBe('true');
   });
 
   it('arrow keys navigate between tabs', () => {
-    const { tabs } = createTabs([
+    const { tabs, tabEls } = createTabs([
       { label: 'P' },
       { label: 'Q' },
       { label: 'R' },
@@ -103,15 +107,19 @@ describe('base-tabs', () => {
     // Start at 0, ArrowRight => 1
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(tabs.activeIndex).toBe(1);
+    expect(visiblePanels(tabEls)).toEqual([1]);
     // ArrowRight => 2
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(tabs.activeIndex).toBe(2);
+    expect(visiblePanels(tabEls)).toEqual([2]);
     // ArrowRight wraps => 0
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(tabs.activeIndex).toBe(0);
+    expect(visiblePanels(tabEls)).toEqual([0]);
     // ArrowLeft wraps => 2
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(tabs.activeIndex).toBe(2);
+    expect(visiblePanels(tabEls)).toEqual([2]);
   });
 
   it('arrow keys move focus to the newly selected tab button, skipping disabled tabs', () => {
@@ -192,12 +200,13 @@ describe('base-tabs', () => {
   });
 
   it('active attribute on base-tab sets initial selection', () => {
-    const { tabs } = createTabs([
+    const { tabs, tabEls } = createTabs([
       { label: 'First' },
       { label: 'Second', active: true },
       { label: 'Third' },
     ]);
     expect(tabs.activeIndex).toBe(1);
+    expect(visiblePanels(tabEls)).toEqual([1]);
     const buttons = tabButtons(tabs);
     expect(buttons[1].getAttribute('aria-selected')).toBe('true');
     expect(buttons[0].getAttribute('aria-selected')).toBe('false');
@@ -211,9 +220,11 @@ describe('base-tabs', () => {
       { label: 'Third' },
     ]);
     expect(tabs.activeIndex).toBe(1);
+    expect(visiblePanels(tabEls)).toEqual([1]);
 
     tabButtons(tabs)[0].click();
     expect(tabs.activeIndex).toBe(0);
+    expect(visiblePanels(tabEls)).toEqual([0]);
 
     // A host app edits an unrelated tab's label — this fires attributeChanged-
     // Callback, which reruns _updateTabs (a full rebuild). The user's selection
@@ -221,6 +232,7 @@ describe('base-tabs', () => {
     tabEls[2].setAttribute('label', 'Third!');
 
     expect(tabs.activeIndex).toBe(0);
+    expect(visiblePanels(tabEls)).toEqual([0]);
     const buttons = tabButtons(tabs);
     expect(buttons[0].getAttribute('aria-selected')).toBe('true');
     expect(buttons[1].getAttribute('aria-selected')).toBe('false');

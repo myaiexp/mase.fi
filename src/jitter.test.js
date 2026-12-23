@@ -9,12 +9,7 @@
 // setTimeouts.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { playJitter, clearJitter } from './jitter.js';
-
-// jsdom does not implement matchMedia; bare matchMedia(...) would ReferenceError.
-/** @param {boolean} matches */
-function stubReducedMotion(matches) {
-  vi.stubGlobal('matchMedia', (/** @type {string} */ query) => ({ matches, media: query }));
-}
+import { stubReducedMotion } from './dom-test-helpers.js';
 
 // Build a feed row with the .msg / .nick children playJitter queries and mutates.
 // dataset.raw is the row's source of truth, as populateRow leaves it in feed.js.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Edits after <base-select> connects: option attributes and labels, and edits while the menu is open.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getTrigger, getOptions } from './select-test-helpers.js';
+import { createSelect, getTrigger, getOptions, visibleLabels } from './select-test-helpers.js';
 import { $ } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
@@ -96,9 +96,6 @@ function typeQuery(el, text) {
 function press(el, key) {
   getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 }
-
-/** @param {HTMLElement} el */
-const visibleLabels = (el) => getOptions(el).filter((o) => o.style.display !== 'none').map((o) => o.dataset.label);
 
 /** @param {HTMLElement} el */
 const activeLabels = (el) => getOptions(el).filter((o) => o.classList.contains('active')).map((o) => o.dataset.label);

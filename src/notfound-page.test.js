@@ -4,8 +4,8 @@
 // notfound-render.test.js; the start() ladder end to end in notfound-start.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { effectivePath, startCountdown, probePrefixes } from './notfound-page.js';
-import { installNotFound, removeNotFound, stubReducedMotion, PLAN } from './notfound-test-helpers.js';
-import { byId } from './dom-test-helpers.js';
+import { installNotFound, removeNotFound, PLAN } from './notfound-test-helpers.js';
+import { byId, stubReducedMotion } from './dom-test-helpers.js';
 
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 

@@ -12,15 +12,15 @@
 // Activity card totals after loadArchive: pinned-archive.test.js
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned, cardHead } from './pinned.js';
-import { appData } from './data-test-helpers.js';
-import { $ } from './dom-test-helpers.js';
+import { appData, entry } from './data-test-helpers.js';
+import { $, stubReducedMotion } from './dom-test-helpers.js';
 import * as beam from './beam.js';
 
 // renderPinned('home', …) calls mountBeam, which probes matchMedia. jsdom doesn't
 // implement matchMedia, and we don't want the animation/pretext path here — so stub it
 // to report reduced-motion. mountBeam then just sets textContent and returns null.
 beforeEach(() => {
-  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+  stubReducedMotion(true);
   for (const id of ['pinned', 'hero-line']) {
     const el = document.createElement('div');
     el.id = id;
@@ -52,11 +52,6 @@ describe('cardHead', () => {
   });
 });
 
-// A normalized entry matching data.js fetchData() output: { channel, category, date, nick, text }.
-function logEntry(extra = {}) {
-  return { channel: 'activity', category: 'log', date: '2026-01-01T08:00', nick: 'git', text: 't', ...extra };
-}
-
 // ---- renderPinned: home --------------------------------------------------
 
 describe('renderPinned — home', () => {
@@ -65,8 +60,8 @@ describe('renderPinned — home', () => {
       stats: {},
       projects: [{ channel: 'explorer' }, { channel: 'porssi' }],
       entries: [
-        logEntry({ date: '2026-01-01T08:00', projectRef: 'explorer' }),
-        logEntry({ date: '2026-03-20T09:00', projectRef: 'porssi' }), // newest → last push
+        entry('log', 'activity', { date: '2026-01-01T08:00', projectRef: 'explorer' }),
+        entry('log', 'activity', { date: '2026-03-20T09:00', projectRef: 'porssi' }), // newest → last push
       ],
     };
     renderPinned('home', appData(data));
@@ -93,10 +88,10 @@ describe('renderPinned — home', () => {
     const since = () => $('.ch-meta:nth-child(3)', pinnedEl()).textContent;
     renderPinned('home', appData({
       stats: { logFirst: '2026-03-05' }, projects: [],
-      entries: [logEntry({ date: '2026-08-01T08:00', projectRef: 'x' })],
+      entries: [entry('log', 'activity', { date: '2026-08-01T08:00', projectRef: 'x' })],
     }));
     expect(since()).toBe('since2026-03');
-    renderPinned('home', appData({ stats: {}, projects: [], entries: [logEntry({ date: '2026-08-01T08:00', projectRef: 'x' })] }));
+    renderPinned('home', appData({ stats: {}, projects: [], entries: [entry('log', 'activity', { date: '2026-08-01T08:00', projectRef: 'x' })] }));
     expect(since()).toBe('since2026-08');
     renderPinned('home', appData({ projects: [], entries: [], stats: {} }));
     expect(since()).toBe('since—');
@@ -106,7 +101,7 @@ describe('renderPinned — home', () => {
     const data = {
       stats: {},
       projects: [{ channel: 'x' }],
-      entries: [logEntry({ date: '2026-05-01T08:00', projectRef: '<script>alert(1)</script>' })],
+      entries: [entry('log', 'activity', { date: '2026-05-01T08:00', projectRef: '<script>alert(1)</script>' })],
     };
     renderPinned('home', appData(data));
     expect(pinnedEl().querySelector('script')).toBeNull();
@@ -121,7 +116,7 @@ describe('renderPinned — home', () => {
     const data = {
       stats: {},
       projects: [],
-      entries: [logEntry({ date: '<s>day</s>T<u/>xy', projectRef: 'x' })],
+      entries: [entry('log', 'activity', { date: '<s>day</s>T<u/>xy', projectRef: 'x' })],
     };
     renderPinned('home', appData(data));
     expect(pinnedEl().querySelector('s')).toBeNull();

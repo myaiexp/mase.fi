@@ -2,7 +2,7 @@
 // Activity card totals after loadArchive fails or succeeds (finding #9436)
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned } from './pinned.js';
-import { appData } from './data-test-helpers.js';
+import { appData, entry, stubFetch } from './data-test-helpers.js';
 import { $ } from './dom-test-helpers.js';
 import { loadArchive } from './data-archive.js';
 
@@ -25,8 +25,8 @@ function hotWindow(archivedLogs) {
   return appData({
     projects: [],
     entries: [
-      { channel: 'activity', category: 'log', date: '2026-08-01T08:00', nick: 'git', text: 'hot log' },
-      { channel: 'home', category: 'daily', date: '2026-08-01T08:00', nick: 'mase', text: 'd' },
+      entry('log', 'activity', { date: '2026-08-01T08:00', text: 'hot log' }),
+      entry('daily', 'home', { date: '2026-08-01T08:00', text: 'd' }),
     ],
     stats: { archivedLogs, logFirst: '2026-01-01', logLast: '2026-08-01' },
     hasArchive: true,
@@ -48,12 +48,7 @@ describe('renderPinned — activity after loadArchive', () => {
   });
 
   it('counts the merged rows, not archivedLogs on top of them, once a load succeeds', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'old log' }],
-      }),
-    }));
+    stubFetch({ entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'old log' }] });
     const data = hotWindow(1);
     await loadArchive(data);
     renderPinned('activity', data);

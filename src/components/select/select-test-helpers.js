@@ -68,3 +68,11 @@ export function getTrigger(el) {
 export function getOptions(el) {
   return [.../** @type {NodeListOf<HTMLElement>} */ (getMenu(el).querySelectorAll('.option'))];
 }
+
+/**
+ * Labels of the options a search query leaves showing.
+ * @param {HTMLElement} el
+ */
+export function visibleLabels(el) {
+  return getOptions(el).filter((o) => o.style.display !== 'none').map((o) => o.dataset.label);
+}

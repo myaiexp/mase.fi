@@ -5,10 +5,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHeroLine } from './pinned.js';
 import { appData } from './data-test-helpers.js';
-import { $ } from './dom-test-helpers.js';
+import { $, stubReducedMotion } from './dom-test-helpers.js';
 
 beforeEach(() => {
-  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+  stubReducedMotion(true);
   for (const id of ['pinned', 'hero-line']) {
     const el = document.createElement('div');
     el.id = id;

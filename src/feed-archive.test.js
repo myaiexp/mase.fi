@@ -3,9 +3,11 @@
 // remains, and merged rows land in sorted order, including among rows already
 // shown. Failure paths: feed-archive-failure.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { entry, stubFetch } from './data-test-helpers.js';
+import { stubReducedMotion } from './dom-test-helpers.js';
 import { installFeedDom, removeFeedStubs, archiveData, lastIo, rows, sentinel, dayHeaders, distinctDays } from './feed-test-helpers.js';
 
-/** @import { AppData, Entry } from './types.js' */
+/** @import { AppData } from './types.js' */
 
 /** @type {typeof import('./feed.js').renderFeed} */
 let renderFeed;
@@ -29,14 +31,7 @@ describe('renderFeed archive lazy-load', () => {
   });
 
   it('fetches the archive when the sentinel exhausts in-memory logs and prepends them', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        entries: [
-          { category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-old' },
-        ],
-      }),
-    }));
+    stubFetch({ entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-old' }] });
     const data = archiveData(250);
     render(data);
     expect(rows().length).toBe(200);
@@ -51,15 +46,8 @@ describe('renderFeed archive lazy-load', () => {
   // land later, on the feed, which must not import the router — channels hears
   // feed:archive and recomputes the count. Finding #12603.
   it('updates the topic count when archived rows appear', async () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true, media: '' }));
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        entries: [
-          { category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-old' },
-        ],
-      }),
-    }));
+    stubReducedMotion(true);
+    stubFetch({ entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-old' }] });
     for (const id of ['pane', 'topic-hash', 'topic-text', 'topic-meta', 'hero-line', 'pinned']) {
       const el = document.createElement('div');
       el.id = id;
@@ -87,10 +75,7 @@ describe('renderFeed archive lazy-load', () => {
   });
 
   it('shows archived rows when the hot window holds no logs at all', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-only' }] }),
-    }));
+    stubFetch({ entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-only' }] });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const data = archiveData(0);
     render(data);
@@ -131,13 +116,10 @@ describe('renderFeed archive lazy-load', () => {
 // that: an unparseable hot date is stored as EPOCH, and an old-dated commit can
 // land in the hot file. Finding #13254.
 describe('renderFeed when archived rows sort among the materialized rows', () => {
-  /** @param {string} date @param {string} text @returns {Entry} */
-  const hotRow = (date, text) => ({ channel: 'activity', category: 'log', date, nick: 'git', text, projectRef: undefined, projectChannel: undefined, seq: 0 });
+  /** @param {string} date @param {string} text */
+  const hotRow = (date, text) => entry('log', 'activity', { date, text });
   /** @param {...[string, string]} rows */
-  const stubArchive = (...rows) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ entries: rows.map(([date, text]) => ({ category: 'log', date, text })) }),
-  }));
+  const stubArchive = (...rows) => stubFetch({ entries: rows.map(([date, text]) => ({ category: 'log', date, text })) });
   // Reveal until the sentinel retires, so every row has had its chance to appear.
   const drain = async () => {
     await vi.waitFor(() => {

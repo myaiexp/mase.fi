@@ -1,5 +1,5 @@
-// Typed DOM lookups, geometry stubs, a literal-markup assertion and a document-listener tracker
-// for jsdom tests: a missing element throws, never returns null. Every lookup takes the selector
+// Typed DOM lookups, geometry and reduced-motion stubs, a literal-markup assertion and a
+// document-listener tracker for jsdom tests: a missing element throws, never returns null. Every lookup takes the selector
 // first and the scope second, like querySelector on a root.
 import { expect, vi } from 'vitest';
 
@@ -86,6 +86,19 @@ export function stubRect(el, rect) {
  */
 export function unstubRect(el) {
   Reflect.deleteProperty(el, 'getBoundingClientRect');
+}
+
+/**
+ * Stub matchMedia, which jsdom lacks, so prefers-reduced-motion reads as `reduced`.
+ * Any other query reports no match, so code asking the wrong one fails its test.
+ * Undo with vi.unstubAllGlobals().
+ * @param {boolean} reduced
+ */
+export function stubReducedMotion(reduced) {
+  vi.stubGlobal('matchMedia', (/** @type {string} */ query) => ({
+    matches: reduced && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+  }));
 }
 
 /**

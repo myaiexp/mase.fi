@@ -1,12 +1,7 @@
 // Shared jsdom harness for the smart-404 DOM-driver tests
 import { vi } from 'vitest';
+import { stubReducedMotion } from './dom-test-helpers.js';
 /** @import { Candidate, Route, Suggestion } from './notfound.js' */
-
-// jsdom has no matchMedia; bare matchMedia(...) would ReferenceError.
-/** @param {boolean} matches */
-export function stubReducedMotion(matches) {
-  vi.stubGlobal('matchMedia', (/** @type {string} */ query) => ({ matches, media: query }));
-}
 
 // A writable location stand-in: replace() is a spy and href writes are recorded
 // instead of navigating, so a test can assert on every redirect sink.

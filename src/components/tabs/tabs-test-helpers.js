@@ -35,6 +35,15 @@ export function tabButtons(tabs) {
 }
 
 /**
+ * Indices of the panels on show: exactly the active one, when #applyActive works.
+ * @param {HTMLElement[]} tabEls
+ * @returns {number[]}
+ */
+export function visiblePanels(tabEls) {
+  return tabEls.flatMap((el, i) => (el.style.display === 'none' ? [] : [i]));
+}
+
+/**
  * Record the `detail` of every `tab-change` event.
  * @param {HTMLElement} tabs
  * @returns {Array<{ index: number, label: string }>}

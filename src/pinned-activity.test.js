@@ -4,15 +4,15 @@
 // shared cardHead/home coverage and jsdom harness note.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned } from './pinned.js';
-import { appData } from './data-test-helpers.js';
-import { $ } from './dom-test-helpers.js';
+import { appData, entry } from './data-test-helpers.js';
+import { $, stubReducedMotion } from './dom-test-helpers.js';
 
 beforeEach(() => {
   // Pin the clock: utcNoonDaysAgo builds fixtures from "now" and the recent-rate
   // window reads "now" again, so a run straddling 00:00 UTC would shift buckets.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-06-27T10:00:00Z'));
-  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+  stubReducedMotion(true);
   for (const id of ['pinned', 'hero-line']) {
     const el = document.createElement('div');
     el.id = id;
@@ -28,20 +28,15 @@ afterEach(() => {
 
 const pinnedEl = () => $('#pinned');
 
-// A normalized entry matching data.js fetchData() output: { channel, category, date, nick, text }.
-function logEntry(extra = {}) {
-  return { channel: 'activity', category: 'log', date: '2026-01-01T08:00', nick: 'git', text: 't', ...extra };
-}
-
 describe('renderPinned — activity', () => {
   it('renders the activity card with the total entry count and a log date range', () => {
     const data = {
       stats: {},
       projects: [],
       entries: [
-        logEntry({ category: 'log', date: '2026-01-01T08:00' }),
-        logEntry({ category: 'log', date: '2026-03-15T08:00' }),
-        { channel: 'home', category: 'daily', date: '2026-02-01T08:00', nick: 'mase', text: 'd' },
+        entry('log', 'activity', { date: '2026-01-01T08:00' }),
+        entry('log', 'activity', { date: '2026-03-15T08:00' }),
+        entry('daily', 'home', { date: '2026-02-01T08:00', text: 'd' }),
       ],
     };
     renderPinned('activity', appData(data));
@@ -56,8 +51,8 @@ describe('renderPinned — activity', () => {
     const data = {
       projects: [],
       entries: [
-        logEntry({ category: 'log', date: '2026-08-01T08:00' }),
-        { channel: 'home', category: 'daily', date: '2026-08-01T08:00', nick: 'mase', text: 'd' },
+        entry('log', 'activity', { date: '2026-08-01T08:00' }),
+        entry('daily', 'home', { date: '2026-08-01T08:00', text: 'd' }),
       ],
       stats: { archivedLogs: 11735, logFirst: '2026-03-05', logLast: '2026-09-02' },
     };
@@ -93,12 +88,12 @@ describe('renderPinned — activity', () => {
       projects: [],
       entries: [
         // 4 commits one recent day + 2 another recent day → 6 / 2 active days = ~3.
-        logEntry({ category: 'log', date: utcNoonDaysAgo(3) }),
-        logEntry({ category: 'log', date: utcNoonDaysAgo(3) }),
-        logEntry({ category: 'log', date: utcNoonDaysAgo(3) }),
-        logEntry({ category: 'log', date: utcNoonDaysAgo(3) }),
-        logEntry({ category: 'log', date: utcNoonDaysAgo(7) }),
-        logEntry({ category: 'log', date: utcNoonDaysAgo(7) }),
+        entry('log', 'activity', { date: utcNoonDaysAgo(3) }),
+        entry('log', 'activity', { date: utcNoonDaysAgo(3) }),
+        entry('log', 'activity', { date: utcNoonDaysAgo(3) }),
+        entry('log', 'activity', { date: utcNoonDaysAgo(3) }),
+        entry('log', 'activity', { date: utcNoonDaysAgo(7) }),
+        entry('log', 'activity', { date: utcNoonDaysAgo(7) }),
       ],
     };
     renderPinned('activity', appData(data));
@@ -110,7 +105,7 @@ describe('renderPinned — activity', () => {
       stats: {},
       projects: [],
       // Older than the 28-day window → no active days → '—', never a stale number.
-      entries: [logEntry({ category: 'log', date: utcNoonDaysAgo(60) })],
+      entries: [entry('log', 'activity', { date: utcNoonDaysAgo(60) })],
     };
     renderPinned('activity', appData(data));
     const html = pinnedEl().innerHTML;
@@ -126,10 +121,10 @@ describe('renderPinned — activity stream art (finding #11019)', () => {
     const data = {
       projects: [],
       entries: [
-        logEntry({ date: '2026-08-01T08:00' }),
-        logEntry({ date: '2026-08-02T08:00' }),
-        { channel: 'explorer', category: 'feature', date: '2026-08-01T08:00', nick: 'explorer', text: 'f' },
-        { channel: 'home', category: 'daily', date: '2026-08-01T08:00', nick: 'mase', text: 'd' },
+        entry('log', 'activity', { date: '2026-08-01T08:00' }),
+        entry('log', 'activity', { date: '2026-08-02T08:00' }),
+        entry('feature', 'explorer', { date: '2026-08-01T08:00', nick: 'explorer', text: 'f' }),
+        entry('daily', 'home', { date: '2026-08-01T08:00', text: 'd' }),
       ],
       stats: { archivedLogs: 11735 },
     };
@@ -139,7 +134,7 @@ describe('renderPinned — activity stream art (finding #11019)', () => {
   });
 
   it('keeps the box borders aligned however wide the counts grow', () => {
-    const data = { projects: [], entries: [logEntry()], stats: { archivedLogs: 123456 } };
+    const data = { projects: [], entries: [entry('log', 'activity')], stats: { archivedLogs: 123456 } };
     renderPinned('activity', appData(data));
     const widths = $('pre.ascii', pinnedEl()).textContent.split('\n').map((l) => [...l].length);
     expect(new Set(widths).size).toBe(1);
@@ -149,7 +144,7 @@ describe('renderPinned — activity stream art (finding #11019)', () => {
     // Deploys prepend logs between nightly compacts, so stats.logLast goes stale.
     const data = {
       projects: [],
-      entries: [logEntry({ date: '2026-09-05T08:00' })],
+      entries: [entry('log', 'activity', { date: '2026-09-05T08:00' })],
       stats: { archivedLogs: 10, logFirst: '2026-03-05', logLast: '2026-09-02' },
     };
     renderPinned('activity', appData(data));

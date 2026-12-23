@@ -3,6 +3,7 @@
 // single-active-beam singleton, detached-host self-cleanup, click-to-replay.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountBeam, unmountBeam } from './beam.js';
+import { stubReducedMotion } from './dom-test-helpers.js';
 
 // Keep measurement off the canvas: mountBeam only needs a positive charWidth
 // to enter the animated path, and jsdom's measureText is not a contract we pin.
@@ -10,12 +11,6 @@ vi.mock('@chenglou/pretext', () => ({
   prepareWithSegments: (/** @type {string} */ text) => text,
   measureNaturalWidth: (/** @type {unknown} */ prepared) => String(prepared).length * 8,
 }));
-
-// jsdom does not implement matchMedia; bare matchMedia(...) would ReferenceError.
-/** @param {boolean} matches */
-function stubReducedMotion(matches) {
-  vi.stubGlobal('matchMedia', (/** @type {string} */ query) => ({ matches, media: query }));
-}
 
 function makeHost() {
   const el = document.createElement('div');

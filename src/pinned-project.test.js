@@ -4,12 +4,12 @@
 // shared cardHead/home coverage and jsdom harness note.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned } from './pinned.js';
-import { appData } from './data-test-helpers.js';
+import { appData, entry } from './data-test-helpers.js';
 /** @import { Entry, Project } from './types.js' */
-import { $ } from './dom-test-helpers.js';
+import { $, stubReducedMotion } from './dom-test-helpers.js';
 
 beforeEach(() => {
-  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+  stubReducedMotion(true);
   for (const id of ['pinned', 'hero-line']) {
     const el = document.createElement('div');
     el.id = id;
@@ -24,11 +24,6 @@ afterEach(() => {
 
 const pinnedEl = () => $('#pinned');
 
-// A normalized entry matching data.js fetchData() output: { channel, category, date, nick, text }.
-function logEntry(extra = {}) {
-  return { channel: 'activity', category: 'log', date: '2026-01-01T08:00', nick: 'git', text: 't', ...extra };
-}
-
 describe('renderPinned — project', () => {
   // demos and stats mirror fetchData's canonical shape (always present).
   /** @param {Partial<Project>} project @param {Partial<Entry>[]} [entries] @param {string[]} [demos] */
@@ -42,9 +37,9 @@ describe('renderPinned — project', () => {
       links: [{ href: 'https://mase.fi/explorer', label: 'mase.fi' }],
     };
     const data = projectData(project, [
-      logEntry({ channel: 'explorer' }),
-      logEntry({ channel: 'explorer' }),
-      logEntry({ channel: 'porssi' }), // different channel — must not be counted
+      entry('log', 'explorer'),
+      entry('log', 'explorer'),
+      entry('log', 'porssi'), // different channel — must not be counted
     ]);
     renderPinned('explorer', data);
     const html = pinnedEl().innerHTML;
@@ -66,7 +61,7 @@ describe('renderPinned — project', () => {
       description: 'desc',
       links: [],
     };
-    const data = projectData(project, [logEntry({ channel: 'explorer' })]);
+    const data = projectData(project, [entry('log', 'explorer')]);
     data.stats = { commitsByProject: { explorer: 42 } };
     renderPinned('explorer', data);
     expect(pinnedEl().innerHTML).toContain('42 commits · heat');

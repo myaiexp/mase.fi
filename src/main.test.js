@@ -5,7 +5,7 @@
 // its top-level code runs against that case's boot decision and media query.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appData } from './data-test-helpers.js';
-import { byId } from './dom-test-helpers.js';
+import { byId, stubReducedMotion } from './dom-test-helpers.js';
 
 const m = vi.hoisted(() => {
   /** @type {string[]} */
@@ -62,10 +62,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 /** @param {{ skip: boolean, reduced?: boolean }} opts */
 async function loadMain({ skip, reduced = false }) {
   m.shouldSkipBoot.mockReturnValue(skip);
-  vi.stubGlobal('matchMedia', vi.fn((/** @type {string} */ q) => ({
-    matches: q === '(prefers-reduced-motion: reduce)' && reduced,
-    media: q,
-  })));
+  stubReducedMotion(reduced);
   vi.resetModules();
   await import('./main.js');
 }
