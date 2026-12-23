@@ -2,21 +2,21 @@
 // Unit tests for playSwitchTransition(onMid) — the channel-switch scanline
 // transition. Covers the prefers-reduced-motion fast-path (onMid fires
 // immediately and synchronously, skipping all DOM/animation work) and the
-// timer-driven normal path: onMid fires once at the midpoint swap, cleanup
-// runs on animationend, and a safety setTimeout guarantees cleanup if
-// animationend never arrives. Critically pins that onMid is never invoked
+// timer-driven normal path: onMid fires once about a third of the way into the
+// sweep, cleanup runs on animationend, and a safety setTimeout guarantees
+// cleanup if animationend never arrives. Critically pins that onMid is never invoked
 // twice — the cleanup path (done) does not call onMid, and the safety timer
 // is cancelled once animationend's done() runs. jsdom has no matchMedia, so
-// it is stubbed; fake timers drive the midpoint + safety setTimeouts.
+// it is stubbed; fake timers drive the mid-sweep + safety setTimeouts.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { playSwitchTransition } from './transition.js';
 import { stubReducedMotion } from './dom-test-helpers.js';
 
 // jsdom returns '' for animationDuration, so durMs falls back to 420 (see
-// transition.js: parseFloat('') * 1000 || 420). Midpoint swap fires at
+// transition.js: parseFloat('') * 1000 || 420). The mid-sweep swap fires at
 // 420 * 0.33 ≈ 138.6ms; the safety net fires at 420 + 200 = 620ms. These
 // constants pin the timing the tests advance fake timers through.
-const MIDPOINT_MS = 140; // just past 138.6
+const MID_SWEEP_MS = 140; // just past 138.6
 const SAFETY_MS = 620;
 
 // Build the #feed-overlay element the normal (animated) path reads and mutates.
@@ -57,7 +57,7 @@ describe('playSwitchTransition — prefers-reduced-motion fast path', () => {
 });
 
 describe('playSwitchTransition — normal animated path', () => {
-  it('defers onMid to the midpoint timer, not synchronously', () => {
+  it('defers onMid to the mid-sweep timer, not synchronously', () => {
     stubReducedMotion(false);
     const overlay = mountOverlay();
     const onMid = vi.fn();
@@ -70,7 +70,7 @@ describe('playSwitchTransition — normal animated path', () => {
     expect(overlay.classList.contains('active')).toBe(true);
     expect(overlay.querySelector('.scan')).not.toBeNull();
 
-    vi.advanceTimersByTime(MIDPOINT_MS);
+    vi.advanceTimersByTime(MID_SWEEP_MS);
     expect(onMid).toHaveBeenCalledTimes(1);
   });
 
@@ -80,7 +80,7 @@ describe('playSwitchTransition — normal animated path', () => {
     const onMid = vi.fn();
 
     playSwitchTransition(onMid);
-    vi.advanceTimersByTime(MIDPOINT_MS);
+    vi.advanceTimersByTime(MID_SWEEP_MS);
 
     const scan = /** @type {HTMLElement} */ (overlay.querySelector('.scan'));
     scan.dispatchEvent(new Event('animationend'));
@@ -102,7 +102,7 @@ describe('playSwitchTransition — safety timeout fallback', () => {
     playSwitchTransition(onMid);
 
     // No animationend is ever dispatched. Advancing past the safety window
-    // fires both the midpoint timer (onMid) and the safety timer (cleanup).
+    // fires both the mid-sweep timer (onMid) and the safety timer (cleanup).
     vi.advanceTimersByTime(SAFETY_MS);
 
     expect(onMid).toHaveBeenCalledTimes(1);
@@ -118,15 +118,15 @@ describe('playSwitchTransition — rapid re-switch cancels the previous run\'s t
     const onMidA = vi.fn();
     const onMidB = vi.fn();
 
-    // First switch: schedules onMidA at the midpoint (~138ms).
+    // First switch: schedules onMidA mid-sweep (~138ms).
     playSwitchTransition(onMidA);
     vi.advanceTimersByTime(50); // partway through — onMidA has not fired yet
     expect(onMidA).not.toHaveBeenCalled();
 
-    // Rapid re-switch before the midpoint: must cancel onMidA's pending swap so
+    // Rapid re-switch before that swap: must cancel onMidA's pending swap so
     // it can't render the now-stale channel A over the freshly-navigated B.
     playSwitchTransition(onMidB);
-    vi.advanceTimersByTime(MIDPOINT_MS);
+    vi.advanceTimersByTime(MID_SWEEP_MS);
 
     // The stale first swap never runs; only the latest channel's onMid fires.
     expect(onMidA).not.toHaveBeenCalled();
@@ -138,7 +138,7 @@ describe('playSwitchTransition — rapid re-switch cancels the previous run\'s t
     const overlay = mountOverlay();
 
     playSwitchTransition(vi.fn());
-    // Past the first midpoint, short of its safety cleanup; animationend never arrives.
+    // Past the first swap, short of its safety cleanup; animationend never arrives.
     vi.advanceTimersByTime(500);
 
     playSwitchTransition(vi.fn());
@@ -164,7 +164,7 @@ describe('playSwitchTransition — animationend + safety timer do not double-fir
     const onMid = vi.fn();
 
     playSwitchTransition(onMid);
-    vi.advanceTimersByTime(MIDPOINT_MS);
+    vi.advanceTimersByTime(MID_SWEEP_MS);
 
     // animationend runs done(), which cancels the pending safety timer.
     const scan = /** @type {HTMLElement} */ (overlay.querySelector('.scan'));

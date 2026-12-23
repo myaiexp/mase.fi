@@ -1,8 +1,7 @@
 // Unit tests for fetchData's project links builder: p.url → links[]. The builder
-// must surface only http(s) links and drop protocol-based XSS vectors
-// (javascript:/data:/vbscript:) that parse cleanly via new URL() but carry no
-// usable host. Scheme-relative / backslash forms (`//host`, `/\host`) throw
-// without a base and must not be kept as-is.
+// keeps http(s) and same-origin relative links. It drops protocol-based XSS
+// vectors (javascript:/data:/vbscript:), which parse cleanly via new URL(), and
+// relative forms that resolve off-origin (`//host`, `/\host`).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fetchData } from './data.js';
 import { stubFetch } from './data-test-helpers.js';

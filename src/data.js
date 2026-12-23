@@ -137,7 +137,7 @@ function aggregateActivity(entries) {
 }
 
 /**
- * Normalize raw projects into the UI shape: synthesize http(s)-only links,
+ * Normalize raw projects into the UI shape: synthesize http(s) or same-origin links,
  * compute 0..1 heat from last-30d counts, and sort most-recently-active first.
  * Pure over (rawProjects, counts, lastActivity).
  * @param {RawProject[]} rawProjects

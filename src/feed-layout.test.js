@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-// Unit tests for the pretext-driven feed-row layout: layoutRow()'s normal
-// (pretext-succeeds) path plus its two fallback branches — zero/negative width
-// (pretext never invoked) and pretext throwing (caught -> renderFallback) — and
-// the measureFeedMetrics / relayoutAll helpers. @chenglou/pretext/rich-inline is
-// fully mocked so each branch (incl. the regression-prone fallbacks) is driven
-// deterministically without depending on real text measurement.
+// Unit tests for layoutRow(): the normal (pretext-succeeds) path, the two
+// fallbacks — zero/negative width (pretext never invoked) and pretext throwing
+// (caught -> renderFallback) — literal markup in row text, and early returns.
+// measureFeedMetrics / relayoutAll are tested in feed-layout-metrics.test.js.
+// @chenglou/pretext/rich-inline is fully mocked so each branch (incl. the
+// regression-prone fallbacks) is driven deterministically without depending on
+// real text measurement.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Mock the rich-inline subpath the module under test imports. These vi.fn()s let
