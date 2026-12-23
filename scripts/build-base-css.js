@@ -3,11 +3,10 @@
 // src/base.css is an ordered @import index of src/base/*.css so the design system can be
 // edited in files under the 300-line cap, while local consumers (the design-card
 // prototypes, helm's design server) still link the one file and let the browser follow
-// the imports. Other apps load https://mase.fi/base.css unversioned, some with an SRI
-// pin, so the published sheet stays one request: every import line is replaced in place
-// by its partial. Each partial opens with a one-line `/* … */` description that is
+// the imports. Other apps load https://mase.fi/base.css, so the published sheet stays one
+// request: every import line is replaced in place by its partial. Each partial opens with a one-line `/* … */` description that is
 // dropped here, so the published bytes are the sheet's own and an unchanged design
-// system keeps the same hash (the pins only break when the CSS itself changes).
+// system publishes an identical file.
 import process from 'node:process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
