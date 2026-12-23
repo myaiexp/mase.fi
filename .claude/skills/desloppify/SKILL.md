@@ -232,53 +232,17 @@ desloppify config show                            # show all config including ex
 desloppify scan --path . --reset-subjective       # reset subjective baseline to 0
 ```
 
-## 4. Fix Tool Issues Upstream
+## 4. Tool Issues
 
-When desloppify itself appears wrong or inconsistent — a bug, a bad detection, a crash, confusing output — **fix it and open a PR**. If you can't confidently fix it, file an issue instead.
-
-### Fix and PR (preferred)
-
-Clone the tool repo to a temp directory, make the fix there, and verify it works against the project you're scanning before pushing.
-
-```bash
-git clone https://github.com/peteromallet/desloppify.git /tmp/desloppify-fix
-cd /tmp/desloppify-fix
-git checkout -b fix/<short-description>
-```
-
-Make your changes, then run the test suite and verify the fix against the original project:
-
-```bash
-python -m pytest desloppify/tests/ -q
-python -m desloppify scan --path <project-root>   # the project you were scanning
-```
-
-Once it looks good, push and open a PR:
-
-```bash
-git add <files> && git commit -m "fix: <what and why>"
-git push -u origin fix/<short-description>
-gh pr create --title "fix: <short description>" --body "$(cat <<'EOF'
-## Problem
-<what went wrong — include the command and output>
-
-## Fix
-<what you changed and why>
-EOF
-)"
-```
-
-Clean up after: `rm -rf /tmp/desloppify-fix`
-
-### File an issue (fallback)
-
-If the fix is unclear or the change needs discussion, open an issue at `https://github.com/peteromallet/desloppify/issues` with a minimal repro: command, path, expected output, actual output.
+When desloppify itself appears wrong or inconsistent — a bug, a bad detection, a crash, confusing output — report it to the user with a minimal repro: command, path, expected output, actual output. Do not clone the upstream repository or run its code to fix it.
 
 ## Prerequisite
 
-`command -v desloppify >/dev/null 2>&1 && echo "desloppify: installed" || echo "NOT INSTALLED — run: uvx --from git+https://github.com/peteromallet/desloppify.git desloppify"`
+`command -v desloppify >/dev/null 2>&1 && echo "desloppify: installed" || echo "NOT INSTALLED — run: uvx --from 'desloppify[full] @ git+https://github.com/peteromallet/desloppify.git@19b9ebebcf449dd7074f30a7bdfdcd327d53cff6' desloppify"`
 
-If `uvx` is not available: `pip install desloppify[full]`
+If `uvx` is not available: `pip install 'desloppify[full]==0.9.14'`
+
+Both name v0.9.14. Keep them pinned: an unpinned install runs whatever upstream holds that day. Move the pin only after reading the diff between the two versions.
 
 <!-- desloppify-end -->
 

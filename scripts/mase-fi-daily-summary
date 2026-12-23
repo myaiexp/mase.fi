@@ -123,7 +123,7 @@ for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
     # Per-project feed embargo (feed_embargo_gate in updates-write.sh). The log writer
     # already refuses an embargoed project, but log rows written before its .embargo file
     # existed are still in today's batch, and a daily entry would republish them. Checked
-    # before the commits go anywhere, the summarizer included.
+    # before the commits go anywhere, the summarizer included, and again before the write.
     gate_rc=0
     feed_embargo_gate "$project" || gate_rc=$?
     if [[ "$gate_rc" -ne 0 ]]; then
@@ -154,25 +154,44 @@ for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
     done <<< "$summaries"
 done
 
-# Prepend the new daily entries. Re-check idempotency inside the lock, per project, so
-# two racing runs can't both post one (with_updates_lock in updates-write.sh).
+# Prepend one project's daily entries ($PUBLISH_PROJECT). Both re-checks run under the
+# lock. Idempotency: two racing runs can't both post the project. Embargo: the summaries
+# above can take minutes, and a project held back since its first check must not be
+# published (feed_embargo_gate in updates-write.sh).
 # `|| return 1` on each jq: with_updates_lock calls this in a `||` list, where set -e is off.
-prepend_dailies() {
-  local fresh="$WORK_DIR/fresh.json" built kept
-  jq --arg date "$TODAY" --slurpfile daily "$ENTRIES" '
-    [.entries[] | select(.category == "daily" and .date == $date) | .project] as $done |
-    $daily[0] | map(select(.project | IN($done[]) | not))
-  ' "$1" > "$fresh" || return 1
-  built=$(jq 'length' "$ENTRIES") || return 1
-  kept=$(jq 'length' "$fresh") || return 1
-  if [[ "$kept" -lt "$built" ]]; then
-    echo "Dropped $((built - kept)) of $built entries: their projects' daily entries appeared during the run"
+prepend_project_dailies() {
+  local fresh="$WORK_DIR/fresh.json" posted count gate_rc=0
+  posted=$(jq --arg date "$TODAY" --arg project "$PUBLISH_PROJECT" '
+    any(.entries[]; .category == "daily" and .date == $date and .project == $project)
+  ' "$1") || return 1
+  if [[ "$posted" == true ]]; then
+    echo "Dropped $PUBLISH_PROJECT: its daily entries appeared during the run"
+    return 2
   fi
-  [[ "$kept" -eq 0 ]] && return 2
+  feed_embargo_gate "$PUBLISH_PROJECT" || gate_rc=$?
+  if [[ "$gate_rc" -ne 0 ]]; then
+    # A file, because this runs in the locked subshell and a counter would be lost.
+    [[ "$gate_rc" -eq 3 ]] || echo unchecked >> "$UNCHECKED_LATE" || return 1
+    return 2
+  fi
+  jq --arg project "$PUBLISH_PROJECT" 'map(select(.project == $project))' "$ENTRIES" > "$fresh" || return 1
+  count=$(jq 'length' "$fresh") || return 1
   jq --slurpfile fresh "$fresh" '.entries = ($fresh[0] + .entries)' "$1" > "$2" || return 1
-  echo "Adding $kept daily summary entries for $TODAY"
+  echo "Adding $count daily summary entries for $PUBLISH_PROJECT on $TODAY"
 }
-with_updates_lock "$UPDATES_FILE" "daily entries not written" prepend_dailies
+
+# One lock hold per project, so other writers wait for at most one embargo check and not
+# for a whole day's. Last project first: each write prepends, so the feed keeps the
+# order of $ENTRIES.
+UNCHECKED_LATE="$WORK_DIR/unchecked-late"
+: > "$UNCHECKED_LATE"
+PUBLISH_LIST="$WORK_DIR/publish.json"
+jq 'map(.project) | unique | reverse' "$ENTRIES" > "$PUBLISH_LIST"
+for i in $(jq -r 'range(length)' "$PUBLISH_LIST"); do
+    PUBLISH_PROJECT=$(jq -r ".[$i]" "$PUBLISH_LIST")
+    with_updates_lock "$UPDATES_FILE" "$PUBLISH_PROJECT: daily entries not written" prepend_project_dailies
+done
+UNCHECKED_COUNT=$((UNCHECKED_COUNT + $(wc -l < "$UNCHECKED_LATE")))
 run_compact
 
 DAILY_COUNT=$(jq --arg date "$TODAY" '[.entries[] | select(.category == "daily" and .date == $date)] | length' "$UPDATES_FILE")

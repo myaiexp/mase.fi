@@ -79,7 +79,8 @@ describe('mase-fi-daily-summary — rerun fills the gaps', () => {
     run({ HELM_BIN });
     expect(dailies()).toHaveLength(2);
     expect(summaries()).toEqual({ alpha: 'feat(alpha): visible', unreachable: 'feat: a thing' });
-    expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo unreachable']);
+    // Twice: before its commits are read and again before its row is written.
+    expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo unreachable', 'project embargo unreachable']);
   });
 
   it('drops only the project that gained a daily during the run', () => {

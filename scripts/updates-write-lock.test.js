@@ -183,6 +183,16 @@ describe('with_updates_lock — locked read-modify-write', () => {
     expect(readFileSync(target, 'utf8')).toBe(before);
   });
 
+  it('passes a refusal (3) through without writing or calling it a failure', () => {
+    const target = join(dir, 'updates.json');
+    writeFileSync(target, JSON.stringify({ entries: [{ text: 'keep' }], projects: [] }));
+    const before = readFileSync(target, 'utf8');
+    const r = withLock(target, 'echo "{}" > "$2"; return 3');
+    expect(r.status).toBe(3);
+    expect(r.stderr).not.toMatch(/failed to write/);
+    expect(readFileSync(target, 'utf8')).toBe(before);
+  });
+
   it('refuses a malformed target without touching it', () => {
     const target = join(dir, 'updates.json');
     writeFileSync(target, '{ not json');

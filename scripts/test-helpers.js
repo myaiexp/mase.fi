@@ -207,26 +207,39 @@ export function readClaudeArgv(dir) {
 // a dated refusal, in `indefinite` exit 3 with the no-valid-date refusal, in `unknown`
 // exit 1 (helm could not answer), in `hanging` a 30s sleep in a child process (a helm
 // that accepted the call and never answered); every other project is clear (exit 0).
+// `embargoedLater` and `unknownLater` name projects that are clear on the first call and
+// answer like their namesake from the second one on.
 // Each call's argv is appended to `<stub>.calls`, read back with readHelmCalls.
 /**
  * @param {string} dir
- * @param {{ embargoed?: string[], indefinite?: string[], unknown?: string[], hanging?: string[], name?: string }} [opts]
+ * @param {{ embargoed?: string[], indefinite?: string[], unknown?: string[], hanging?: string[], embargoedLater?: string[], unknownLater?: string[], name?: string }} [opts]
  * @returns {string}
  */
-export function writeHelmStub(dir, { embargoed = [], indefinite = [], unknown = [], hanging = [], name = 'helm-stub' } = {}) {
+export function writeHelmStub(
+  dir,
+  {
+    embargoed = [], indefinite = [], unknown = [], hanging = [],
+    embargoedLater = [], unknownLater = [],
+    name = 'helm-stub',
+  } = {},
+) {
   const path = join(dir, name);
   /** @type {(names: string[], body: string) => string} */
   const arm = (names, body) => (names.length ? `  ${names.join('|')}) ${body} ;;\n` : '');
+  const calls = JSON.stringify(`${path}.calls`);
+  const refuse = 'echo "$3: feed embargo until 2099-01-01 (/srv/$3/.embargo)"; exit 3';
+  const cannotTell = `echo "Error: cannot determine $3's feed embargo — helm is unreachable" >&2; exit 1`;
   const body = `#!/usr/bin/env bash
-printf '%s\\n' "$*" >> ${JSON.stringify(`${path}.calls`)}
+printf '%s\\n' "$*" >> ${calls}
 case "\${3:-}" in
-${arm(embargoed, 'echo "$3: feed embargo until 2099-01-01 (/srv/$3/.embargo)"; exit 3')}${arm(
+${arm(embargoed, refuse)}${arm(
     indefinite,
     'echo "$3: feed embargo, indefinitely — /srv/$3/.embargo has no YYYY-MM-DD date on its first non-comment line"; exit 3',
-  )}${arm(unknown, `echo "Error: cannot determine $3's feed embargo — helm is unreachable" >&2; exit 1`)}${arm(
-    hanging,
-    'sleep 30; exit 0',
-  )}esac
+  )}${arm(unknown, cannotTell)}${arm(hanging, 'sleep 30; exit 0')}esac
+if [[ "$(grep -cxF -- "$*" ${calls})" -gt 1 ]]; then
+case "\${3:-}" in
+${arm(embargoedLater, refuse)}${arm(unknownLater, cannotTell)}esac
+fi
 echo "$3: no feed embargo"
 `;
   writeFileSync(path, body);

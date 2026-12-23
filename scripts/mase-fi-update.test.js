@@ -173,7 +173,21 @@ describe('mase-fi-update — per-project feed embargo', () => {
     const r = update(['released', 'a new thing', '2026-07-01'], { HELM_BIN });
     expect(r.status).toBe(0);
     expect(readJson(file).entries[0]).toEqual({ date: '2026-07-01', project: 'released', text: 'a new thing', category: 'feature' });
-    expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo released']);
+    // Once before the file is touched, once under the lock.
+    expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo released', 'project embargo released']);
+  });
+
+  // The write can wait for the lock, so the gate is asked again once it is held.
+  it.each([
+    { later: 'embargoed', stub: { embargoedLater: ['p'] }, status: 3 },
+    { later: 'impossible to check', stub: { unknownLater: ['p'] }, status: 1 },
+  ])('exits $status and writes nothing when the project is $later by the time the lock is held', ({ stub, status }) => {
+    seed(existing);
+    const before = readFileSync(file, 'utf8');
+    const r = update(['p', 'a new thing'], { HELM_BIN: writeHelmStub(dir, stub) });
+    expect(r.status).toBe(status);
+    expect(r.stdout).not.toMatch(/Added/);
+    expect(readFileSync(file, 'utf8')).toBe(before);
   });
 
   it('checks the project, not the legacy category word', () => {

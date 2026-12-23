@@ -50,7 +50,9 @@ HELM_TIMEOUT="${HELM_TIMEOUT:-20}"
 #   repo is — and answers through `helm project embargo <project>`'s exit code. Every
 #   writer that takes a project name calls this before it writes. A channel alias is
 #   resolved to its helm name first, because helm answers "clear" for a name it does
-#   not know.
+#   not know. A writer of entries asks again under the updates lock, right before the
+#   write: a project made private after that has its purge wait for the lock and remove
+#   the row, while a row written on an older answer would land after the purge.
 #
 #   Returns 0 ONLY when helm says the project is clear. 3 when it is embargoed or
 #   private, with helm's line (which names the reason) on stderr. 1 when the question
@@ -158,7 +160,9 @@ run_under_updates_lock() {
 #   invoked as `<transform-fn> <src> <dest>` and must write a JSON candidate
 #   to <dest>. Return codes from the transform:
 #     0  install dest via write_updates_json
-#     2  skip (no write; success) — daily-summary's in-lock idempotency re-check
+#     2  skip (no write; success) — daily-summary's in-lock re-checks
+#     3  refused (no write), returned to the caller as 3 — mase-fi-update's in-lock
+#        feed_embargo_gate, whose own line on stderr already says why
 #     *  fail (no write)
 #
 #   Locking and the validity gate come from run_under_updates_lock; this adds
@@ -187,6 +191,7 @@ _updates_rmw() {
   if [[ $rc -eq 0 || $rc -eq 2 ]]; then
     return 0
   fi
+  [[ $rc -eq 3 ]] && return 3
   echo "failed to write $target — $label" >&2
   return 1
 }
