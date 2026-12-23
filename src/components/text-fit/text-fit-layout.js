@@ -1,8 +1,6 @@
 // Pure text-layout algorithms for <base-text-fit> — justify, truncate, and
 // optimal-wrap over a pretext `prepared` object. No DOM or element state; the
 // custom element in text-fit.js imports these and owns lifecycle/rendering.
-// Mirrors the select-menu.js decomposition: pure logic lives here, testable
-// directly, so the element file stays focused on lifecycle concerns.
 
 /** @import { PreparedTextWithSegments } from '@chenglou/pretext' */
 /** @typedef {PreparedTextWithSegments & { _font?: string }} Prepared A prepared text with the font stashed by doPrepare. */

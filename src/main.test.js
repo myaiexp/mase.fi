@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Tests for main.js, the entry orchestrator: the boot gate decides whether the
 // page is ever revealed, and init() wires the modules in a fixed order once data
-// resolves. Every collaborator is mocked; each case re-imports main.js fresh so
-// its top-level code runs against that case's boot decision and media query.
+// resolves. Every collaborator is mocked except motion.js, which reads a stubbed
+// matchMedia; each case re-imports main.js fresh so its top-level code runs
+// against that case's boot decision and media query.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appData } from './data-test-helpers.js';
 import { byId, nextTask, stubReducedMotion } from './dom-test-helpers.js';

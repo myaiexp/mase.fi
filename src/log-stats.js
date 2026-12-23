@@ -59,8 +59,7 @@ export function logStats(data, days = 28) {
   return { counts, totalCommits, totalEntries, buckets, first, last, logRange: logRange(data, first, last) };
 }
 
-// All-history log count. The one home of the archive-cut rule; both pinned
-// cards read it through logStats.
+// All-history log count.
 //   - archive merged: every log row is in memory, so inMemoryLogs is the total
 //   - archivedLogs present: the compact's archived count plus the hot rows, which
 //     stays live while deploys prepend logs between nightly compacts

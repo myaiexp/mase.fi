@@ -1,4 +1,4 @@
-// Shared keyboard highlight stepping for overlay menus (wrap + skip disabled)
+// Shared arrow-key index stepping for the overlay menus and base-tabs (wrap + skip disabled)
 
 // Steps `idx` by `direction` (+1/-1) and wraps around the ends of a list of
 // `len` items. Called by base-select, base-dropdown and nextEnabledIndex below,
