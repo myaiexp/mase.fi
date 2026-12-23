@@ -106,7 +106,7 @@ flex and correct inline. `flex-shrink: 0` stops an icon collapsing in a tight ro
   A 16-grid or a stroke of 2 breaks the weight; redraw off-contract icons.
 - **Stroked, not filled.** No filled or duotone glyphs. A small filled dot as an internal marker is
   the only fill allowed.
-- **Few fixed sizes per surface.** 14/16 on mase.fi, 20/16 on helm. No arbitrary sizes; size via
+- **Few fixed sizes per surface.** mase.fi is 14/16. No arbitrary sizes; size via
   `.icon` / `.icon-16` / `--icon-size`, never raw `width`/`height`.
 - **No emoji.** Not in labels, empty states, or fallbacks — an emoji breaks color, scale, and weight
   all at once.

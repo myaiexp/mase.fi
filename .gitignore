@@ -21,8 +21,11 @@ package-lock.json
 bun.lock
 bun.lockb
 
-# Dev-only fixture; production updates.json is /var/lib/mase-fi/updates.json (nginx alias)
+# Dev-only fixtures; production serves these from /var/lib/mase-fi/ (nginx alias).
+# Vite copies public/ into dist/, so a committed one would be published.
 public/updates.json
+public/updates-archive.json
+public/projects.json
 
 # Editor directories and files
 .vscode/*

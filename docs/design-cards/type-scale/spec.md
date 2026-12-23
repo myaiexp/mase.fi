@@ -36,7 +36,9 @@ Two values, no more.
 **Two sanctioned exceptions** live in `base.css` and are part of the contract, not drift:
 
 - `pre` → `1.3` — code blocks want a hair tighter than prose but looser than a heading.
-- `.status` / `.tag` badges → `1` — single-line pills sized by their own height box.
+- Fixed-height single-line boxes → `1` — `.status` / `.tag` badges and the 22px controls (`.btn`,
+  `.input`, `.select`), whose height comes from the box, not the text. `.textarea` is multi-line, so
+  it stays on `--leading`.
 
 Everything else picks the nearer of 1.4 / 1.2 — don't mint a third value for a one-off.
 
@@ -56,7 +58,7 @@ itself uses 400 / 500 / 700; the 600 step is added by the mase.fi app layer, not
 | **Meta / helper** | 11px `--text-sm` | 400–500 | `--fg-3` | — | `.helper`, inline timestamps |
 | **Section header** | 10px `--text-xs` | 700 | `--fg-3` | UPPER · 0.04em | `.section-header` |
 | **Form label** | 10px `--text-xs` | 500 | `--fg-2` | UPPER · 0.03em | `.form-label` |
-| **Label / tag** | 10px `--text-xs` | 500 | `--fg-2` | — | `.label`, `.btn-sm` |
+| **Label / tag** | 10px `--text-xs` | 500 | `--fg-2` | — | `.label` |
 
 Two recipes worth staring at, because they carry the card's whole thesis:
 
@@ -93,8 +95,8 @@ is not.
   it. It is not a rogue value and must not be hoisted to a token.
 - **Tracking is for the uppercase 10px micro-labels only** — `.section-header` (0.04em),
   `.form-label` (0.03em). Never letter-space body or headings; a monospace face is already wide.
-- **Two line-heights**, plus the documented `pre` (1.3) and badge (1) exceptions. Pick the nearer
-  of 1.4 / 1.2 rather than inventing a value.
+- **Two line-heights**, plus the documented `pre` (1.3) and fixed-height badge / control (1)
+  exceptions. Pick the nearer of 1.4 / 1.2 rather than inventing a value.
 
 ## Out of scope
 

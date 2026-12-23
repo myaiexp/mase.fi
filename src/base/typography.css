@@ -109,7 +109,7 @@ pre code {
 
    --icon-size drives both dimensions so a surface sizes once: 14px inline/sidebar
    (default), .icon-16 for toolbar + icon-only-button affordances. Need another
-   fixed size (helm's 20px sidebar)? set --icon-size at the call site; don't scatter
+   fixed size (a surface that needs 20px glyphs)? set --icon-size at the call site; don't scatter
    raw width/height.
 
    vertical-align optically centers a 14px icon on a text run and is IGNORED in flex
