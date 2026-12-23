@@ -55,17 +55,13 @@ class BaseModal extends HTMLElement {
     const root = /** @type {ShadowRoot} */ (this.shadowRoot);
     /** @type {HTMLElement} */ (root.querySelector('[data-close]')).addEventListener('click', () => this.close());
 
-    // Backdrop click — but not content clicks (stop propagation from content)
+    // Only a click on the backdrop itself dismisses. Content clicks must keep
+    // bubbling: open menus and consumer handlers listen for them on document.
     const backdrop = /** @type {HTMLElement} */ (root.querySelector('[data-backdrop]'));
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) {
         this.close();
       }
-    });
-
-    // Prevent content clicks from reaching backdrop
-    /** @type {HTMLElement} */ (root.querySelector('[data-content]')).addEventListener('click', (e) => {
-      e.stopPropagation();
     });
   }
 

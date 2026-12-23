@@ -76,3 +76,16 @@ export function getOptions(el) {
 export function visibleLabels(el) {
   return getOptions(el).filter((o) => o.style.display !== 'none').map((o) => o.dataset.label);
 }
+
+/**
+ * Insert `ch` the way a keystroke does: `beforeinput`, then the selection is replaced
+ * (or `ch` goes in at the caret when it is collapsed), then `input`.
+ * @param {HTMLInputElement} input
+ * @param {string} ch
+ */
+export function insertText(input, ch) {
+  input.dispatchEvent(new InputEvent('beforeinput', { data: ch, inputType: 'insertText', bubbles: true, cancelable: true }));
+  // jsdom reports a caret on text inputs, so neither end is null here.
+  input.setRangeText(ch, /** @type {number} */ (input.selectionStart), /** @type {number} */ (input.selectionEnd), 'end');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}

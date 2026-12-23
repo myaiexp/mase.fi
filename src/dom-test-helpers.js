@@ -117,6 +117,15 @@ export function trackDocumentListeners() {
   };
 }
 
+/**
+ * Resolve in the next task, after every queued microtask and any zero-delay timer
+ * set earlier. The overlays attach their outside-click listener that late.
+ * @returns {Promise<void>}
+ */
+export function nextTask() {
+  return new Promise((resolve) => { setTimeout(resolve, 0); });
+}
+
 /** A caller-supplied string that becomes an element if it ever reaches an HTML sink. */
 export const HOSTILE_MARKUP = '<img src=x onerror=1>';
 

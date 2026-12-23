@@ -2,7 +2,7 @@
 // <base-select> core: open/close, selection and value, dynamic options, size variant
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getMenu, getTrigger, getOptions } from './select-test-helpers.js';
-import { trackDocumentListeners } from '../../dom-test-helpers.js';
+import { trackDocumentListeners, nextTask } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -133,7 +133,7 @@ describe('base-select', () => {
     const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
     getTrigger(el).click();
     expect(el.isOpen).toBe(true);
-    await Promise.resolve(); // outside-click listener attaches on the next microtask
+    await nextTask(); // outside-click listener attaches in the next task
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(el.isOpen).toBe(false);
   });
@@ -154,7 +154,7 @@ describe('base-select', () => {
 
     // Once the opening click is done, the outside-click listener is live, so a
     // LATER outside click still closes the menu.
-    await Promise.resolve();
+    await nextTask();
     expect(el.isOpen).toBe(true);
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(el.isOpen).toBe(false);
@@ -186,7 +186,7 @@ describe('base-select', () => {
     const listeners = trackDocumentListeners();
     const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
     el.open();
-    await Promise.resolve(); // let the deferred outside-click listener attach
+    await nextTask(); // let the deferred outside-click listener attach
     expect(listeners.live().sort()).toEqual(['click', 'keydown']);
 
     el.remove();
@@ -210,7 +210,7 @@ describe('base-select', () => {
     expect(el.isOpen).toBe(false);
 
     el.open();
-    await Promise.resolve();
+    await nextTask();
     document.body.click();
     expect(el.isOpen).toBe(false);
   });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // <base-select searchable>: typed filtering, no-matches state, close/reset of the query
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getMenu, getTrigger, getOptions } from './select-test-helpers.js';
+import { createSelect, getMenu, getTrigger, getOptions, insertText } from './select-test-helpers.js';
 import { $, $$ } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
@@ -36,18 +36,6 @@ describe('base-select searchable', () => {
     expect(opts[0].classList.contains('active')).toBe(true);  // unmoved — no jump
     expect(opts[1].classList.contains('active')).toBe(false); // Banana NOT jumped to
   });
-
-  // Insert `ch` the way a keystroke does: replace the current selection, or
-  // insert at the caret when the selection is collapsed.
-  /**
-   * @param {HTMLInputElement} input
-   * @param {string} ch
-   */
-  function insertText(input, ch) {
-    // jsdom reports a caret on text inputs, so neither end is null here.
-    input.setRangeText(ch, /** @type {number} */ (input.selectionStart), /** @type {number} */ (input.selectionEnd), 'end');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  }
 
   it('first typed character replaces the selected label instead of joining it', () => {
     const el = createSelect({ searchable: true, value: 'a', options: [

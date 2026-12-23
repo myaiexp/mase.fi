@@ -1,7 +1,7 @@
 // <base-context-menu> — singleton right-click context menu with zone-based registration
 
 import { nextEnabledIndex } from '../shared/menu-nav.js';
-import { addOverlayListeners, removeOverlayListeners } from '../shared/overlay-utils.js';
+import { addOverlayListeners, clickedOutside, removeOverlayListeners } from '../shared/overlay-utils.js';
 import { mountShadow } from '../shared/mount-shadow.js';
 import { contextMenuStyles } from './context-menu-styles.js';
 
@@ -218,7 +218,7 @@ class BaseContextMenu extends HTMLElement {
   #addDocListeners() {
     addOverlayListeners(
       this,
-      (e) => !e.composedPath().includes(this.#menu),
+      (e) => clickedOutside(e, this.#menu),
       [
         { target: document, type: 'keydown', handler: (e) => this.#onNavKeydown(/** @type {KeyboardEvent} */ (e)) },
         { target: window, type: 'scroll', handler: () => this.close(), options: { passive: true, capture: true } },

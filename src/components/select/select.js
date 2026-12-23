@@ -1,6 +1,6 @@
 // <base-select> — custom select form control (options in select-option.js)
 
-import { addOverlayListeners, removeOverlayListeners } from '../shared/overlay-utils.js';
+import { addOverlayListeners, clickedOutside, removeOverlayListeners } from '../shared/overlay-utils.js';
 import { applyMenuFlip } from '../shared/menu-flip.js';
 import { wrapIndex } from '../shared/menu-nav.js';
 import { mountShadow } from '../shared/mount-shadow.js';
@@ -70,6 +70,7 @@ class BaseSelect extends HTMLElement {
     if (name === 'value') this.#syncTriggerText();
     if (name === 'placeholder') { this.#syncTriggerText(); this.#syncSizer(); }
     if (name === 'size') this.#applySize();
+    if (name === 'disabled') { this.#syncDisabled(); if (this.#open) this.close(); }
     if (name === 'searchable') { this.#buildTrigger(); this.#rebuildMenu(); this.#syncSizer(); }
   }
 
@@ -107,7 +108,7 @@ class BaseSelect extends HTMLElement {
     this.#highlightIdx = opts.length ? 0 : -1;
     this.#applyHighlight();
 
-    this.#addDocListeners();
+    addOverlayListeners(this, (e) => clickedOutside(e, this));
   }
 
   close() {
@@ -140,7 +141,13 @@ class BaseSelect extends HTMLElement {
     });
     this.#triggerWrap.appendChild(this.#trigger);
     this.#applySize();
+    this.#syncDisabled();
     this.#syncTriggerText();
+  }
+
+  // open() refuses while disabled, but only the native attribute stops typing.
+  #syncDisabled() {
+    if (this.#trigger) this.#trigger.disabled = this.hasAttribute('disabled');
   }
 
   #syncTriggerText() {
@@ -275,16 +282,18 @@ class BaseSelect extends HTMLElement {
   // first still-visible option (or clear it). The DOM filtering itself lives in
   // select-menu.js; the highlight is this component's keyboard concern.
   #onFilter() {
+    // Closed here means text written without a `beforeinput` (an extension, a
+    // script). open() clears the field, so put the text back as the query.
+    if (!this.#open && this.#trigger) {
+      const query = this.#trigger.value;
+      this.open();
+      if (!this.#open) { this.#syncTriggerText(); return; }
+      this.#trigger.value = query;
+    }
     this.#filterByQuery();
     const enabled = this.#enabledOptionDivs();
     this.#highlightIdx = enabled.length ? 0 : -1;
     this.#applyHighlight();
-  }
-
-  // --- Document listeners ---
-
-  #addDocListeners() {
-    addOverlayListeners(this, (e) => !this.contains(/** @type {Node} */ (e.target)) && !(/** @type {ShadowRoot} */ (this.shadowRoot)).contains(/** @type {Node} */ (e.target)));
   }
 }
 

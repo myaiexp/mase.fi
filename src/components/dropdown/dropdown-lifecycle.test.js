@@ -3,7 +3,7 @@
 // re-bind), a swapped trigger, and disconnect teardown of the overlay listeners.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { menuOf } from './dropdown-test-helpers.js';
-import { trackDocumentListeners } from '../../dom-test-helpers.js';
+import { trackDocumentListeners, nextTask } from '../../dom-test-helpers.js';
 /** @import { DropdownEl } from './dropdown-test-helpers.js' */
 
 beforeAll(async () => {
@@ -93,7 +93,7 @@ describe('base-dropdown lifecycle', () => {
     el.append(button('Open'), item('a'));
     document.body.appendChild(el);
     el.open();
-    await Promise.resolve(); // let the deferred outside-click listener attach
+    await nextTask(); // let the deferred outside-click listener attach
     expect(listeners.live().sort()).toEqual(['click', 'keydown']);
 
     el.remove();
@@ -121,7 +121,7 @@ describe('base-dropdown lifecycle', () => {
     expect(el.isOpen).toBe(false);
 
     trigger.click();
-    await Promise.resolve();
+    await nextTask();
     document.body.click();
     expect(el.isOpen).toBe(false);
   });

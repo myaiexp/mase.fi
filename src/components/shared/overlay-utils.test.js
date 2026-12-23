@@ -2,6 +2,7 @@
 // overlay-utils tests: outside-click and Escape close, deferred click attach, extra listeners, cleanup
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { addOverlayListeners, removeOverlayListeners } from './overlay-utils.js';
+import { nextTask } from '../../dom-test-helpers.js';
 /** @import { OverlayListener } from './overlay-utils.js' */
 /** @typedef {{ close: import('vitest').Mock<() => void>, _overlayListeners?: OverlayListener[] | null }} FakeOverlay */
 
@@ -39,10 +40,6 @@ function clickOn(target) {
   target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 }
 
-// The document 'click' listener attaches on the next microtask (see
-// addOverlayListeners), so click-driven tests must flush one tick first.
-const tick = () => Promise.resolve();
-
 /** @param {string} key */
 function keydown(key) {
   document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
@@ -66,7 +63,7 @@ describe('overlay-utils', () => {
   it('calls component.close() on document click when onClickOutside returns true', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => true);
-    await tick();
+    await nextTask();
 
     clickOn(document.body);
     expect(c.close).toHaveBeenCalledTimes(1);
@@ -75,7 +72,7 @@ describe('overlay-utils', () => {
   it('does NOT call component.close() on document click when onClickOutside returns false', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => false);
-    await tick();
+    await nextTask();
 
     clickOn(document.body);
     expect(c.close).not.toHaveBeenCalled();
@@ -88,7 +85,7 @@ describe('overlay-utils', () => {
 
     const c = track(makeComponent());
     addOverlayListeners(c, (e) => !host.contains(/** @type {Node} */ (e.target)));
-    await tick();
+    await nextTask();
 
     // Inside click — predicate false, stays open.
     clickOn(inside);
@@ -103,28 +100,29 @@ describe('overlay-utils', () => {
     const c = track(makeComponent());
     const predicate = vi.fn(/** @type {(e: Event) => boolean} */ (() => false));
     addOverlayListeners(c, predicate);
-    await tick();
+    await nextTask();
 
     clickOn(document.body);
     expect(predicate).toHaveBeenCalledTimes(1);
     expect(predicate.mock.calls[0][0]).toBeInstanceOf(Event);
   });
 
-  it('defers the document click listener so the opening click cannot self-close', () => {
-    // Synchronously after addOverlayListeners, a document click must NOT close —
-    // the listener is still queued. This is the core of the #1866 fix.
+  it('defers the document click listener so the opening click cannot self-close', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => true);
+    // A user's click runs microtasks between its listeners, so the click that
+    // called open() reaches document after them. jsdom's click() does not.
+    await Promise.resolve();
 
     clickOn(document.body);
     expect(c.close).not.toHaveBeenCalled();
   });
 
-  it('does not attach the deferred click listener if closed before the microtask', async () => {
+  it('does not attach the deferred click listener if closed before it runs', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => true);
     removeOverlayListeners(c); // close before the queued attach runs
-    await tick();
+    await nextTask();
 
     clickOn(document.body);
     expect(c.close).not.toHaveBeenCalled();
@@ -189,7 +187,7 @@ describe('overlay-utils', () => {
   it('removeOverlayListeners detaches the click listener (no close after remove)', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => true);
-    await tick(); // let the deferred click listener actually attach
+    await nextTask(); // let the deferred click listener actually attach
     removeOverlayListeners(c);
 
     clickOn(document.body);
@@ -208,9 +206,9 @@ describe('overlay-utils', () => {
   it('a second add detaches the previous batch instead of leaking it', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => true);
-    await tick();
+    await nextTask();
     addOverlayListeners(c, () => true);
-    await tick();
+    await nextTask();
 
     keydown('Escape');
     clickOn(document.body);

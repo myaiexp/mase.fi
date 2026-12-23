@@ -1,6 +1,6 @@
 // <base-dropdown> — accessible dropdown menu (item and divider in dropdown-item.js)
 
-import { addOverlayListeners, removeOverlayListeners } from '../shared/overlay-utils.js';
+import { addOverlayListeners, clickedOutside, removeOverlayListeners } from '../shared/overlay-utils.js';
 import { applyMenuFlip } from '../shared/menu-flip.js';
 import { wrapIndex } from '../shared/menu-nav.js';
 import { MENU_SURFACE_CSS } from '../shared/menu-styles.js';
@@ -58,7 +58,7 @@ class BaseDropdown extends HTMLElement {
   #observer = null;
   /** @type {Element | null} */
   #trigger = null;
-  /** @type {((e: Event) => void) | null} */
+  /** @type {(() => void) | null} */
   #onTriggerClick = null;
 
   constructor() {
@@ -93,8 +93,7 @@ class BaseDropdown extends HTMLElement {
     if (trigger && trigger !== this.#trigger) {
       this.#trigger?.removeEventListener('click', /** @type {EventListener} */ (this.#onTriggerClick));
       this.#trigger = trigger;
-      this.#onTriggerClick = (e) => {
-        e.stopPropagation();
+      this.#onTriggerClick = () => {
         this.isOpen ? this.close() : this.open();
       };
       trigger.addEventListener('click', this.#onTriggerClick);
@@ -169,7 +168,7 @@ class BaseDropdown extends HTMLElement {
     const first = this.#items().find(i => !i.disabled);
     first?.focus();
 
-    addOverlayListeners(this, (e) => !this.contains(/** @type {Node} */ (e.target)));
+    addOverlayListeners(this, (e) => clickedOutside(e, this));
   }
 
   close() {

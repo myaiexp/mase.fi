@@ -2,7 +2,7 @@
 // <base-dropdown> open/close, select events, disabled items, flip and divider
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createDropdown, getTrigger, menuOf, collectSelects } from './dropdown-test-helpers.js';
-import { $, $shadow, stubRect, unstubRect } from '../../dom-test-helpers.js';
+import { $, $shadow, stubRect, unstubRect, nextTask } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./dropdown.js');
@@ -65,7 +65,7 @@ describe('base-dropdown', () => {
     getTrigger(el).click();
     expect(el.isOpen).toBe(true);
 
-    await Promise.resolve(); // outside-click listener attaches on the next microtask
+    await nextTask(); // outside-click listener attaches in the next task
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(el.isOpen).toBe(false);
   });

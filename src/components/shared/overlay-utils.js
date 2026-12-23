@@ -7,8 +7,9 @@
 //
 // `onClickOutside(event) => boolean` is a predicate the caller supplies: return
 // true when the click should close the overlay. It is supplied (not baked in)
-// because the three overlay components decide "outside" differently — light-DOM
-// `contains`, light-DOM + shadow `contains`, or `composedPath` vs the menu node.
+// because "outside" is measured from a different node: dropdown and select count
+// their trigger as inside, the context menu only its menu. All three use
+// `clickedOutside` below.
 //
 // `extraListeners` is an array of { target, type, handler, options } descriptors.
 //
@@ -30,6 +31,19 @@ function slot(component) {
 }
 
 /**
+ * True when the click did not pass through `node`. Reads the composed path, not
+ * `node.contains(e.target)`: on document, `e.target` is retargeted to the outermost
+ * shadow host, so an overlay used inside another component's shadow root would take
+ * its own trigger click for an outside one.
+ * @param {Event} e
+ * @param {Node} node
+ * @returns {boolean}
+ */
+export function clickedOutside(e, node) {
+  return !e.composedPath().includes(node);
+}
+
+/**
  * @param {{ close: () => void }} component
  * @param {(e: Event) => boolean} onClickOutside
  * @param {OverlayListener[]} [extraListeners]
@@ -45,14 +59,13 @@ export function addOverlayListeners(component, onClickOutside, extraListeners = 
     if ((/** @type {KeyboardEvent} */ (e)).key === 'Escape') component.close();
   };
 
-  // The document 'click' listener is attached on the NEXT microtask, not now.
-  // When open()/show() is called from inside another element's click handler,
-  // that opening click is still bubbling toward document; a synchronously
-  // attached outside-click listener would catch it and close the overlay the
-  // same tick it opened (the bug that made a programmatically-opened overlay
-  // refuse to stay open). Deferring lets the opening click finish first. The
-  // keydown/extra listeners attach synchronously — only an opening *click* can
-  // self-close, so only it needs the delay.
+  // The document 'click' listener is attached in the next TASK, not now. When
+  // open()/show() is called from another element's click handler, that opening
+  // click is still bubbling toward document, and a listener already attached
+  // there would close the overlay the moment it opened. A microtask is too early:
+  // for a click the user makes, the browser runs microtasks between listeners,
+  // before the click reaches document. The keydown/extra listeners attach
+  // synchronously, since only an opening *click* can self-close.
   /** @type {OverlayListener[]} */
   const registered = [
     { target: document, type: 'click', handler: onDocClick, deferred: true },
@@ -66,14 +79,14 @@ export function addOverlayListeners(component, onClickOutside, extraListeners = 
 
   for (const descriptor of registered) {
     if (descriptor.deferred) {
-      queueMicrotask(() => {
-        // If the overlay was closed (or re-opened) before this microtask ran,
+      setTimeout(() => {
+        // If the overlay was closed (or re-opened) before this task ran,
         // _overlayListeners no longer points at THIS batch — skip the attach so
         // a closed overlay never holds a live listener and a re-open never
         // double-binds.
         if (slot(component)._overlayListeners !== registered) return;
         descriptor.target.addEventListener(descriptor.type, descriptor.handler, descriptor.options);
-      });
+      }, 0);
     } else {
       descriptor.target.addEventListener(descriptor.type, descriptor.handler, descriptor.options);
     }

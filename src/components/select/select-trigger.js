@@ -31,6 +31,9 @@ export function createTrigger(host, searchable, { onFilter, onKeydown }) {
     input.setAttribute('data-form-type', 'other'); // Dashlane
     input.addEventListener('click', () => { if (!host.isOpen) host.open(); });
     input.addEventListener('focus', () => { if (!host.isOpen) host.open(); });
+    // Selecting or Escape closes the menu but leaves focus here. Opening before the
+    // text lands clears the label first, so what is typed is the whole query.
+    input.addEventListener('beforeinput', () => { if (!host.isOpen) host.open(); });
     input.addEventListener('input', () => onFilter());
     input.addEventListener('keydown', (e) => onKeydown(e));
     return input;
@@ -38,8 +41,7 @@ export function createTrigger(host, searchable, { onFilter, onKeydown }) {
   const btn = document.createElement('button');
   btn.setAttribute('type', 'button');
   btn.setAttribute('part', 'trigger');
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
+  btn.addEventListener('click', () => {
     if (host.hasAttribute('disabled')) return;
     host.isOpen ? host.close() : host.open();
   });

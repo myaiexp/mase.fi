@@ -40,6 +40,7 @@ export default [
         Event: 'readonly',
         MouseEvent: 'readonly',
         KeyboardEvent: 'readonly',
+        InputEvent: 'readonly',
         WheelEvent: 'readonly',
         HTMLElement: 'readonly',
         HTMLCanvasElement: 'readonly',

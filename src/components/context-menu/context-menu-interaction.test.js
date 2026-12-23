@@ -2,7 +2,7 @@
 // base-context-menu click, keyboard, close triggers and listener cleanup
 import { describe, it, expect, vi } from 'vitest';
 import { installMenuHooks, createMenu, menuOf, makeZone, makeSampleItems, fireContextMenu } from './context-menu-test-helpers.js';
-import { $shadow, shadow } from '../../dom-test-helpers.js';
+import { $shadow, shadow, nextTask } from '../../dom-test-helpers.js';
 
 describe('base-context-menu interaction', () => {
   installMenuHooks();
@@ -140,7 +140,7 @@ describe('base-context-menu interaction', () => {
     cm.show(100, 100, [{ label: 'A', action: () => {} }]);
     expect(cm.isOpen).toBe(true);
 
-    await Promise.resolve(); // outside-click listener attaches on the next microtask
+    await nextTask(); // outside-click listener attaches in the next task
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(cm.isOpen).toBe(false);
   });
