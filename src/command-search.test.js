@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// applySearch on rows shaped like renderFeed's output: the real layoutRow builds
+// applySearch on rows shaped like renderFeed's output: the real layoutRowAtWidth builds
 // .line spans holding .proj-pill elements and bare body text nodes.
 // pretext is mocked so each test chooses where the lines break.
 import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
@@ -13,7 +13,7 @@ vi.mock('@chenglou/pretext/rich-inline', () => ({
 }));
 
 import { walkRichInlineLineRanges, materializeRichInlineLineRange } from '@chenglou/pretext/rich-inline';
-import { layoutRow } from './feed-layout.js';
+import { layoutRowAtWidth } from './feed-layout.js';
 import { applySearch } from './command-search.js';
 import { $ } from './dom-test-helpers.js';
 
@@ -35,7 +35,7 @@ const dimmed = (row) => row.classList.contains('search-dim');
 /** @type {HTMLElement} */
 let feed;
 
-// A .feed-row as populateRow leaves it, laid out by layoutRow with pretext
+// A .feed-row as populateRow leaves it, laid out by layoutRowAtWidth with pretext
 // returning `lines` (one fragment array per line), appended to the feed.
 /**
  * @param {{ raw: string, project?: string, feature?: boolean, lines: ReturnType<typeof frag>[][] }} opts
@@ -55,7 +55,7 @@ function addRow({ raw, project = '', feature = false, lines }) {
   vi.mocked(materializeRichInlineLineRange).mockImplementation(
     (_prepared, i) => /** @type {never} */ (/** @type {unknown} */ ({ fragments: lines[/** @type {number} */ (/** @type {unknown} */ (i))] })), // mocked pretext shapes
   );
-  layoutRow(row, 300, '13px monospace');
+  layoutRowAtWidth(row, 300, '13px monospace');
   feed.append(row);
   return row;
 }

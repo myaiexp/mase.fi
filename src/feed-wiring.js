@@ -1,6 +1,6 @@
 // Feed element wiring: chip clicks, relayout on resize/font load, its announcement
 import { onFontLoad } from './font-load.js';
-import { relayoutAll } from './feed-layout.js';
+import { layoutAllRows } from './feed-layout.js';
 import { keepFromBottom } from './scroll-anchor.js';
 
 // Per-feed-element wiring state, keyed by the $feed node rather than held in
@@ -50,7 +50,7 @@ export function announceRelayout($feed) {
  * @param {number} [heightBefore]
  */
 function relayout($feed, heightBefore) {
-  keepFromBottom($feed, () => relayoutAll($feed), heightBefore);
+  keepFromBottom($feed, () => layoutAllRows($feed), heightBefore);
   announceRelayout($feed);
 }
 
@@ -68,7 +68,7 @@ function rowWidthOf($feed) {
 // would be missed. One observer and one font subscription per feed element,
 // installed lazily on first render. Resizes are rAF-debounced so we don't thrash
 // during drag-resize. The size/rAF state lives in this closure (not module scope),
-// so each feed element tracks its own size independently. relayoutAll only touches
+// so each feed element tracks its own size independently. layoutAllRows only touches
 // the materialized (windowed) rows, so the cost stays bounded.
 /** @param {HTMLElement} $feed */
 export function ensureRelayout($feed) {

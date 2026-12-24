@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// layoutRow() against the real @chenglou/pretext: where a row's text wraps, that the
+// layoutRowAtWidth() against the real @chenglou/pretext: where a row's text wraps, that the
 // chip never splits, and that no text is lost. Characters are a fixed 8px wide. The
 // fallbacks and fragment rendering are covered with a mock in feed-layout.test.js.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { layoutRow } from './feed-layout.js';
+import { layoutRowAtWidth } from './feed-layout.js';
 import { makeRow } from './feed-layout-test-helpers.js';
 import { $, $$, stubTextMeasure } from './dom-test-helpers.js';
 
@@ -16,11 +16,11 @@ afterAll(() => { vi.unstubAllGlobals(); });
 /** @param {Parameters<typeof makeRow>[0]} opts @param {number} width */
 function layout(opts, width) {
   const row = makeRow(opts);
-  layoutRow(row, width, FONT);
+  layoutRowAtWidth(row, width, FONT);
   return { msg: $('.msg', row), lines: $$('.line', row).map((l) => l.textContent) };
 }
 
-describe('layoutRow with the real pretext', () => {
+describe('layoutRowAtWidth with the real pretext', () => {
   // The space a line breaks at stays on that line's end, where it takes no width.
   it('wraps a chip and a long body at word boundaries', () => {
     const { msg, lines } = layout({ raw: RAW, project: 'explorer' }, 200);

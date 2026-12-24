@@ -85,7 +85,7 @@ function renderFallback(msg, row) {
  * @param {number} msgWidth
  * @param {string} font
  */
-export function layoutRow(row, msgWidth, font) {
+export function layoutRowAtWidth(row, msgWidth, font) {
   const msg = row.querySelector('.msg');
   if (!msg) return;
   const items = buildItems(row, font);
@@ -125,13 +125,13 @@ function msgFont(msg) {
   return cs.font || `${cs.fontWeight || ''} ${cs.fontSize || ''} ${cs.fontFamily || ''}`.trim();
 }
 
-/** Lay out one row at its own .msg width. Unlike layoutRows this never skips:
- *  with no measurable width the row gets layoutRow's plain fallback, so a caller
+/** Lay out one row at its own .msg width. Unlike layoutMeasurableRows this never skips:
+ *  with no measurable width the row gets layoutRowAtWidth's plain fallback, so a caller
  *  that overwrote .msg always gets real content back. */
 /** @param {HTMLElement} row */
-export function relayoutRow(row) {
+export function layoutRowOrFallback(row) {
   const msg = row.querySelector('.msg');
-  if (msg) layoutRow(row, msg.getBoundingClientRect().width, msgFont(msg));
+  if (msg) layoutRowAtWidth(row, msg.getBoundingClientRect().width, msgFont(msg));
 }
 
 /** Lay out `rows`, each at its own .msg width: every .feed-row is a separate grid,
@@ -139,7 +139,7 @@ export function relayoutRow(row) {
  *  any row is written, so the batch costs one reflow. A row with no measurable width
  *  (hidden feed) is left as it is. */
 /** @param {Iterable<HTMLElement>} rows */
-export function layoutRows(rows) {
+export function layoutMeasurableRows(rows) {
   /** @type {{ row: HTMLElement, width: number }[]} */
   const measured = [];
   let font = '';
@@ -149,11 +149,11 @@ export function layoutRows(rows) {
     font ||= msgFont(msg);
     measured.push({ row, width: msg.getBoundingClientRect().width });
   }
-  for (const { row, width } of measured) if (width > 0) layoutRow(row, width, font);
+  for (const { row, width } of measured) if (width > 0) layoutRowAtWidth(row, width, font);
 }
 
 /** Lay out every .feed-row currently in the feed. */
 /** @param {Element} feedEl */
-export function relayoutAll(feedEl) {
-  layoutRows(/** @type {NodeListOf<HTMLElement>} */ (feedEl.querySelectorAll('.feed-row')));
+export function layoutAllRows(feedEl) {
+  layoutMeasurableRows(/** @type {NodeListOf<HTMLElement>} */ (feedEl.querySelectorAll('.feed-row')));
 }

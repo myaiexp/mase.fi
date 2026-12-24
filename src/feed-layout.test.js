@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// Unit tests for layoutRow(): the normal (pretext-succeeds) path, the two
+// Unit tests for layoutRowAtWidth(): the normal (pretext-succeeds) path, the two
 // fallbacks — zero/negative width (pretext never invoked) and pretext throwing
 // (caught -> renderFallback) — literal markup in row text, and early returns.
-// relayoutAll / relayoutRow are tested in feed-layout-metrics.test.js.
+// layoutAllRows / layoutRowOrFallback are tested in feed-layout-metrics.test.js.
 // @chenglou/pretext/rich-inline is fully mocked so each branch (incl. the
 // regression-prone fallbacks) is driven deterministically without depending on
 // real text measurement; feed-layout-pretext.test.js runs the real library.
@@ -21,7 +21,7 @@ import {
   walkRichInlineLineRanges,
   materializeRichInlineLineRange,
 } from '@chenglou/pretext/rich-inline';
-import { layoutRow } from './feed-layout.js';
+import { layoutRowAtWidth } from './feed-layout.js';
 import { makeRow, setNormalPath } from './feed-layout-test-helpers.js';
 import { $ } from './dom-test-helpers.js';
 
@@ -32,7 +32,7 @@ beforeEach(() => {
   document.body.replaceChildren();
 });
 
-describe('layoutRow — normal (pretext) path', () => {
+describe('layoutRowAtWidth — normal (pretext) path', () => {
   it('renders a flat list of .line spans with proj-pill and bare-text fragments, no star on feature rows', () => {
     const row = makeRow({ raw: 'shipped a thing', project: 'explorer', target: '/explorer', feature: true });
     const msg = $('.msg', row);
@@ -45,7 +45,7 @@ describe('layoutRow — normal (pretext) path', () => {
       { itemIndex: 1, text: 'shipped a thing', gapBefore: 0 },
     ]]);
 
-    layoutRow(row, 300, FONT);
+    layoutRowAtWidth(row, 300, FONT);
 
     const lines = msg.querySelectorAll('.line');
     expect(lines.length).toBe(1);
@@ -76,7 +76,7 @@ describe('layoutRow — normal (pretext) path', () => {
     // itemIndex 1 = body item: not a pill (no '#'), gapBefore>0 -> span
     setNormalPath([[{ itemIndex: 1, text: 'body', gapBefore: 6 }]]);
 
-    layoutRow(row, 300, FONT);
+    layoutRowAtWidth(row, 300, FONT);
 
     const span = $('.line span', msg);
     expect(span).not.toBeNull();
@@ -92,7 +92,7 @@ describe('layoutRow — normal (pretext) path', () => {
 
     setNormalPath([[{ itemIndex: 0, text: '#explorer', gapBefore: 0 }]]);
 
-    layoutRow(row, 300, FONT);
+    layoutRowAtWidth(row, 300, FONT);
 
     const pill = $('.proj-pill', msg);
     expect(pill).not.toBeNull();
@@ -109,21 +109,21 @@ describe('layoutRow — normal (pretext) path', () => {
       [{ itemIndex: 1, text: 'lines', gapBefore: 0 }],
     ]);
 
-    layoutRow(row, 300, FONT);
+    layoutRowAtWidth(row, 300, FONT);
 
     expect(msg.querySelectorAll('.line').length).toBe(2);
     expect(materializeRichInlineLineRange).toHaveBeenCalledTimes(2);
   });
 });
 
-describe('layoutRow — zero/negative-width fallback (pretext not invoked)', () => {
+describe('layoutRowAtWidth — zero/negative-width fallback (pretext not invoked)', () => {
   for (const width of [0, -10, NaN, undefined]) {
     it(`renders plain-text fallback at width=${String(width)} without calling pretext`, () => {
       const row = makeRow({ raw: 'fallback body', project: 'explorer', target: '/explorer', feature: true });
       const msg = $('.msg', row);
       document.body.appendChild(row);
 
-      layoutRow(row, /** @type {number} */ (width), FONT); // undefined width on purpose
+      layoutRowAtWidth(row, /** @type {number} */ (width), FONT); // undefined width on purpose
 
       const pill = $('.proj-pill', msg);
       expect(pill).not.toBeNull();
@@ -144,14 +144,14 @@ describe('layoutRow — zero/negative-width fallback (pretext not invoked)', () 
     const msg = $('.msg', row);
     document.body.appendChild(row);
 
-    layoutRow(row, 0, FONT);
+    layoutRowAtWidth(row, 0, FONT);
 
     expect(msg.querySelector('.proj-pill')).toBeNull();
     expect(msg.textContent).toBe('plain line');
   });
 });
 
-describe('layoutRow — pretext-throws fallback (caught -> renderFallback)', () => {
+describe('layoutRowAtWidth — pretext-throws fallback (caught -> renderFallback)', () => {
   it('falls back to plain text when prepareRichInline throws, without walking ranges', () => {
     vi.mocked(prepareRichInline).mockImplementation(() => {
       throw new Error('pretext boom');
@@ -161,7 +161,7 @@ describe('layoutRow — pretext-throws fallback (caught -> renderFallback)', () 
     const msg = $('.msg', row);
     document.body.appendChild(row);
 
-    expect(() => layoutRow(row, 300, FONT)).not.toThrow();
+    expect(() => layoutRowAtWidth(row, 300, FONT)).not.toThrow();
 
     expect(prepareRichInline).toHaveBeenCalledTimes(1);
     // the throw short-circuits before any range walking / materializing
@@ -178,7 +178,7 @@ describe('layoutRow — pretext-throws fallback (caught -> renderFallback)', () 
 
 // Commit subjects and project refs are arbitrary text; ones that mention tags are
 // ordinary in a web project and must show as typed, never parse as markup.
-describe('layoutRow — markup in row text stays literal', () => {
+describe('layoutRowAtWidth — markup in row text stays literal', () => {
   const RAW = 'fix <img src=x onerror=alert(1)> & <mark>';
   const PROJECT = '<img src=y>';
 
@@ -194,7 +194,7 @@ describe('layoutRow — markup in row text stays literal', () => {
         { itemIndex: 1, text: RAW, gapBefore },
       ]]);
 
-      layoutRow(row, 300, FONT);
+      layoutRowAtWidth(row, 300, FONT);
 
       expect(msg.querySelector('.line')).not.toBeNull(); // the pretext path ran
       expect($('.proj-pill', msg).textContent).toBe('#' + PROJECT);
@@ -207,7 +207,7 @@ describe('layoutRow — markup in row text stays literal', () => {
     const row = makeRow({ raw: RAW, project: PROJECT });
     const msg = $('.msg', row);
 
-    layoutRow(row, 0, FONT);
+    layoutRowAtWidth(row, 0, FONT);
 
     expect($('.proj-pill', msg).textContent).toBe('#' + PROJECT);
     expect(msg.textContent).toBe('#' + PROJECT + RAW);
@@ -215,14 +215,14 @@ describe('layoutRow — markup in row text stays literal', () => {
   });
 });
 
-describe('layoutRow — early returns', () => {
+describe('layoutRowAtWidth — early returns', () => {
   it('does nothing (no throw) when the row has no .msg', () => {
     const row = document.createElement('div');
     row.className = 'feed-row';
     row.dataset.raw = 'orphan';
     document.body.appendChild(row);
 
-    expect(() => layoutRow(row, 300, FONT)).not.toThrow();
+    expect(() => layoutRowAtWidth(row, 300, FONT)).not.toThrow();
     expect(prepareRichInline).not.toHaveBeenCalled();
   });
 
@@ -232,7 +232,7 @@ describe('layoutRow — early returns', () => {
     msg.textContent = 'leftover';
     document.body.appendChild(row);
 
-    layoutRow(row, 300, FONT);
+    layoutRowAtWidth(row, 300, FONT);
 
     expect(msg.textContent).toBe('');
     expect(prepareRichInline).not.toHaveBeenCalled();

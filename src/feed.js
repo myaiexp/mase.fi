@@ -3,7 +3,7 @@
 import { entriesFor, loadArchive } from './data.js';
 import { dayOf } from './dates.js';
 import { playJitter, clearJitter } from './jitter.js';
-import { relayoutAll, relayoutRow, layoutRows } from './feed-layout.js';
+import { layoutAllRows, layoutRowOrFallback, layoutMeasurableRows } from './feed-layout.js';
 import { announceRelayout, ensureChipNav, ensureRelayout } from './feed-wiring.js';
 import { buildRows } from './feed-rows.js';
 import { keepFromBottom } from './scroll-anchor.js';
@@ -69,7 +69,7 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
   // Pretext lays out each .msg into <span class="line"> children.
   // Must run after rows are in the DOM so .msg has a measurable width.
   // ensureRelayout reads the row width, so it comes after the layout.
-  relayoutAll($feed);
+  layoutAllRows($feed);
   ensureRelayout($feed);
   ensureChipNav($feed, navigate);
   announceRelayout($feed);
@@ -90,7 +90,7 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
   // scramble ends, then announced like any other relayout so an active search
   // (command.js) re-marks it.
   playJitter(tail, (row) => {
-    relayoutRow(row);
+    layoutRowOrFallback(row);
     announceRelayout($feed);
   });
 }
@@ -144,7 +144,7 @@ function revealOlder($feed, state, sentinel) {
     if (seamDay !== null && dayOf(older[older.length - 1].date) === seamDay) seamHeader?.remove();
     // populateRow leaves .msg empty and wrapping grows the rows, so they are laid
     // out in here: the anchoring would under-shoot if it measured them empty.
-    layoutRows(rowEntries.map(({ row }) => row));
+    layoutMeasurableRows(rowEntries.map(({ row }) => row));
   });
   announceRelayout($feed);
 
@@ -238,7 +238,7 @@ function rebuildWindow($feed, state, sentinel) {
   keepFromBottom($feed, () => {
     $feed.querySelectorAll('.feed-row, .feed-day').forEach((el) => el.remove());
     $feed.insertBefore(frag, sentinel.nextSibling);
-    relayoutAll($feed);
+    layoutAllRows($feed);
   });
   announceRelayout($feed);
 }

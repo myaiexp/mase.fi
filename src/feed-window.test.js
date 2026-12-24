@@ -100,8 +100,8 @@ describe('renderFeed windowing', () => {
 // ---- project-chip click navigation (ensureChipNav) ------------------------
 
 describe('renderFeed chip navigation', () => {
-  /** @type {typeof import('./feed-layout.js').layoutRow} */
-  let layoutRow;
+  /** @type {typeof import('./feed-layout.js').layoutRowAtWidth} */
+  let layoutRowAtWidth;
 
   /** @param {{ projectRef?: string, projectChannel?: string, text?: string }} fields @returns {Entry} */
   function chipEntry({ projectRef, projectChannel, text = 'commit' }) {
@@ -117,17 +117,17 @@ describe('renderFeed chip navigation', () => {
     };
   }
 
-  // jsdom reports 0 width, so relayoutAll no-ops and pills never materialize.
-  // layoutRow(0) takes the fallback path and copies row.dataset.targetChannel onto
+  // jsdom reports 0 width, so layoutAllRows no-ops and pills never materialize.
+  // layoutRowAtWidth(0) takes the fallback path and copies row.dataset.targetChannel onto
   // the .proj-pill — the same DOM the click delegate consumes.
   function materializePills() {
     for (const row of rows()) {
-      layoutRow(row, 0, '13px monospace');
+      layoutRowAtWidth(row, 0, '13px monospace');
     }
   }
 
   beforeEach(async () => {
-    ({ layoutRow } = await import('./feed-layout.js'));
+    ({ layoutRowAtWidth } = await import('./feed-layout.js'));
   });
 
   it('navigates to the mapped channel when a data-target-channel chip is clicked', () => {
@@ -171,7 +171,7 @@ describe('renderFeed chip navigation', () => {
 
 // Opening a channel and revealing older rows both set scrollTop from a
 // scrollHeight that is only right once the rows are laid out.
-// jsdom has no layout. scrollHeight stays at BASE until layoutRows runs, then
+// jsdom has no layout. scrollHeight stays at BASE until layoutMeasurableRows runs, then
 // grows by ROW_GROWTH per prepended row — the growth revealOlder must add to
 // scrollTop, and only after that call. A frozen scrollHeight makes the delta
 // 0, so dropping the addition, doubling it, or reading the pre-layout height
@@ -197,8 +197,8 @@ describe('scroll position follows layout', () => {
     const feed = installFeedDom();
 
     vi.doMock('./feed-layout.js', () => ({
-      relayoutAll: () => { order.push('relayoutAll'); },
-      layoutRows: (/** @type {HTMLElement[]} */ batch) => {
+      layoutAllRows: () => { order.push('layoutAllRows'); },
+      layoutMeasurableRows: (/** @type {HTMLElement[]} */ batch) => {
         order.push('layout');
         laidOut = batch.length;
         height += ROW_GROWTH * laidOut;
@@ -225,10 +225,10 @@ describe('scroll position follows layout', () => {
   it('opens at the newest row, scrolling only after the rows are laid out', () => {
     localRender('activity', makeData(450), { immediate: true, navigate: () => {} });
     expect(scrollTop).toBe(BASE_HEIGHT);
-    expect(order).toEqual(['relayoutAll', 'scroll']);
+    expect(order).toEqual(['layoutAllRows', 'scroll']);
   });
 
-  it('adds exactly the post-layout scrollHeight growth, after layoutRows', () => {
+  it('adds exactly the post-layout scrollHeight growth, after layoutMeasurableRows', () => {
     localRender('activity', makeData(450), { immediate: true, navigate: () => {} });
     const before = scrollTop;
     const start = order.length;

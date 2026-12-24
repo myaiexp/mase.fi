@@ -7,18 +7,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { rules } from './css-test-helpers.js';
 
 const css = readFileSync(fileURLToPath(new URL('./styles/feed.css', import.meta.url)), 'utf8');
-
-/** Every [selector, declarations] pair in a flat (non-nested) stylesheet. */
-/** @param {string} text @returns {[string, string][]} */
-function rules(text) {
-  /** @type {[string, string][]} */
-  const out = [];
-  const stripped = text.replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const m of stripped.matchAll(/([^{}]+)\{([^{}]*)\}/g)) out.push([(m[1] ?? '').trim(), m[2] ?? '']);
-  return out;
-}
 
 describe('feed.css row animations', () => {
   it('never fill forwards on a .feed-row rule', () => {

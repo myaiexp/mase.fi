@@ -11,7 +11,7 @@ import { installFeedDom, removeFeedStubs, makeData } from './feed-test-helpers.j
 /** @type {typeof import('./feed.js').renderFeed} */
 let renderFeed;
 /** @type {import('vitest').Mock<(feedEl: Element) => void>} */
-let relayoutAll;
+let layoutAllRows;
 /** @type {HTMLElement} */
 let feed;
 /** @type {number} */
@@ -59,10 +59,10 @@ beforeEach(async () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
     .mockImplementation(() => /** @type {DOMRect} */ ({ width: rowWidth, height: 0, top: 0, left: 0, right: rowWidth, bottom: 0 })); // layout fields the code reads
 
-  relayoutAll = vi.fn();
+  layoutAllRows = vi.fn();
   vi.doMock('./feed-layout.js', () => ({
-    relayoutAll,
-    layoutRows: () => {},
+    layoutAllRows,
+    layoutMeasurableRows: () => {},
   }));
   ({ renderFeed } = await import('./feed.js'));
 });
@@ -73,10 +73,10 @@ afterEach(() => {
 });
 
 // Renders at the current rowWidth and returns a counter of later relayout events;
-// the render's own relayoutAll + event are cleared so only resize effects count.
+// the render's own layoutAllRows + event are cleared so only resize effects count.
 function renderAndWatch() {
   renderFeed('activity', makeData(20), { immediate: true, navigate: () => {} });
-  relayoutAll.mockClear();
+  layoutAllRows.mockClear();
   const events = vi.fn();
   feed.addEventListener('feed:relayout', events);
   return events;
@@ -93,15 +93,15 @@ describe('renderFeed resize relayout', () => {
   it('relays out and fires feed:relayout once when the row width changes', () => {
     const events = renderAndWatch();
     resizeTo(500);
-    expect(relayoutAll).toHaveBeenCalledOnce();
-    expect(relayoutAll).toHaveBeenCalledWith(feed);
+    expect(layoutAllRows).toHaveBeenCalledOnce();
+    expect(layoutAllRows).toHaveBeenCalledWith(feed);
     expect(events).toHaveBeenCalledOnce();
   });
 
   it('does nothing when the width matches the width seeded at render', () => {
     const events = renderAndWatch();
     resizeTo(300);
-    expect(relayoutAll).not.toHaveBeenCalled();
+    expect(layoutAllRows).not.toHaveBeenCalled();
     expect(events).not.toHaveBeenCalled();
   });
 
@@ -109,14 +109,14 @@ describe('renderFeed resize relayout', () => {
     const events = renderAndWatch();
     resizeTo(500);
     resizeTo(500);
-    expect(relayoutAll).toHaveBeenCalledOnce();
+    expect(layoutAllRows).toHaveBeenCalledOnce();
     expect(events).toHaveBeenCalledOnce();
   });
 
   it('skips a zero width (feed hidden or detached)', () => {
     const events = renderAndWatch();
     resizeTo(0);
-    expect(relayoutAll).not.toHaveBeenCalled();
+    expect(layoutAllRows).not.toHaveBeenCalled();
     expect(events).not.toHaveBeenCalled();
   });
 
@@ -128,11 +128,11 @@ describe('renderFeed resize relayout', () => {
     observers[0]?.cb([]);
     expect(rafQueue).toHaveLength(1);
     flushFrames();
-    expect(relayoutAll).toHaveBeenCalledOnce();
+    expect(layoutAllRows).toHaveBeenCalledOnce();
     expect(events).toHaveBeenCalledOnce();
     // The frame cleared the debounce, so the next resize schedules again.
     resizeTo(600);
-    expect(relayoutAll).toHaveBeenCalledTimes(2);
+    expect(layoutAllRows).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -157,7 +157,7 @@ describe('renderFeed resize scroll position', () => {
     Object.defineProperty(feed, 'clientHeight', { get: () => clientHeight });
     Object.defineProperty(feed, 'scrollHeight', { get: () => scrollHeight });
     renderAndWatch();
-    relayoutAll.mockImplementation(() => { scrollHeight = content[1]; });
+    layoutAllRows.mockImplementation(() => { scrollHeight = content[1]; });
     clientHeight = pane[1];
     feed.scrollTop = from;
     resizeTo(500);

@@ -4,6 +4,9 @@
 .feed {
   height: 100%;
   overflow-y: auto;
+  /* Rows are measured while empty, then wrapped. Without the reserved gutter, wrapping
+     that brings the scrollbar in narrows every .msg below its wrap width and clips it. */
+  scrollbar-gutter: stable;
   padding: 8px 20px 18px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -146,7 +149,7 @@
 
 /* IRC-style server-notice lines: slash-command output and index.html's loading
    line (.sys-notice, which /clear removes) and load failures (.load-notice). Deliberately NOT .feed-row:
-   relayoutAll and search both query .feed-row, so these are skipped by both;
+   layoutAllRows and search both query .feed-row, so these are skipped by both;
    the next channel render wipes them. */
 .sys-notice, .load-notice {
   padding: 2px 0;

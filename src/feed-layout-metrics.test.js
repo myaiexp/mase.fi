@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// relayoutAll and relayoutRow: each row's own width, read/write order, unmeasurable rows.
+// layoutAllRows and layoutRowOrFallback: each row's own width, read/write order, unmeasurable rows.
 // @chenglou/pretext/rich-inline is mocked as in feed-layout.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -10,7 +10,7 @@ vi.mock('@chenglou/pretext/rich-inline', () => ({
 }));
 
 import { prepareRichInline, walkRichInlineLineRanges } from '@chenglou/pretext/rich-inline';
-import { relayoutAll, relayoutRow } from './feed-layout.js';
+import { layoutAllRows, layoutRowOrFallback } from './feed-layout.js';
 import { makeRow, setNormalPath } from './feed-layout-test-helpers.js';
 import { $, $$, stubRect } from './dom-test-helpers.js';
 
@@ -34,9 +34,9 @@ function makeFeed(specs) {
 // The width each walk wrapped at, in call order.
 const walkedWidths = () => vi.mocked(walkRichInlineLineRanges).mock.calls.map((c) => c[1]);
 
-describe('relayoutAll', () => {
+describe('layoutAllRows', () => {
   it('does nothing for a feed with no rows', () => {
-    relayoutAll(makeFeed([]));
+    layoutAllRows(makeFeed([]));
     expect(prepareRichInline).not.toHaveBeenCalled();
   });
 
@@ -47,7 +47,7 @@ describe('relayoutAll', () => {
     feed.prepend(bare);
     setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
 
-    relayoutAll(feed);
+    layoutAllRows(feed);
     expect(walkedWidths()).toEqual([300]);
   });
 
@@ -55,7 +55,7 @@ describe('relayoutAll', () => {
     const feed = makeFeed([{ raw: 'a', width: 0 }]);
     $('.msg', feed).textContent = 'laid out earlier';
 
-    relayoutAll(feed);
+    layoutAllRows(feed);
     expect(prepareRichInline).not.toHaveBeenCalled();
     expect($('.msg', feed).textContent).toBe('laid out earlier');
   });
@@ -65,7 +65,7 @@ describe('relayoutAll', () => {
     for (const msg of $$('.msg', feed)) msg.style.font = '13px monospace';
     setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
 
-    relayoutAll(feed);
+    layoutAllRows(feed);
 
     expect(walkedWidths()).toEqual([300, 204]);
     for (const [items] of vi.mocked(prepareRichInline).mock.calls) {
@@ -88,24 +88,24 @@ describe('relayoutAll', () => {
       };
     }
 
-    relayoutAll(feed);
+    layoutAllRows(feed);
     expect(writtenAtRead).toEqual([0, 0]);
     expect(feed.querySelectorAll('.line')).toHaveLength(2);
   });
 });
 
-describe('relayoutRow', () => {
+describe('layoutRowOrFallback', () => {
   it('lays the row out at its own width', () => {
     const feed = makeFeed([{ raw: 'first', width: 300 }, { raw: 'second', width: 204 }]);
     setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
-    relayoutRow($('.feed-row:last-child', feed));
+    layoutRowOrFallback($('.feed-row:last-child', feed));
     expect(walkedWidths()).toEqual([204]);
   });
 
   it('restores the plain text when the width cannot be measured', () => {
     const feed = makeFeed([{ raw: 'real text', width: 0 }]);
     $('.msg', feed).textContent = '%#!&';
-    relayoutRow($('.feed-row', feed));
+    layoutRowOrFallback($('.feed-row', feed));
     expect($('.msg', feed).textContent).toBe('real text');
   });
 });
