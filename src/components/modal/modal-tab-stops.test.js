@@ -2,8 +2,8 @@
 // <base-modal> Tab trap over the rendered composed tree: the library's own components,
 // nested shadow roots and hidden ancestors inside the dialog.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createModal } from './modal-test-helpers.js';
-import { $, $shadow, press, shadow } from '../../dom-test-helpers.js';
+import { createModal, focused, pressTab } from './modal-test-helpers.js';
+import { $, $shadow, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -15,22 +15,6 @@ beforeAll(async () => {
 afterEach(() => {
   document.querySelectorAll('base-modal').forEach((el) => el.remove());
 });
-
-/** The focused element, looked up through every nested shadow root. */
-function focused() {
-  let el = document.activeElement;
-  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-  return el;
-}
-
-/**
- * Press Tab on the focused element. jsdom has no default Tab action, so focus moves
- * only when the trap wraps; returns whether it cancelled the key.
- * @param {{ shiftKey?: boolean }} [opts]
- */
-function pressTab({ shiftKey = false } = {}) {
-  return press(/** @type {Element} */ (focused()), 'Tab', { shiftKey }).defaultPrevented;
-}
 
 /** @param {string} html */
 function openModal(html) {

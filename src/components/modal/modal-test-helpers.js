@@ -1,4 +1,5 @@
-// Shared jsdom mount helpers for the <base-modal> test suites
+// Shared jsdom mount, focus-lookup and Tab-press helpers for the <base-modal> test suites
+import { press } from '../../dom-test-helpers.js';
 
 /**
  * @typedef {HTMLElement & {
@@ -34,4 +35,20 @@ export function appendButton(modal, label, { disabled = false, hidden = false, s
   if (slot) btn.setAttribute('slot', slot);
   modal.appendChild(btn);
   return btn;
+}
+
+/** The focused element, looked up through every nested shadow root. */
+export function focused() {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+/**
+ * Press Tab on the focused element. jsdom has no default Tab action, so focus moves
+ * only when the trap moves it; returns whether it cancelled the key.
+ * @param {{ shiftKey?: boolean }} [opts]
+ */
+export function pressTab({ shiftKey = false } = {}) {
+  return press(/** @type {Element} */ (focused()), 'Tab', { shiftKey }).defaultPrevented;
 }

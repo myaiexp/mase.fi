@@ -2,7 +2,7 @@
 // <base-text-fit> measures its text again when a web font replaces the fallback it was laid out in
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { installTextFitHooks, mountText } from './text-fit-test-helpers.js';
-import { stubFonts, stubRect } from '../../dom-test-helpers.js';
+import { stubFonts } from '../../dom-test-helpers.js';
 
 const measure = installTextFitHooks();
 /** @type {ReturnType<typeof stubFonts>} */
@@ -26,7 +26,7 @@ describe('base-text-fit after a font swap', () => {
   it('moves the truncation point, in every element on the page', async () => {
     const mounted = [await mountText(TEXT), await mountText(TEXT)];
     for (const { el, textEl } of mounted) {
-      stubRect(el, { width: 200 });
+      el.style.width = '200px';
       expect(textEl.textContent).toBe('word word word word word…'); // 25 characters fit
     }
     swapFont(10);
@@ -35,7 +35,7 @@ describe('base-text-fit after a font swap', () => {
 
   it('moves the wrap point', async () => {
     const { el, textEl } = await mountText('word word word word word', { mode: 'wrap', lines: '0' });
-    stubRect(el, { width: 200 });
+    el.style.width = '200px';
     expect(textEl.textContent).toBe('word word word word word');
     swapFont(10);
     expect(textEl.textContent).toBe('word word word word \nword');

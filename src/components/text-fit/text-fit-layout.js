@@ -1,6 +1,7 @@
 // Pure text-layout algorithms for <base-text-fit> — justify, truncate, and
 // optimal-wrap over a pretext `prepared` object. No DOM or element state; the
 // custom element in text-fit.js imports these and owns lifecycle/rendering.
+// All three take `maxLines` as a whole number, where 0 means no limit.
 
 /** @import { PreparedTextWithSegments } from '@chenglou/pretext' */
 /** @typedef {PreparedTextWithSegments & { _font?: string }} Prepared A prepared text with the font stashed by doPrepare. */
@@ -163,8 +164,7 @@ export function truncate(prepared, maxWidth, maxLines, ellipsis = '…') {
   const fullText = fullTextOf(prepared);
   if (fullText === null) return '';
 
-  const stats = measureLineStats(prepared, maxWidth);
-  if (stats.lineCount <= maxLines) return fullText;
+  if (maxLines === 0 || measureLineStats(prepared, maxWidth).lineCount <= maxLines) return fullText;
 
   // Walk lines, collecting all visible lines
   /** @type {string[]} */
@@ -220,6 +220,6 @@ export function wrapOptimal(prepared, maxWidth, maxLines) {
     return kept.join('\n');
   }
 
-  // maxLines <= 0 (no limit): plain wrap at maxWidth
+  // No limit: plain wrap at maxWidth
   return collectLines(prepared, maxWidth).join('\n');
 }

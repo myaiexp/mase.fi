@@ -84,6 +84,15 @@ describe('base-text-fit', () => {
     expect(textEl.textContent).toBe('A'.repeat(50));
   });
 
+  it.each(['fit', 'wrap', 'justify'])('mode=%s takes a negative line limit as unlimited, like 0', async (mode) => {
+    const [negative, zero] = [
+      await mountText('word '.repeat(12), { mode, lines: '-1' }),
+      await mountText('word '.repeat(12), { mode, lines: '0' }),
+    ];
+    expect(negative.textEl.textContent).toContain('word');
+    expect(negative.textEl.textContent).toBe(zero.textEl.textContent);
+  });
+
   it.each(['fit', 'wrap'])('mode=%s lines=0 collapses markup whitespace, which pre-wrap would paint', async (mode) => {
     const { textEl } = await mountText('\n    two\n    words\n  ', { mode, lines: '0' });
     expect(textEl.textContent).toBe('two words');

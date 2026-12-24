@@ -19,6 +19,18 @@ const template = document.createElement('template');
 // Template uses static literal HTML only (no user input)
 template.innerHTML = '<span id="text"></span>';
 
+// The width a ResizeObserver reports as contentRect.width, for a reflow it did not
+// start. getBoundingClientRect() would be the border box, scaled by any transform.
+// A host with no box has no used width: `auto` or a percentage, read as 0.
+/** @param {CSSStyleDeclaration} cs */
+function contentWidth(cs) {
+  if (cs.display === 'none' || !cs.width.endsWith('px')) return 0;
+  const width = parseFloat(cs.width);
+  if (cs.boxSizing !== 'border-box') return width;
+  const edges = [cs.paddingLeft, cs.paddingRight, cs.borderLeftWidth, cs.borderRightWidth];
+  return edges.reduce((left, edge) => left - (parseFloat(edge) || 0), width);
+}
+
 let hyphenateWarned = false;
 let unmeasurableWarned = false;
 
@@ -72,7 +84,7 @@ class BaseTextFit extends HTMLElement {
 
     // Paint synchronously on connect so the element never shows a blank frame
     // waiting for the async ResizeObserver callback. Costs one forced layout
-    // (getBoundingClientRect); if width is 0 (not yet laid out) #reflow paints
+    // (contentWidth); if width is 0 (not yet laid out) #reflow paints
     // the full text and the RO callback corrects it once a real size arrives.
     this.#reflow();
   }
@@ -148,7 +160,8 @@ class BaseTextFit extends HTMLElement {
     }
 
     const parsedLines = parseInt(this.getAttribute('lines') ?? '', 10);
-    const lineLimit = Number.isFinite(parsedLines) ? parsedLines : 1;
+    // 0 is unlimited for all three layout functions; a negative limit means the same.
+    const lineLimit = Number.isFinite(parsedLines) ? Math.max(0, parsedLines) : 1;
     const mode = this.getAttribute('mode') || 'fit';
     const isFit = mode !== 'justify' && mode !== 'wrap';
 
@@ -157,7 +170,7 @@ class BaseTextFit extends HTMLElement {
     // pre-wrap, or the newlines between laid-out lines collapse into one row.
     this.#textEl.style.whiteSpace = isFit && lineLimit === 1 ? 'nowrap' : '';
 
-    const maxWidth = width ?? this.getBoundingClientRect().width;
+    const maxWidth = width ?? contentWidth(cs);
     if (!prepared || maxWidth <= 0) {
       // Unmeasurable text stays unfitted, so let the browser collapse the markup's
       // whitespace and wrap: pre-wrap would paint it, and nowrap would cut the text off.
@@ -169,7 +182,7 @@ class BaseTextFit extends HTMLElement {
     if (mode === 'justify') {
       this.#renderJustified(prepared, maxWidth, lineLimit);
     } else if (isFit) {
-      this.#textEl.textContent = truncate(prepared, maxWidth, lineLimit === 0 ? Infinity : lineLimit);
+      this.#textEl.textContent = truncate(prepared, maxWidth, lineLimit);
     } else {
       this.#textEl.textContent = wrapOptimal(prepared, maxWidth, lineLimit);
     }

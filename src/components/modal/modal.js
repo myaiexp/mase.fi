@@ -1,8 +1,9 @@
 // <base-modal> — centered overlay dialog with slots, focus trap, and Escape/backdrop dismiss
 
 import { mountShadow } from '../shared/mount-shadow.js';
-import { claimEscape, pushOverlay, removeOverlay } from '../shared/overlay-stack.js';
+import { claimEscape, isTopOfItsClass, pushOverlay, removeOverlay } from '../shared/overlay-stack.js';
 import { modalStyles, modalTemplate } from './modal-styles.js';
+import { inOtherLayer } from './other-layer.js';
 import { deepActiveElement, tabOrder } from './tab-stops.js';
 
 class BaseModal extends HTMLElement {
@@ -14,6 +15,10 @@ class BaseModal extends HTMLElement {
   #pressedBackdrop = false;
   /** @type {((e: KeyboardEvent) => void) | null} */
   #onKeyDown = null;
+  // Where the user last pressed or focused inside the dialog: the event's path,
+  // innermost first, so the parents still give the place once the target is gone.
+  /** @type {EventTarget[]} */
+  #lastPlace = [];
 
   constructor() {
     super();
@@ -38,6 +43,15 @@ class BaseModal extends HTMLElement {
       this.#pressedBackdrop = false;
       if (pressed && e.target === backdrop) this.close();
     });
+
+    for (const type of ['pointerdown', 'focusin']) {
+      backdrop.addEventListener(type, (e) => {
+        const path = e.composedPath();
+        const inside = path.slice(0, path.indexOf(backdrop) + 1);
+        // A nested modal's content is not a place here; the control that opened it is.
+        if (!inside.some((node) => node instanceof BaseModal)) this.#lastPlace = inside;
+      }, { capture: true });
+    }
   }
 
   get isOpen() {
@@ -66,6 +80,7 @@ class BaseModal extends HTMLElement {
 
   close() {
     this.#open = false;
+    this.#lastPlace = [];
     this.removeAttribute('open');
     removeOverlay(this);
 
@@ -95,20 +110,35 @@ class BaseModal extends HTMLElement {
   // Wrap when no stop is left in the direction of travel; otherwise the browser
   // moves focus. Going by the focused element's place, not by whether it is the
   // first or last stop, also holds focus that sits on something Tab skips.
+  //
+  // Focus can also be on nothing in the dialog: a press on plain text, or hiding the
+  // focused element, drops it to <body>. The browser would then go on from a place we
+  // cannot read, possibly out of the dialog, so go on from #lastPlace ourselves.
   /** @param {KeyboardEvent} e */
   #wrapTab(e) {
     const active = deepActiveElement();
     const order = tabOrder(this);
-    const at = order.findIndex(({ el }) => el === active);
-    if (at === -1) return; // focus is outside this dialog
-    const ahead = e.shiftKey ? order.slice(0, at) : order.slice(at + 1);
-    if (ahead.some(({ stop }) => stop)) return;
+    let at = order.findIndex(({ el }) => el === active);
+    const lost = at === -1;
+    if (lost) {
+      if (e.defaultPrevented || !isTopOfItsClass(this) || inOtherLayer(active, this)) return;
+      const places = new Map(order.map(({ el }, i) => [/** @type {EventTarget} */ (el), i]));
+      const place = this.#lastPlace.find((node) => places.has(node));
+      at = (place && places.get(place)) ?? (e.shiftKey ? order.length : -1);
+    }
 
     const stops = order.filter(({ stop }) => stop);
-    const target = e.shiftKey ? stops.at(-1) : stops[0];
+    const ahead = (e.shiftKey ? order.slice(0, at) : order.slice(at + 1)).filter(({ stop }) => stop);
+    if (ahead.length && !lost) return;
+
+    const inTravelOrder = ahead.length ? ahead : stops;
+    const target = e.shiftKey ? inTravelOrder.at(-1) : inTravelOrder[0];
     if (!target) return;
-    e.preventDefault();
     target.el.focus();
+    // A native showModal() dialog over this one makes it inert, and focus() does
+    // nothing. Cancelling the key then would leave Tab dead in that dialog.
+    if (lost && deepActiveElement() === active) return;
+    e.preventDefault();
   }
 
   /** @returns {HTMLElement[]} the dialog's Tab stops, in Tab order */

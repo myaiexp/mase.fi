@@ -29,6 +29,16 @@ export function removeOverlay(overlay) {
 }
 
 /**
+ * True when no overlay of the same class opened after `overlay`. A menu open on top
+ * of a modal does not count: it has no Tab trap of its own.
+ * @param {object} overlay
+ * @returns {boolean}
+ */
+export function isTopOfItsClass(overlay) {
+  return stack.filter((o) => o.constructor === overlay.constructor).at(-1) === overlay;
+}
+
+/**
  * True when `e` is an Escape press that `overlay` must close on. Cancels the event,
  * so a dialog of the host page can tell that the key was used.
  * @param {KeyboardEvent} e

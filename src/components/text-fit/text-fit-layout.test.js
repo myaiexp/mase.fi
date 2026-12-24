@@ -78,6 +78,10 @@ describe('truncate', () => {
     expect(truncate(prep('word '.repeat(100)), 200, 3)).toBe(`${five} \n${five} \n${five}…`);
   });
 
+  it('returns the full text when maxLines is 0', () => {
+    expect(truncate(prep('A'.repeat(50)), 200, 0)).toBe('A'.repeat(50));
+  });
+
   it('handles empty text', () => {
     const prepared = prep('');
     const result = truncate(prepared, 200, 1);
