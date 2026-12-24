@@ -225,6 +225,20 @@ describe('mase-fi-daily-summary — fallback + skip paths', () => {
     expect(readFileSync(calls, 'utf8')).toBe('called\n');
   });
 
+  // helm answers the channel list but not the private list: mase-fi-projects refuses
+  // to write and exits non-zero, which must not end the night's run under `set -e`.
+  it('still writes the summaries when the projects refresh fails', () => {
+    const projects = [{ name: 'Kept', slug: 'kept', channel: 'kept', url: null, desc: '' }];
+    writeJson(file, { entries: [log('alpha', 'feat(alpha): only')], projects });
+    const api = join(dir, 'showcase.json');
+    writeJson(api, [{ name: 'Alpha', slug: 'alpha', url: 'https://mase.fi/alpha', tagline: 'a' }]);
+    const r = run({ SHOWCASE_API: `file://${api}` });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('projects refresh failed (non-fatal)');
+    expect(readJson(file).projects).toEqual(projects);
+    expect(dailies().map((e) => e.summary)).toEqual(['feat(alpha): only']);
+  });
+
   it('skips when there are no log entries for today', () => {
     seed([log('beta', 'old commit', '2026-01-01')]); // not today
     const CLAUDE_BIN = writeClaudeStub(dir, { output: 'should not run' });

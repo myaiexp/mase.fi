@@ -1,4 +1,6 @@
 // Shared jsdom harness for the smart-404 DOM-driver tests
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { vi } from 'vitest';
 import { stubReducedMotion } from './dom-test-helpers.js';
 /** @import { Candidate, Route, Suggestion } from './notfound.js' */
@@ -25,55 +27,14 @@ function stubLocation({ pathname = '/missing', search = '', origin = 'https://ma
   return { loc, replace, hrefWrites };
 }
 
-/**
- * @param {string} tag
- * @param {string} id
- * @param {Record<string, unknown>} [extra]
- * @returns {HTMLElement}
- */
-function el(tag, id, extra = {}) {
-  const n = document.createElement(tag);
-  n.id = id;
-  Object.assign(n, extra);
-  return n;
-}
+const PAGE = readFileSync(join(import.meta.dirname, '../404.html'), 'utf8');
 
-/** Mount the element ids notfound-page.js resolves, in their initial state. */
-export function mountDom() {
-  document.body.replaceChildren();
-  const csegs = el('span', 'csegs');
-  for (let i = 0; i < 5; i++) {
-    const s = document.createElement('span');
-    s.className = 'on';
-    csegs.append(s);
-  }
-  const box = el('section', 'countbox', { hidden: true });
-  box.append(
-    el('span', 'clabel', { className: 'clabel', textContent: 'redirecting in' }),
-    el('span', 'cnum', { textContent: '5' }),
-    csegs,
-    el('button', 'gobtn'),
-    el('button', 'staybtn'),
-  );
-  const big = document.createElement('a');
-  big.className = 'big';
-  document.body.append(
-    el('div', 'drain', { hidden: true }),
-    el('div', 'ghost', { textContent: '404' }),
-    el('span', 'dot'),
-    el('span', 'badge', { textContent: 'HTTP 404' }),
-    el('span', 'phead'),
-    el('span', 'ptail'),
-    el('span', 'pellip', { hidden: true }),
-    el('div', 'pnote', { hidden: true }),
-    el('div', 'errline', { textContent: 'error: no such page' }),
-    el('div', 'tailnote', { hidden: true }),
-    el('section', 'sugg'),
-    box,
-    el('div', 'cancelnote', { hidden: true }),
-    el('span', 'fhints'),
-    big,
-  );
+/** Mount 404.html's own body and stylesheet, as shipped. Its script would call start()
+ *  a second time, and its noscript rules are for a browser without scripting. */
+function mountDom() {
+  const page = new window.DOMParser().parseFromString(PAGE, 'text/html');
+  for (const el of page.querySelectorAll('script, noscript')) el.remove();
+  document.body.replaceChildren(...page.querySelectorAll('style'), ...page.body.childNodes);
 }
 
 // Document listeners added during a test. The page's keydown/click handlers
@@ -84,7 +45,7 @@ const tracked = [];
 /** @typedef {ReturnType<typeof installNotFound>} NotFoundEnv */
 
 /** Stub location, matchMedia (motion allowed), fetch (every request 404s) and
- *  console.warn (a failed routes load warns), mount the page skeleton, and track document listeners. Returns the stubs. */
+ *  console.warn (a failed routes load warns), mount the page, and track document listeners. Returns the stubs. */
 export function installNotFound() {
   tracked.length = 0;
   const { loc, replace, hrefWrites } = stubLocation();

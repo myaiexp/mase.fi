@@ -63,6 +63,9 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     expect(byId('ghost').textContent).toBe('403');
     expect(byId('errline').textContent).toBe('error: forbidden');
     expect(document.title).toBe('mase.fi — forbidden');
+    expect(byId('badge').classList.contains('warn')).toBe(true);
+    expect(byId('dot').classList.contains('warn')).toBe(true);
+    expect(getComputedStyle($('#sugg a.big')).fontSize).toBe('32px');
 
     loc.pathname = '/404.html';
     fetchMock.mockClear();

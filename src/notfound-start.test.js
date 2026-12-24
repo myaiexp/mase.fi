@@ -33,15 +33,15 @@ const project = (slug, url, desc = '') => ({ slug, name: slug, desc, url });
 const EXPLORER = project('explorer', 'https://mase.fi/explorer', 'map explorer');
 const GAMES = project('games', 'https://mase.fi/games');
 
-// HEAD answers 200 for paths in `live` and 404 otherwise; GET /projects.json
+// HEAD answers 200 for paths in `live`, 403 for paths in `forbidden` and 404 otherwise; GET /projects.json
 // serves `projects`, or 404s when it is null. Any other GET 404s, so a routes
 // load from the full updates.json feed finds nothing.
-/** @param {{ live?: string[], projects?: unknown[] | null }} [served] */
-function serve({ live = [], projects = null } = {}) {
+/** @param {{ live?: string[], forbidden?: string[], projects?: unknown[] | null }} [served] */
+function serve({ live = [], forbidden = [], projects = null } = {}) {
   fetchMock.mockImplementation(async (url, opts = {}) => {
     if (opts.method === 'HEAD') {
       const ok = live.includes(url);
-      return { ok, status: ok ? 200 : 404 };
+      return { ok, status: ok ? 200 : forbidden.includes(url) ? 403 : 404 };
     }
     if (!projects || url !== '/projects.json') return { ok: false, status: 404, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => ({ projects }) };
@@ -206,6 +206,34 @@ describe('start() — the matching ladder', () => {
     expect($('.bname', bigLink()).textContent).toBe('the full directory');
     runOut();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  // The renderers replace the suggestion, and the 403 answer can land on either side of that.
+  it.each([
+    { when: 'before', headMs: 0, routesMs: 100 },
+    { when: 'after', headMs: 100, routesMs: 0 },
+  ])('a 403 that arrives $when the suggestion renders restyles the page', async ({ headMs, routesMs }) => {
+    loc.pathname = '/explorer/secret';
+    serve({ live: ['/explorer'], forbidden: ['/explorer/secret'], projects: [EXPLORER] });
+    const answer = /** @type {NonNullable<ReturnType<typeof fetchMock.getMockImplementation>>} */ (fetchMock.getMockImplementation());
+    fetchMock.mockImplementation(async (url, opts) => {
+      const ms = url === '/projects.json' ? routesMs : url === '/explorer/secret' ? headMs : 0;
+      await new Promise((resolve) => { setTimeout(resolve, ms); });
+      return answer(url, opts);
+    });
+    start();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(bigLink().getAttribute('href')).toBe('/explorer');
+    expect(getComputedStyle(bigLink()).fontSize).toBe('32px');
+    expect(byId('badge').classList.contains('warn')).toBe(true);
+    expect(byId('dot').classList.contains('warn')).toBe(true);
+  });
+
+  it('a 404 keeps the full-size suggestion', async () => {
+    loc.pathname = '/explorer/x';
+    serve({ live: ['/explorer'] });
+    await start();
+    expect(getComputedStyle(bigLink()).fontSize).toBe('38px');
   });
 
   it('a hung projects.json is cut off at 1500ms: the page still renders, with a warning', async () => {

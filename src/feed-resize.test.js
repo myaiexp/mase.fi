@@ -150,6 +150,7 @@ describe('renderFeed resize scroll position', () => {
     { name: 'wider and shorter, above the bottom', pane: [700, 300], content: [5000, 3000], from: 3300, to: 1700 },
     { name: 'narrower and taller, at the bottom', pane: [300, 700], content: [3000, 5000], from: 2300, to: 4300 },
     { name: 'narrower and taller, above the bottom', pane: [300, 700], content: [3000, 5000], from: 1700, to: 3300 },
+    { name: 'narrower and taller, a fraction above the bottom', pane: [300, 700], content: [3000, 5000], from: 2299.5, to: 4299.5 },
   ])('$name: scrollTop goes from $from to $to', ({ pane, content, from, to }) => {
     let clientHeight = pane[0];
     let scrollHeight = content[0];

@@ -62,6 +62,7 @@ export default defineConfig({
         'src/feed-layout.js': { lines: 98, functions: 100, statements: 98, branches: 75 },
         'src/font-load.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/feed-wiring.js': { lines: 98, functions: 100, statements: 98, branches: 90 },
+        'src/scroll-anchor.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         // The base-components library: other apps load it unversioned, so every
         // push reaches them with no redeploy on their side.
         'src/components/badge/badge.js': { lines: 99, functions: 100, statements: 99, branches: 98 },
@@ -78,6 +79,7 @@ export default defineConfig({
         'src/components/dropdown/dropdown-item.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/select/select-trigger.js': { lines: 98, functions: 100, statements: 96, branches: 72 },
         'src/components/modal/tab-stops.js': { lines: 100, functions: 100, statements: 100, branches: 92 },
+        'src/components/modal/other-layer.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/select/letter-jump.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/text-fit/text-fit-layout.js': { lines: 98, functions: 100, statements: 97, branches: 91 },
         'src/components/shared/menu-flip.js': { lines: 100, functions: 100, statements: 100, branches: 100 },

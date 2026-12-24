@@ -37,9 +37,10 @@ describe('base-context-menu interaction', () => {
   });
 
   // 16. Clicking a separator does nothing
-  it('clicking a separator does nothing', () => {
+  it('clicking a separator does nothing', async () => {
     const cm = createMenu();
     cm.show(100, 100, makeSampleItems());
+    await nextTask(); // the outside-click listener, which must not take this for one
 
     const menu = menuOf(cm);
     const hr = /** @type {HTMLElement} */ (menu.querySelector('hr'));

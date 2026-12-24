@@ -91,7 +91,8 @@ export async function applyRealStatus(path) {
     $('dot').classList.add('warn');
     $('ghost').textContent = '403';
     $('errline').textContent = 'error: forbidden';
-    document.querySelector('.big')?.classList.add('small');
+    // On the container: the renderers replace the suggestion inside it, before or after this.
+    $('sugg').classList.add('forbidden');
   }
 }
 

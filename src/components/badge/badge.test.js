@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // <base-badge> tests: slotted text, status dot vs tag, variants, size, reactive attributes
 import { describe, it, expect, beforeAll } from 'vitest';
-import { $, shadow } from '../../dom-test-helpers.js';
+import { $, $shadow, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./badge.js');
@@ -19,8 +19,8 @@ function createBadge(attrs = {}, text = '') {
 describe('base-badge', () => {
   it('renders slotted text content', () => {
     const el = createBadge({}, 'Active');
-    const slot = shadow(el).querySelector('slot');
-    expect(slot).toBeTruthy();
+    const slot = /** @type {HTMLSlotElement} */ ($shadow('slot', el));
+    expect(slot.assignedNodes().map((n) => n.textContent)).toEqual(['Active']);
   });
 
   it('defaults to tag (no dot)', () => {
@@ -41,26 +41,26 @@ describe('base-badge', () => {
     expect(span.classList.contains('dot')).toBe(false);
   });
 
-  it('status variant sets --bb-color and 8% --bb-tint', () => {
-    const el = createBadge({ type: 'status', variant: 'running' });
-    expect(el.style.getPropertyValue('--bb-color')).toBe('var(--green)');
-    expect(el.style.getPropertyValue('--bb-tint')).toBe('8%');
+  // Every documented variant (docs/base-components.md): a row missing from the lookup
+  // table renders uncoloured in each consuming app.
+  it.each([
+    ['status', 'running', 'var(--green)', '8%'],
+    ['status', 'idle', 'var(--text-dim)', '4%'],
+    ['status', 'queued', 'var(--orange)', '8%'],
+    ['status', 'error', 'var(--red)', '8%'],
+    ['tag', 'feature', 'var(--blue)', '8%'],
+    ['tag', 'security', 'var(--red)', '8%'],
+    ['tag', 'chore', 'var(--text-dim)', '4%'],
+  ])('type="%s" variant="%s" is %s at %s tint', (type, variant, color, tint) => {
+    const el = createBadge({ type, variant });
+    expect(el.style.getPropertyValue('--bb-color')).toBe(color);
+    expect(el.style.getPropertyValue('--bb-tint')).toBe(tint);
   });
 
-  it('tag variant resolves via the tag map', () => {
-    const el = createBadge({ type: 'tag', variant: 'feature' });
-    expect(el.style.getPropertyValue('--bb-color')).toBe('var(--blue)');
-    expect(el.style.getPropertyValue('--bb-tint')).toBe('8%');
-  });
-
-  it('idle uses 4% tint', () => {
-    const el = createBadge({ type: 'status', variant: 'idle' });
-    expect(el.style.getPropertyValue('--bb-tint')).toBe('4%');
-  });
-
-  it('chore uses 4% tint', () => {
-    const el = createBadge({ type: 'tag', variant: 'chore' });
-    expect(el.style.getPropertyValue('--bb-tint')).toBe('4%');
+  it.each([['status', 'feature'], ['tag', 'running']])('type="%s" does not know the other type\'s variant "%s"', (type, variant) => {
+    const el = createBadge({ type, variant });
+    expect(el.style.getPropertyValue('--bb-color')).toBe('');
+    expect(el.style.getPropertyValue('--bb-tint')).toBe('');
   });
 
   it('color attribute overrides variant and drives --bb-color', () => {
