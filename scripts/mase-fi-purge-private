@@ -8,11 +8,11 @@ SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 # all-history stats stay true after a row is deleted.
 source "$SCRIPT_DIR/updates-write.sh"
 source "$SCRIPT_DIR/updates-compact.sh"
+source "$SCRIPT_DIR/private-projects.sh"
 
 UPDATES_FILE="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
 # ARCHIVE_FILE and the nightly compact's retention window (COMPACT_CUTOFF).
 compact_settings
-PRIVATE_API="${PRIVATE_API:-http://localhost:9754/api/projects/private}"
 BACKUP_DIR="${BACKUP_DIR:-/var/lib/mase-fi/backups}"
 PRE_PURGE_KEEP_DAYS=30
 
@@ -31,15 +31,8 @@ expire_pre_purge() {
 }
 expire_pre_purge || echo "purge: could not expire old pre-purge copies in $BACKUP_DIR" >&2
 
-body="$(curl -fsS --max-time 30 "$PRIVATE_API" 2>/dev/null)" || {
-  echo "private API unreachable — nothing written" >&2
-  exit 1
-}
-if ! printf '%s' "$body" | jq -e '.private | type == "array"' >/dev/null 2>&1; then
-  echo "private API reply has no private array — nothing written" >&2
-  exit 1
-fi
-names="$(printf '%s' "$body" | jq -c '[.private[].name | select(type == "string" and length > 0) | ascii_downcase] | unique')"
+rows="$(private_project_rows "nothing written")" || exit 1
+names="$(private_row_names "$rows")"
 
 # Rows may carry a project's channel name instead of the helm name the API lists. If
 # the aliases cannot be read, the helm names are still purged; the non-zero exit then

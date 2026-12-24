@@ -15,6 +15,8 @@ let file;
 let apiFile;
 /** @type {string} */
 let extraFile;
+/** @type {string} */
+let privateFile;
 
 // Point SHOWCASE_API at a local fixture via file:// (curl reads it directly),
 // so the merge runs with no live helm API.
@@ -28,14 +30,18 @@ const setExtra = (arr) => {
   writeFileSync(extraFile, JSON.stringify(arr));
   return extraFile;
 };
+// No project is private here; mase-fi-projects-private.test.js covers the ones that are.
 /** @param {Record<string, string>} [env] */
-const run = (env = {}) => runScript('mase-fi-projects', [], { UPDATES_FILE: file, ...env });
+const run = (env = {}) =>
+  runScript('mase-fi-projects', [], { UPDATES_FILE: file, PRIVATE_API: `file://${privateFile}`, ...env });
 
 beforeEach(() => {
   dir = makeTempDir();
   file = join(dir, 'updates.json');
   apiFile = join(dir, 'showcase.json');
   extraFile = join(dir, 'extra.json');
+  privateFile = join(dir, 'private.json');
+  writeJson(privateFile, { private: [] });
   writeJson(file, { entries: [{ date: '2026-01-01', project: 'x', text: 'keep', category: 'log' }], projects: [] });
 });
 afterEach(() => cleanup(dir));

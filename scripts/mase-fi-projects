@@ -22,11 +22,14 @@
 # from the feed (private or embargoed) is left out, like any other project.
 #
 # Safety: if the showcase API is unreachable or returns nothing, the existing
-# .projects is left untouched (never wiped).
+# .projects is left untouched (never wiped). The same holds, with a non-zero exit,
+# when helm's private list cannot be read for the check in swap_projects.
 set -euo pipefail
 
 # Shared validate + atomic-or-in-place install of updates.json (write_updates_json).
-source "$(dirname "$(readlink -f "$0")")/updates-write.sh"
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+source "$SCRIPT_DIR/updates-write.sh"
+source "$SCRIPT_DIR/private-projects.sh"
 
 UPDATES="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
 API="${SHOWCASE_API:-http://localhost:9754/api/projects/showcase}"
@@ -81,9 +84,26 @@ fi
 # Serialize the read-modify-write against the other updates.json writers. This
 # rewrites the WHOLE file with .projects swapped, so an unlocked run would clobber
 # a concurrent mase-fi-update / deploy .entries append (last-writer-wins).
+#
+# $projects was fetched before the lock was held, so a project on it can have been made
+# private and purged since. The private list is therefore read here, under the lock: a
+# project made private after this read has its purge wait for the lock and remove the
+# row. A private row without a usable name refuses the write, because there is no
+# telling which project it holds back.
 swap_projects() {
-  jq --argjson p "$projects" '.projects = $p' "$1" > "$2"
+  local rows names
+  rows="$(private_project_rows ".projects unchanged")" || return 1
+  if ! jq -e 'all(.[]; type == "object" and (.name | type == "string" and length > 0))' \
+      <<< "$rows" >/dev/null; then
+    echo "private list has a row without a name — .projects unchanged" >&2
+    return 1
+  fi
+  names="$(private_row_names "$rows")" || return 1
+  names="$(with_channel_aliases "$names")" || return 1
+  jq --argjson p "$projects" --argjson names "$names" '
+    .projects = ($p | map(select(any(.slug, .channel; ascii_downcase | IN($names[])) | not)))
+  ' "$1" > "$2"
 }
 with_updates_lock "$UPDATES" ".projects unchanged" swap_projects
 sync_projects_json "$UPDATES"
-echo "wrote $n public channels to $UPDATES"
+echo "wrote $(jq '.projects | length' "$UPDATES") public channels to $UPDATES"
