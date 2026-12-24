@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderConfident, renderFuzzy, renderNone, applyRealStatus } from './notfound-page.js';
 import { installNotFound, removeNotFound, PLAN, candidate } from './notfound-test-helpers.js';
-import { $, byId } from './dom-test-helpers.js';
+import { $, byId, press } from './dom-test-helpers.js';
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 
 /** @type {NotFoundEnv['loc']} */
@@ -28,25 +28,25 @@ afterEach(removeNotFound);
 describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
   it('1–n jumps to a candidate and h goes home', () => {
     renderFuzzy('/exploer', CANDIDATES);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    press(document, '2');
     expect(hrefWrites).toEqual(['/games']);
     hrefWrites.length = 0;
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true }));
+    press(document, 'h');
     expect(hrefWrites).toEqual(['/']);
   });
 
   it('1–n with ctrl/meta/alt held (browser tab switching) does not jump', () => {
     renderFuzzy('/exploer', CANDIDATES);
     for (const mod of ['ctrlKey', 'metaKey', 'altKey']) {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', [mod]: true, bubbles: true }));
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', [mod]: true, bubbles: true }));
+      press(document, '1', { [mod]: true });
+      press(document, 'h', { [mod]: true });
     }
     expect(hrefWrites).toEqual([]);
   });
 
   it('Enter on the none-state goes home', () => {
     renderNone(3);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(document, 'Enter');
     expect(hrefWrites).toEqual(['/']);
   });
 

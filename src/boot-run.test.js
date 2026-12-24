@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { runBoot } from './boot.js';
 import { KEY, NOW, freezeBootClock, throwOn } from './boot-test-helpers.js';
-import { byId } from './dom-test-helpers.js';
+import { byId, press } from './dom-test-helpers.js';
 
 freezeBootClock();
 
@@ -107,7 +107,7 @@ describe('runBoot finish', () => {
 
     // Keydown skip stays armed after natural completion unless finish() sets
     // done. A first keypress must not dispatch a second mase:booted.
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+    press(window, 'x');
     vi.advanceTimersByTime(300);
     expect(booted).toHaveBeenCalledOnce();
   });
@@ -128,12 +128,12 @@ describe('runBoot finish', () => {
     expect(booted).toHaveBeenCalledOnce();
     expect(document.getElementById('boot')).toBeNull();
 
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+    press(window, 'x');
     vi.advanceTimersByTime(300);
     expect(booted).toHaveBeenCalledOnce();
   });
 
-  const pressKey = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+  const pressKey = () => press(window, 'x');
 
   it('ignores a keypress during the 400ms debounce', () => {
     runBoot();

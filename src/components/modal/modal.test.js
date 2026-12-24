@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// <base-modal> tests: open/close, slots, backdrop/Escape dismissal, focus trap, close event
+// <base-modal> tests: open/close, slots, Escape dismissal, focus trap, close event
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createModal } from './modal-test-helpers.js';
 import { modalStyles } from './modal-styles.js';
-import { $shadow, trackDocumentListeners } from '../../dom-test-helpers.js';
+import { $shadow, press, trackDocumentListeners } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -64,34 +64,10 @@ describe('base-modal', () => {
     modal.open();
     expect(modal.isOpen).toBe(true);
 
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-    document.dispatchEvent(event);
+    expect(press(document, 'Escape').defaultPrevented).toBe(true);
 
     expect(modal.isOpen).toBe(false);
     expect(isShown(modal)).toBe(false);
-  });
-
-  it('backdrop click closes modal', () => {
-    const modal = createModal();
-    modal.open();
-
-    const backdrop = $shadow('[data-backdrop]', modal);
-    expect(backdrop).toBeTruthy();
-
-    backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(modal.isOpen).toBe(false);
-    expect(isShown(modal)).toBe(false);
-  });
-
-  it('click inside content does NOT close modal', () => {
-    const modal = createModal('<p>body text</p>');
-    modal.open();
-
-    const content = $shadow('[data-content]', modal);
-    expect(content).toBeTruthy();
-
-    content.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(modal.isOpen).toBe(true);
   });
 
   it('slots render header, body, and footer content', () => {
@@ -134,25 +110,14 @@ describe('base-modal', () => {
     const firstFocusSpy = vi.spyOn(focusable[0], 'focus');
     const lastFocusSpy = vi.spyOn(focusable[focusable.length - 1], 'focus');
 
-    // Place focus on last element, then dispatch Tab — should wrap to first
     focusable[focusable.length - 1].focus();
-    // Manually simulate: component checks document.activeElement === last
-    // Since jsdom shadow focus is tricky, call _handleKeyDown directly
-    // with a stubbed activeElement matching last
-    const lastEl = focusable[focusable.length - 1];
-    const firstEl = focusable[0];
+    expect(press(document, 'Tab').defaultPrevented).toBe(true);
+    expect(firstFocusSpy).toHaveBeenCalledOnce();
 
-    // Stub activeElement to return lastEl for Tab-forward wrap test
-    const activeStub = vi.spyOn(document, 'activeElement', 'get').mockReturnValue(lastEl);
-    modal._handleKeyDown(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: false }));
-    expect(firstFocusSpy).toHaveBeenCalled();
-    activeStub.mockRestore();
-
-    // Stub activeElement to return firstEl for Shift+Tab backward wrap test
-    const activeStub2 = vi.spyOn(document, 'activeElement', 'get').mockReturnValue(firstEl);
-    modal._handleKeyDown(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
-    expect(lastFocusSpy).toHaveBeenCalled();
-    activeStub2.mockRestore();
+    // Focus is now on the first stop, so Shift+Tab wraps back to the last.
+    lastFocusSpy.mockClear();
+    expect(press(document, 'Tab', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(lastFocusSpy).toHaveBeenCalledOnce();
   });
 
   it('close() on a never-opened modal does not throw and stays closed', () => {

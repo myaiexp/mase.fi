@@ -5,7 +5,6 @@
  *   readonly isOpen: boolean,
  *   open: () => void,
  *   close: () => void,
- *   _handleKeyDown: (e: KeyboardEvent) => void,
  *   _getFocusableElements: () => HTMLElement[],
  * }} ModalEl
  */

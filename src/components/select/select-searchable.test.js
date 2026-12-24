@@ -2,7 +2,7 @@
 // <base-select searchable>: typed filtering, no-matches state, close/reset of the query
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getMenu, getTrigger, getOptions, insertText, typeQuery, visibleLabels } from './select-test-helpers.js';
-import { $, $$ } from '../../dom-test-helpers.js';
+import { $, $$, press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -32,7 +32,7 @@ describe('base-select searchable', () => {
     const opts = getOptions(el);
     expect(opts[0].classList.contains('active')).toBe(true);
 
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+    press(getTrigger(el), 'b');
     expect(opts[0].classList.contains('active')).toBe(true);  // unmoved — no jump
     expect(opts[1].classList.contains('active')).toBe(false); // Banana NOT jumped to
   });
@@ -145,7 +145,7 @@ describe('base-select searchable', () => {
     expect(el.isOpen).toBe(true);
     expect($('.no-matches', getMenu(el)).style.display).not.toBe('none');
 
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    press(input, 'Tab');
     expect(el.isOpen).toBe(false);
   });
 

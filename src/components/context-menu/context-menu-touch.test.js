@@ -2,7 +2,7 @@
 // base-context-menu touch and pointer-type handling
 import { describe, it, expect, vi } from 'vitest';
 import { installMenuHooks, createMenu, makeZone, fireContextMenu, firePointerDown } from './context-menu-test-helpers.js';
-import { $shadow } from '../../dom-test-helpers.js';
+import { $shadow, press } from '../../dom-test-helpers.js';
 
 describe('base-context-menu touch', () => {
   installMenuHooks();
@@ -178,7 +178,7 @@ describe('base-context-menu touch', () => {
     const zone = makeZone();
 
     firePointerDown(zone, 'touch');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }));
+    press(document, 'ContextMenu');
     const event = fireContextMenu(zone);
 
     expect(event.defaultPrevented).toBe(true);

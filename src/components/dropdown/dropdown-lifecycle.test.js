@@ -3,7 +3,7 @@
 // re-bind), a swapped trigger, and disconnect teardown of the overlay listeners.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { menuOf } from './dropdown-test-helpers.js';
-import { trackDocumentListeners, nextTask } from '../../dom-test-helpers.js';
+import { trackDocumentListeners, nextTask, press } from '../../dom-test-helpers.js';
 /** @import { DropdownEl } from './dropdown-test-helpers.js' */
 
 beforeAll(async () => {
@@ -114,7 +114,7 @@ describe('base-dropdown lifecycle', () => {
 
     trigger.click();
     expect(el.isOpen).toBe(true);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press(document, 'Escape');
     expect(el.isOpen).toBe(false);
 
     trigger.click();

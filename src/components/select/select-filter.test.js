@@ -3,6 +3,7 @@
 // an action option's '...' button text must never match.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getTrigger, getOptions, typeQuery, visibleLabels } from './select-test-helpers.js';
+import { press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -37,7 +38,7 @@ describe('base-select label matching', () => {
       { value: 'b', label: 'Banana', action: true },
     ] });
     el.open();
-    getTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+    press(getTrigger(el), 'b');
     const highlighted = getOptions(el).find((o) => o.classList.contains('active'));
     expect(highlighted?.dataset.label).toBe('Banana');
   });

@@ -2,7 +2,7 @@
 // <base-select> core: open/close, selection and value, dynamic options, size variant
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getMenu, getTrigger, getOptions, typeQuery, visibleLabels } from './select-test-helpers.js';
-import { trackDocumentListeners, nextTask } from '../../dom-test-helpers.js';
+import { trackDocumentListeners, nextTask, press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -164,7 +164,7 @@ describe('base-select', () => {
     const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
     getTrigger(el).click();
     expect(el.isOpen).toBe(true);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(press(document, 'Escape').defaultPrevented).toBe(true);
     expect(el.isOpen).toBe(false);
   });
 
@@ -206,7 +206,7 @@ describe('base-select', () => {
     expect(getMenu(el).hidden).toBe(true);
 
     el.open();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press(document, 'Escape');
     expect(el.isOpen).toBe(false);
 
     el.open();

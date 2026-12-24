@@ -2,7 +2,7 @@
 // <base-dropdown> open/close, select events, disabled items, flip and divider
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createDropdown, getTrigger, menuOf, collectSelects } from './dropdown-test-helpers.js';
-import { $, $shadow, stubRect, unstubRect, nextTask } from '../../dom-test-helpers.js';
+import { $, $shadow, stubRect, unstubRect, nextTask, press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./dropdown.js');
@@ -75,7 +75,7 @@ describe('base-dropdown', () => {
     getTrigger(el).click();
     expect(el.isOpen).toBe(true);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(press(document, 'Escape').defaultPrevented).toBe(true);
     expect(el.isOpen).toBe(false);
   });
 
@@ -86,7 +86,7 @@ describe('base-dropdown', () => {
     const received = collectSelects(el);
 
     const item = $('base-dropdown-item', el);
-    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(item, 'Enter');
 
     expect(received).toHaveLength(1);
     expect(received[0].value).toBe('enter-val');

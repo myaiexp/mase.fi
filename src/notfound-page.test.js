@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { effectivePath, startCountdown, probePrefixes } from './notfound-page.js';
 import { installNotFound, removeNotFound, PLAN } from './notfound-test-helpers.js';
 import { hungFetch } from './data-test-helpers.js';
-import { byId, stubReducedMotion } from './dom-test-helpers.js';
+import { byId, stubReducedMotion, press } from './dom-test-helpers.js';
 
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 
@@ -122,12 +122,12 @@ describe('startCountdown', () => {
   it('Enter goes now, once: the timer never fires a second replace() and later keys do not cancel', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    press(document, 'Enter');
     expect(replace).toHaveBeenCalledOnce();
     expect(replace).toHaveBeenCalledWith('/explorer');
     vi.advanceTimersByTime(5000);
     expect(replace).toHaveBeenCalledOnce();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press(document, 'Escape');
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     byId('staybtn').click();
     expect(byId('cancelnote').hidden).toBe(true);
@@ -142,7 +142,7 @@ describe('startCountdown', () => {
     expect(replace).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(5000);
     expect(replace).toHaveBeenCalledOnce();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press(document, 'Escape');
     document.body.dispatchEvent(new Event('touchstart', { bubbles: true }));
     expect(byId('cancelnote').hidden).toBe(true);
   });
@@ -150,7 +150,7 @@ describe('startCountdown', () => {
   it('any key other than Enter cancels', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press(document, 'Escape');
     expect(byId('countbox').hidden).toBe(true);
     expect(byId('cancelnote').hidden).toBe(false);
     vi.advanceTimersByTime(5000);
@@ -170,8 +170,8 @@ describe('startCountdown', () => {
     vi.useFakeTimers();
     startCountdown(PLAN, null);
     for (const mod of ['ctrlKey', 'metaKey', 'altKey']) {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', [mod]: true, bubbles: true }));
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', [mod]: true, bubbles: true }));
+      press(document, 'Escape', { [mod]: true });
+      press(document, 'Enter', { [mod]: true });
     }
     expect(replace).not.toHaveBeenCalled();
     expect(byId('countbox').hidden).toBe(false);

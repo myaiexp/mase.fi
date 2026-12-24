@@ -3,7 +3,7 @@
 // focusable list (what counts as a Tab stop) and wrap boundaries.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createModal, appendButton } from './modal-test-helpers.js';
-import { $shadow, shadow } from '../../dom-test-helpers.js';
+import { $shadow, press, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -56,7 +56,7 @@ describe('base-modal focus', () => {
     expect(shadow(modal).activeElement).toBe(closeBtn);
 
     const lastFocusSpy = vi.spyOn(last, 'focus');
-    modal._handleKeyDown(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
+    press(document, 'Tab', { shiftKey: true });
     expect(lastFocusSpy).toHaveBeenCalled();
   });
 
@@ -143,10 +143,7 @@ describe('base-modal focus', () => {
     lastStop.focus();
     expect(document.activeElement).toBe(lastStop);
 
-    const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
-    modal._handleKeyDown(tab);
-
-    expect(tab.defaultPrevented).toBe(true);
+    expect(press(document, 'Tab').defaultPrevented).toBe(true);
     expect(wrapSpy).toHaveBeenCalled();
   });
 
