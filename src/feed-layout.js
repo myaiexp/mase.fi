@@ -118,39 +118,42 @@ export function layoutRow(row, msgWidth, font) {
   msg.replaceChildren(frag);
 }
 
-/** Compute the font CSS shorthand to feed pretext, plus the .msg column width.
- *  Both are uniform across the feed (.msg shares one grid column track). */
-/**
- * @param {Element} feedEl
- * @returns {{ font: string, msgWidth: number } | null}
- */
-export function measureFeedMetrics(feedEl) {
-  const probe = feedEl.querySelector('.feed-row .msg');
-  if (!probe) return null;
-  const cs = getComputedStyle(probe);
-  return {
-    font: cs.font || `${cs.fontWeight || ''} ${cs.fontSize || ''} ${cs.fontFamily || ''}`.trim(),
-    msgWidth: probe.getBoundingClientRect().width,
-  };
+// The CSS font shorthand to feed pretext. Every .msg in the feed has the same font.
+/** @param {Element} msg */
+function msgFont(msg) {
+  const cs = getComputedStyle(msg);
+  return cs.font || `${cs.fontWeight || ''} ${cs.fontSize || ''} ${cs.fontFamily || ''}`.trim();
 }
 
-/** Lay out one row at the feed's current metrics. Unlike relayoutAll this never
- *  skips: with no measurable width the row gets layoutRow's plain fallback, so a
- *  caller that overwrote .msg always gets real content back. */
-/**
- * @param {Element} feedEl
- * @param {HTMLElement} row
- */
-export function relayoutRow(feedEl, row) {
-  const m = measureFeedMetrics(feedEl);
-  layoutRow(row, m ? m.msgWidth : 0, m ? m.font : '');
+/** Lay out one row at its own .msg width. Unlike layoutRows this never skips:
+ *  with no measurable width the row gets layoutRow's plain fallback, so a caller
+ *  that overwrote .msg always gets real content back. */
+/** @param {HTMLElement} row */
+export function relayoutRow(row) {
+  const msg = row.querySelector('.msg');
+  if (msg) layoutRow(row, msg.getBoundingClientRect().width, msgFont(msg));
+}
+
+/** Lay out `rows`, each at its own .msg width: every .feed-row is a separate grid,
+ *  so its nick's length decides how much is left for .msg. All widths are read before
+ *  any row is written, so the batch costs one reflow. A row with no measurable width
+ *  (hidden feed) is left as it is. */
+/** @param {Iterable<HTMLElement>} rows */
+export function layoutRows(rows) {
+  /** @type {{ row: HTMLElement, width: number }[]} */
+  const measured = [];
+  let font = '';
+  for (const row of rows) {
+    const msg = row.querySelector('.msg');
+    if (!msg) continue;
+    font ||= msgFont(msg);
+    measured.push({ row, width: msg.getBoundingClientRect().width });
+  }
+  for (const { row, width } of measured) if (width > 0) layoutRow(row, width, font);
 }
 
 /** Lay out every .feed-row currently in the feed. */
 /** @param {Element} feedEl */
 export function relayoutAll(feedEl) {
-  const m = measureFeedMetrics(feedEl);
-  if (!m || m.msgWidth <= 0) return;
-  const rows = /** @type {NodeListOf<HTMLElement>} */ (feedEl.querySelectorAll('.feed-row'));
-  for (const row of rows) layoutRow(row, m.msgWidth, m.font);
+  layoutRows(/** @type {NodeListOf<HTMLElement>} */ (feedEl.querySelectorAll('.feed-row')));
 }

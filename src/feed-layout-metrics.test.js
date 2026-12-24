@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// measureFeedMetrics and relayoutAll: probe lookup, early returns, uniform-width relayout.
+// relayoutAll and relayoutRow: each row's own width, read/write order, unmeasurable rows.
 // @chenglou/pretext/rich-inline is mocked as in feed-layout.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -10,76 +10,102 @@ vi.mock('@chenglou/pretext/rich-inline', () => ({
 }));
 
 import { prepareRichInline, walkRichInlineLineRanges } from '@chenglou/pretext/rich-inline';
-import { measureFeedMetrics, relayoutAll } from './feed-layout.js';
+import { relayoutAll, relayoutRow } from './feed-layout.js';
 import { makeRow, setNormalPath } from './feed-layout-test-helpers.js';
-import { $, stubRect } from './dom-test-helpers.js';
+import { $, $$, stubRect } from './dom-test-helpers.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
   document.body.replaceChildren();
 });
 
-describe('measureFeedMetrics', () => {
-  it('returns null when the feed has no .feed-row .msg probe', () => {
-    const feed = document.createElement('div');
-    document.body.appendChild(feed);
-    expect(measureFeedMetrics(feed)).toBeNull();
-  });
+/** @param {{ raw: string, width: number }[]} specs one row per spec, its .msg stubbed to `width` */
+function makeFeed(specs) {
+  const feed = document.createElement('div');
+  for (const { raw, width } of specs) {
+    const row = makeRow({ raw });
+    stubRect($('.msg', row), { width });
+    feed.appendChild(row);
+  }
+  document.body.appendChild(feed);
+  return feed;
+}
 
-  it('returns the probe font and measured column width', () => {
-    const feed = document.createElement('div');
-    feed.appendChild(makeRow({ raw: 'probe' }));
-    document.body.appendChild(feed);
-
-    const probe = $('.feed-row .msg', feed);
-    stubRect(probe, { width: 250 });
-
-    const m = measureFeedMetrics(feed);
-    expect(m).not.toBeNull();
-    expect(m?.msgWidth).toBe(250);
-    expect(typeof m?.font).toBe('string');
-  });
-});
+// The width each walk wrapped at, in call order.
+const walkedWidths = () => vi.mocked(walkRichInlineLineRanges).mock.calls.map((c) => c[1]);
 
 describe('relayoutAll', () => {
-  it('returns early without laying out when there is no probe', () => {
-    const feed = document.createElement('div');
-    document.body.appendChild(feed);
-
-    relayoutAll(feed);
+  it('does nothing for a feed with no rows', () => {
+    relayoutAll(makeFeed([]));
     expect(prepareRichInline).not.toHaveBeenCalled();
   });
 
-  it('returns early when the measured width is zero', () => {
-    const feed = document.createElement('div');
-    feed.appendChild(makeRow({ raw: 'a' }));
-    document.body.appendChild(feed);
+  it('skips a row with no .msg and lays out the rest', () => {
+    const feed = makeFeed([{ raw: 'a', width: 300 }]);
+    const bare = document.createElement('div');
+    bare.className = 'feed-row';
+    feed.prepend(bare);
+    setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
 
-    const probe = $('.feed-row .msg', feed);
-    stubRect(probe, { width: 0 });
+    relayoutAll(feed);
+    expect(walkedWidths()).toEqual([300]);
+  });
+
+  it('leaves a row with no measurable width as it is', () => {
+    const feed = makeFeed([{ raw: 'a', width: 0 }]);
+    $('.msg', feed).textContent = 'laid out earlier';
 
     relayoutAll(feed);
     expect(prepareRichInline).not.toHaveBeenCalled();
+    expect($('.msg', feed).textContent).toBe('laid out earlier');
   });
 
-  it('lays out every feed row at the uniform measured width', () => {
-    const feed = document.createElement('div');
-    feed.appendChild(makeRow({ raw: 'first' }));
-    feed.appendChild(makeRow({ raw: 'second' }));
-    document.body.appendChild(feed);
-
-    const probe = $('.feed-row .msg', feed);
-    stubRect(probe, { width: 300 });
-
+  it('lays out every row at its own measured width, in the .msg font', () => {
+    const feed = makeFeed([{ raw: 'first', width: 300 }, { raw: 'second', width: 204 }]);
+    for (const msg of $$('.msg', feed)) msg.style.font = '13px monospace';
     setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
 
     relayoutAll(feed);
 
-    // one layoutRow -> one walk per row
-    expect(walkRichInlineLineRanges).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(walkRichInlineLineRanges).mock.calls[0]?.[1]).toBe(300);
-    for (const msg of feed.querySelectorAll('.feed-row .msg')) {
-      expect(msg.querySelector('.line')).not.toBeNull();
+    expect(walkedWidths()).toEqual([300, 204]);
+    for (const [items] of vi.mocked(prepareRichInline).mock.calls) {
+      expect(items.map((i) => i.font)).toEqual(['13px monospace']);
     }
+    for (const msg of $$('.msg', feed)) expect(msg.querySelector('.line')).not.toBeNull();
+  });
+
+  // Reading a width after writing a row forces a reflow per row.
+  it('reads every width before writing any row', () => {
+    const feed = makeFeed([{ raw: 'first', width: 300 }, { raw: 'second', width: 204 }]);
+    setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
+    /** @type {number[]} */
+    const writtenAtRead = [];
+    for (const msg of $$('.msg', feed)) {
+      const read = msg.getBoundingClientRect;
+      msg.getBoundingClientRect = () => {
+        writtenAtRead.push(feed.querySelectorAll('.line').length);
+        return read();
+      };
+    }
+
+    relayoutAll(feed);
+    expect(writtenAtRead).toEqual([0, 0]);
+    expect(feed.querySelectorAll('.line')).toHaveLength(2);
+  });
+});
+
+describe('relayoutRow', () => {
+  it('lays the row out at its own width', () => {
+    const feed = makeFeed([{ raw: 'first', width: 300 }, { raw: 'second', width: 204 }]);
+    setNormalPath([[{ itemIndex: 0, text: 'x', gapBefore: 0 }]]);
+    relayoutRow($('.feed-row:last-child', feed));
+    expect(walkedWidths()).toEqual([204]);
+  });
+
+  it('restores the plain text when the width cannot be measured', () => {
+    const feed = makeFeed([{ raw: 'real text', width: 0 }]);
+    $('.msg', feed).textContent = '%#!&';
+    relayoutRow($('.feed-row', feed));
+    expect($('.msg', feed).textContent).toBe('real text');
   });
 });

@@ -3,7 +3,7 @@
 import { entriesFor, loadArchive } from './data.js';
 import { dayOf } from './dates.js';
 import { playJitter, clearJitter } from './jitter.js';
-import { relayoutAll, relayoutRow, layoutRow, measureFeedMetrics } from './feed-layout.js';
+import { relayoutAll, relayoutRow, layoutRows } from './feed-layout.js';
 import { ensureChipNav, ensureResizeObserver } from './feed-wiring.js';
 import { buildRows } from './feed-rows.js';
 import { noticeLine } from './sys-notice.js';
@@ -88,7 +88,7 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
   // scramble ends, then announced like any other relayout so an active search
   // (command.js) re-marks it.
   playJitter(tail, (row) => {
-    relayoutRow($feed, row);
+    relayoutRow(row);
     $feed.dispatchEvent(new CustomEvent('feed:relayout'));
   });
 }
@@ -143,8 +143,7 @@ function revealOlder($feed, state, sentinel) {
 
   // populateRow leaves .msg empty; wrapping grows the rows. Lay them out
   // before reading the new scrollHeight, otherwise the compensation under-shoots.
-  const m = measureFeedMetrics($feed);
-  if (m && m.msgWidth > 0) for (const { row } of rowEntries) layoutRow(row, m.msgWidth, m.font);
+  layoutRows(rowEntries.map(({ row }) => row));
   $feed.scrollTop += $feed.scrollHeight - prevHeight;
   $feed.dispatchEvent(new CustomEvent('feed:relayout'));
 

@@ -170,9 +170,9 @@ describe('renderFeed chip navigation', () => {
 
 // Opening a channel and revealing older rows both set scrollTop from a
 // scrollHeight that is only right once the rows are laid out.
-// jsdom has no layout. scrollHeight stays at BASE until layoutRow runs, then
+// jsdom has no layout. scrollHeight stays at BASE until layoutRows runs, then
 // grows by ROW_GROWTH per prepended row — the growth revealOlder must add to
-// scrollTop, and only after those calls. A frozen scrollHeight makes the delta
+// scrollTop, and only after that call. A frozen scrollHeight makes the delta
 // 0, so dropping the addition, doubling it, or reading the pre-layout height
 // still passes an order-only check.
 describe('scroll position follows layout', () => {
@@ -182,6 +182,8 @@ describe('scroll position follows layout', () => {
   let localRender;
   /** @type {number} */
   let scrollTop;
+  /** @type {number} */
+  let laidOut;
   const BASE_HEIGHT = 1000;
   const ROW_GROWTH = 17;
 
@@ -189,18 +191,16 @@ describe('scroll position follows layout', () => {
     vi.resetModules();
     order = [];
     scrollTop = 0;
+    laidOut = 0;
     let height = BASE_HEIGHT;
     const feed = installFeedDom();
 
     vi.doMock('./feed-layout.js', () => ({
       relayoutAll: () => { order.push('relayoutAll'); },
-      measureFeedMetrics: () => {
-        order.push('measure');
-        return { msgWidth: 80, font: '13px monospace' };
-      },
-      layoutRow: () => {
+      layoutRows: (/** @type {HTMLElement[]} */ batch) => {
         order.push('layout');
-        height += ROW_GROWTH;
+        laidOut = batch.length;
+        height += ROW_GROWTH * laidOut;
       },
     }));
 
@@ -227,19 +227,13 @@ describe('scroll position follows layout', () => {
     expect(order).toEqual(['relayoutAll', 'scroll']);
   });
 
-  it('adds exactly the post-layout scrollHeight growth, after layoutRow', () => {
+  it('adds exactly the post-layout scrollHeight growth, after layoutRows', () => {
     localRender('activity', makeData(450), { immediate: true, navigate: () => {} });
     const before = scrollTop;
     const start = order.length;
     lastIo().fire();
-    const reveal = order.slice(start);
-    const firstLayout = reveal.indexOf('layout');
-    const firstScroll = reveal.indexOf('scroll');
-    const layouts = reveal.filter((step) => step === 'layout').length;
-    expect(firstLayout).toBeGreaterThanOrEqual(0);
-    expect(firstScroll).toBeGreaterThanOrEqual(0);
-    expect(firstLayout).toBeLessThan(firstScroll);
-    expect(layouts).toBeGreaterThan(0);
-    expect(scrollTop).toBe(before + layouts * ROW_GROWTH);
+    expect(order.slice(start)).toEqual(['layout', 'scroll']);
+    expect(laidOut).toBe(200);
+    expect(scrollTop).toBe(before + 200 * ROW_GROWTH);
   });
 });

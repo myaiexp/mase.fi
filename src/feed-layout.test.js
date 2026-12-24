@@ -2,7 +2,7 @@
 // Unit tests for layoutRow(): the normal (pretext-succeeds) path, the two
 // fallbacks — zero/negative width (pretext never invoked) and pretext throwing
 // (caught -> renderFallback) — literal markup in row text, and early returns.
-// measureFeedMetrics / relayoutAll are tested in feed-layout-metrics.test.js.
+// relayoutAll / relayoutRow are tested in feed-layout-metrics.test.js.
 // @chenglou/pretext/rich-inline is fully mocked so each branch (incl. the
 // regression-prone fallbacks) is driven deterministically without depending on
 // real text measurement; feed-layout-pretext.test.js runs the real library.

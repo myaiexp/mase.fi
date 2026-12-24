@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// Resize relayout tests for renderFeed's ResizeObserver: when the .msg column
+// Resize relayout tests for renderFeed's ResizeObserver: when the feed row
 // width changes, the materialized rows are re-laid out and 'feed:relayout' fires
 // so command.js re-applies search marks. jsdom has no layout or ResizeObserver,
 // so the observer callback is captured, rAF is queued and flushed by hand, and
-// the .msg width comes from a getBoundingClientRect spy.
+// the row width comes from a getBoundingClientRect spy.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installFeedDom, removeFeedStubs, makeData } from './feed-test-helpers.js';
 
@@ -14,7 +14,7 @@ let relayoutAll;
 /** @type {HTMLElement} */
 let feed;
 /** @type {number} */
-let msgWidth;
+let rowWidth;
 /** @type {{ cb: (entries: unknown[]) => void, targets: Element[] }[]} */
 let observers;
 /** @type {FrameRequestCallback[]} */
@@ -29,7 +29,7 @@ function flushFrames() {
 // Simulates a resize: the observer fires, then the next frame runs.
 /** @param {number} width */
 function resizeTo(width) {
-  msgWidth = width;
+  rowWidth = width;
   observers.at(-1)?.cb([]);
   flushFrames();
 }
@@ -39,7 +39,7 @@ beforeEach(async () => {
   feed = installFeedDom();
   observers = [];
   rafQueue = [];
-  msgWidth = 300;
+  rowWidth = 300;
 
   globalThis.ResizeObserver = /** @type {typeof ResizeObserver} */ (/** @type {unknown} */ (class {
     /** @param {(entries: unknown[]) => void} cb */
@@ -56,13 +56,12 @@ beforeEach(async () => {
   }));
   vi.stubGlobal('requestAnimationFrame', (/** @type {FrameRequestCallback} */ cb) => rafQueue.push(cb));
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    .mockImplementation(() => /** @type {DOMRect} */ ({ width: msgWidth, height: 0, top: 0, left: 0, right: msgWidth, bottom: 0 })); // layout fields the code reads
+    .mockImplementation(() => /** @type {DOMRect} */ ({ width: rowWidth, height: 0, top: 0, left: 0, right: rowWidth, bottom: 0 })); // layout fields the code reads
 
   relayoutAll = vi.fn();
   vi.doMock('./feed-layout.js', () => ({
     relayoutAll,
-    measureFeedMetrics: () => ({ msgWidth, font: '13px monospace' }),
-    layoutRow: () => {},
+    layoutRows: () => {},
   }));
   ({ renderFeed } = await import('./feed.js'));
 });
@@ -72,7 +71,7 @@ afterEach(() => {
   removeFeedStubs();
 });
 
-// Renders at the current msgWidth and returns a counter of later relayout events;
+// Renders at the current rowWidth and returns a counter of later relayout events;
 // the render's own relayoutAll + event are cleared so only resize effects count.
 function renderAndWatch() {
   renderFeed('activity', makeData(20), { immediate: true, navigate: () => {} });
@@ -90,7 +89,7 @@ describe('renderFeed resize relayout', () => {
     expect(observers[0]?.targets).toEqual([feed]);
   });
 
-  it('relays out and fires feed:relayout once when the .msg width changes', () => {
+  it('relays out and fires feed:relayout once when the row width changes', () => {
     const events = renderAndWatch();
     resizeTo(500);
     expect(relayoutAll).toHaveBeenCalledOnce();
@@ -122,7 +121,7 @@ describe('renderFeed resize relayout', () => {
 
   it('coalesces observer callbacks within one frame into a single relayout', () => {
     const events = renderAndWatch();
-    msgWidth = 400;
+    rowWidth = 400;
     observers[0]?.cb([]);
     observers[0]?.cb([]);
     observers[0]?.cb([]);

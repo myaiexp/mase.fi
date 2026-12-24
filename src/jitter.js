@@ -43,8 +43,8 @@ export function playJitter(rowEntries, settle) {
       }, at));
     }
     timers.push(setTimeout(() => {
+      nickEl.textContent = originalNick; // before settle, which measures the row beside it
       settle(row);
-      nickEl.textContent = originalNick;
       row.classList.remove('jitter');
     }, start + JITTER_MS));
   });

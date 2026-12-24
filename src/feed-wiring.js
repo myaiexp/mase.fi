@@ -32,10 +32,12 @@ export function ensureChipNav($feed, navigate) {
   });
 }
 
-// Re-lay out feed rows when the available .msg column width changes (e.g. the
-// pane reflowed on viewport resize). One observer per feed element — installed
-// lazily on first render. rAF-debounced so we don't thrash during drag-resize.
-// The per-observer width/rAF state lives in this closure (not module scope), so
+// Re-lay out feed rows when the row width changes (e.g. the pane reflowed on
+// viewport resize). The width compared is a whole .feed-row's, which only the feed
+// decides. A .msg's also depends on its row's nick, so after a channel switch the
+// first .msg could match the old width by chance and the resize would be missed.
+// One observer per feed element — installed lazily on first render. rAF-debounced
+// so we don't thrash during drag-resize. The per-observer width/rAF state lives in this closure (not module scope), so
 // each feed element's observer tracks its own width independently. relayoutAll
 // only touches the materialized (windowed) rows, so the cost stays bounded.
 /** @param {HTMLElement} $feed */
@@ -43,17 +45,17 @@ export function ensureResizeObserver($feed) {
   if (resizeObservers.has($feed)) return;
   // Seed with the post-initial-layout width so the observer's first auto-fire
   // doesn't trigger a redundant relayout right after renderFeed finishes.
-  const seedProbe = $feed.querySelector('.feed-row .msg');
-  let lastMsgWidth = seedProbe ? seedProbe.getBoundingClientRect().width : 0;
+  const seedProbe = $feed.querySelector('.feed-row');
+  let lastRowWidth = seedProbe ? seedProbe.getBoundingClientRect().width : 0;
   let resizeRaf = 0;
   const obs = new ResizeObserver(() => {
     if (resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
-      const probe = $feed.querySelector('.feed-row .msg');
+      const probe = $feed.querySelector('.feed-row');
       const w = probe ? probe.getBoundingClientRect().width : 0;
-      if (!w || w === lastMsgWidth) return;
-      lastMsgWidth = w;
+      if (!w || w === lastRowWidth) return;
+      lastRowWidth = w;
       relayoutAll($feed);
       // Notify listeners (e.g. command.js search) so they can re-decorate.
       $feed.dispatchEvent(new CustomEvent('feed:relayout'));
