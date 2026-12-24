@@ -24,7 +24,7 @@ How the homepage (`index.html`, entry `src/main.js`) boots, routes, renders chan
 | `#activity` | every `log` entry (commits) |
 
 - **Registry:** `buildRegistry` in `src/registry.js` builds `[home, ...projects, activity]`, projects ordered by their newest `log` or `feature` entry.
-- **Imports:** `registry.js` imports nothing from the app. Renderers read the registry from it directly; `channels.js` re-exports the same reads for modules that already depend on the router. A renderer importing `channels.js` would create an import cycle, which is why the router passes `navigate` into `renderFeed` and `feed.js` announces archived rows with a `feed:archive` event.
+- **Imports:** `registry.js` imports nothing from the app. Every module reads the registry from it directly; `channels.js` only builds it. A renderer importing `channels.js` would create an import cycle, which is why the router passes `navigate` into `renderFeed` and `feed.js` announces archived rows with a `feed:archive` event.
 - **Name and id:** the sidebar, tabs, topic bar and `/` popup show the product name (`name`, falling back to the id). The id is the address: the hash, `data-ch`, and what Tab completes after `/`.
 - **Where each project appears:** the sidebar lists only projects with an entry in the hot file (`updates.json`) routed to them. The registry keeps every project, so the hash and `/` still open an empty one. The mobile tab bar does not apply the sidebar's filter.
 - **Nicks:** a `log` speaks as `git`, any other entry as its project, and an entry without a project as `mase` (`pickNick` in `src/data-normalize.js`). `#home` therefore reads as a standup with one colour per project (`nickColor` in `src/feed-rows.js`).

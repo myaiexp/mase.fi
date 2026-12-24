@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // navigate(): hash writing, unknown-id coercion, topic chrome, and the first-vs-switch render paths.
-// Registry, chHeat/chAccent and initChannels tests live in channels.test.js.
+// initChannels tests live in channels.test.js, registry tests in registry.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { proj, seedData, setupDom, initCapturing } from './channels-test-helpers.js';
 import { appData } from './data-test-helpers.js';
@@ -18,6 +18,8 @@ vi.mock('./sidebar.js', () => ({ setActiveChannel: vi.fn() }));
 
 /** @type {typeof import('./channels.js')} */
 let channels;
+/** @type {typeof import('./registry.js')} */
+let registry;
 /** @type {typeof import('./sidebar.js')} */
 let sidebar;
 /** @type {typeof import('./pinned.js')} */
@@ -52,6 +54,7 @@ beforeEach(async () => {
   setupDom();
   window.history.replaceState(null, '', '/'); // clear any hash from a prior test (no event)
   channels = await import('./channels.js');
+  registry = await import('./registry.js'); // the instance channels.js just loaded
   sidebar = await import('./sidebar.js');
   pinned = await import('./pinned.js');
   feed = await import('./feed.js');
@@ -88,7 +91,7 @@ describe('navigate', () => {
     'coerces the inherited Object key %s to home',
     (id) => {
       seed();
-      expect(channels.channelById(id)).toBeUndefined();
+      expect(registry.channelById(id)).toBeUndefined();
       channels.navigate(id);
       expect(channels.getCurrentChannelId()).toBe('home');
       expect(location.hash).toBe('#/home');
