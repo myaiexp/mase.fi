@@ -100,7 +100,8 @@ export function paintChar(span, original, dest) {
 }
 
 // The logo's monospace grid and its pixel size, or null when the host cannot be
-// measured.
+// measured. Never throws: the beam is decoration, and navigate() renders the feed
+// after the card it runs in.
 /**
  * @param {HTMLElement} asciiEl
  * @param {string} logoText
@@ -116,8 +117,14 @@ function measureCharGrid(asciiEl, logoText) {
 
   const rows = logoText.split('\n');
   const longest = rows.reduce((a, b) => a.length > b.length ? a : b, '');
-  const longestPrepared = prepareWithSegments(longest, fontShorthand, { whiteSpace: 'pre-wrap' });
-  const width = measureNaturalWidth(longestPrepared);
+  let width;
+  try {
+    // Throws without Intl.Segmenter or a 2D canvas context.
+    width = measureNaturalWidth(prepareWithSegments(longest, fontShorthand, { whiteSpace: 'pre-wrap' }));
+  } catch (err) {
+    console.warn('mountBeam: cannot measure the logo, leaving it static', err);
+    return null;
+  }
   const charWidth = longest.length > 0 ? width / longest.length : 0;
   if (!(charWidth > 0)) return null;
 

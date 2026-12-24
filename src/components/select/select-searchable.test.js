@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // <base-select searchable>: typed filtering, no-matches state, close/reset of the query
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getMenu, getTrigger, getOptions, insertText } from './select-test-helpers.js';
+import { createSelect, getMenu, getTrigger, getOptions, insertText, typeQuery, visibleLabels } from './select-test-helpers.js';
 import { $, $$ } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
@@ -50,8 +50,7 @@ describe('base-select searchable', () => {
     insertText(input, 'b');
 
     expect(input.value).toBe('b');
-    const visible = getOptions(el).filter(o => o.style.display !== 'none');
-    expect(visible.map(o => o.dataset.label)).toEqual(['Banana']);
+    expect(visibleLabels(el)).toEqual(['Banana']);
   });
 
   it('clicking into the selected label still filters on the one character typed', () => {
@@ -70,8 +69,7 @@ describe('base-select searchable', () => {
     insertText(input, 'b');
 
     expect(input.value).toBe('b');
-    const visible = getOptions(el).filter(o => o.style.display !== 'none');
-    expect(visible.map(o => o.dataset.label)).toEqual(['Banana']);
+    expect(visibleLabels(el)).toEqual(['Banana']);
   });
 
   it('a second open() does not wipe an in-progress query', () => {
@@ -83,13 +81,11 @@ describe('base-select searchable', () => {
     const input = getTrigger(el);
     expect(input.value).toBe('');
 
-    input.value = 'ban';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'ban');
     el.open();
 
     expect(input.value).toBe('ban');
-    const visible = getOptions(el).filter(o => o.style.display !== 'none');
-    expect(visible.map(o => o.dataset.label)).toEqual(['Banana']);
+    expect(visibleLabels(el)).toEqual(['Banana']);
   });
 
   it('typing filters options', () => {
@@ -99,14 +95,9 @@ describe('base-select searchable', () => {
     ] });
     el.open();
 
-    const input = getTrigger(el);
-    input.value = 'app';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'app');
 
-    const opts = getOptions(el);
-    const visible = opts.filter(o => o.style.display !== 'none');
-    expect(visible).toHaveLength(1);
-    expect(visible[0].textContent).toBe('Apple');
+    expect(visibleLabels(el)).toEqual(['Apple']);
   });
 
   it('filters case-insensitively', () => {
@@ -116,13 +107,9 @@ describe('base-select searchable', () => {
     ] });
     el.open();
 
-    const input = getTrigger(el);
-    input.value = 'BANANA';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'BANANA');
 
-    const visible = getOptions(el).filter(o => o.style.display !== 'none');
-    expect(visible).toHaveLength(1);
-    expect(visible[0].textContent).toBe('Banana');
+    expect(visibleLabels(el)).toEqual(['Banana']);
   });
 
   it('group headers hide when all options hidden', () => {
@@ -132,9 +119,7 @@ describe('base-select searchable', () => {
     ] });
     el.open();
 
-    const input = getTrigger(el);
-    input.value = 'carrot';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'carrot');
 
     const headers = $$('.group-header', getMenu(el));
     expect(headers[0].style.display).toBe('none');
@@ -145,9 +130,7 @@ describe('base-select searchable', () => {
     const el = createSelect({ searchable: true, options: [{ value: 'a', label: 'Apple' }] });
     el.open();
 
-    const input = getTrigger(el);
-    input.value = 'zzz';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'zzz');
 
     const noMatch = $('.no-matches', getMenu(el));
     expect(noMatch.style.display).not.toBe('none');
@@ -158,8 +141,7 @@ describe('base-select searchable', () => {
     el.open();
 
     const input = getTrigger(el);
-    input.value = 'zzz';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'zzz');
     expect(el.isOpen).toBe(true);
     expect($('.no-matches', getMenu(el)).style.display).not.toBe('none');
 
@@ -174,14 +156,11 @@ describe('base-select searchable', () => {
     ] });
     el.open();
 
-    const input = getTrigger(el);
-    input.value = 'apple';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(getOptions(el).filter(o => o.style.display !== 'none')).toHaveLength(1);
+    typeQuery(el, 'apple');
+    expect(visibleLabels(el)).toEqual(['Apple']);
 
-    input.value = '';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(getOptions(el).filter(o => o.style.display !== 'none')).toHaveLength(2);
+    typeQuery(el, '');
+    expect(visibleLabels(el)).toEqual(['Apple', 'Banana']);
   });
 
   it('focus opens menu in searchable mode', () => {
@@ -207,8 +186,7 @@ describe('base-select searchable', () => {
     el.open();
 
     const input = getTrigger(el);
-    input.value = 'ban';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'ban');
     expect(input.value).toBe('ban');
 
     el.close();
@@ -220,8 +198,7 @@ describe('base-select searchable', () => {
     el.open();
 
     const input = getTrigger(el);
-    input.value = 'app';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'app');
 
     el.close();
     expect(input.value).toBe('');
@@ -234,16 +211,14 @@ describe('base-select searchable', () => {
     ] });
     el.open();
 
-    const input = getTrigger(el);
-    input.value = 'ban';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(getOptions(el).filter(o => o.style.display !== 'none')).toHaveLength(1);
+    typeQuery(el, 'ban');
+    expect(visibleLabels(el)).toEqual(['Banana']);
 
     el.close();
     el.open();
     // Filter abandoned: every option visible again (incl. the selected Apple,
     // which the restored input now displays) and no-matches stays hidden.
-    expect(getOptions(el).filter(o => o.style.display !== 'none')).toHaveLength(2);
+    expect(visibleLabels(el)).toEqual(['Apple', 'Banana']);
     expect($('.no-matches', getMenu(el)).style.display).toBe('none');
   });
 
@@ -254,9 +229,7 @@ describe('base-select searchable', () => {
     ] });
     el.open();
 
-    const input = getTrigger(el);
-    input.value = 'carrot';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'carrot');
     const headers = $$('.group-header', getMenu(el));
     expect(headers[0].style.display).toBe('none');
 

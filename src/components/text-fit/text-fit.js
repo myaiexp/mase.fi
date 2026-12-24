@@ -19,6 +19,7 @@ const template = document.createElement('template');
 template.innerHTML = '<span id="text"></span>';
 
 let hyphenateWarned = false;
+let unmeasurableWarned = false;
 
 class BaseTextFit extends HTMLElement {
   static observedAttributes = ['lines', 'mode', 'hyphenate'];
@@ -119,6 +120,23 @@ class BaseTextFit extends HTMLElement {
     }
   }
 
+  // The measured text, or null where pretext throws (no Intl.Segmenter or 2D canvas).
+  /**
+   * @param {string} font
+   * @returns {Prepared | null}
+   */
+  #prepare(font) {
+    try {
+      return doPrepare(this.#fullText, font);
+    } catch (err) {
+      if (!unmeasurableWarned) {
+        unmeasurableWarned = true;
+        console.warn('<base-text-fit>: cannot measure text, showing it in full.', err);
+      }
+      return null;
+    }
+  }
+
   /** @param {number} [width] */
   #reflow(width) {
     if (!this.#fullText) {
@@ -131,7 +149,7 @@ class BaseTextFit extends HTMLElement {
     let prepared = this.#prepared;
     if (font !== this.#cachedFont || !prepared) {
       this.#cachedFont = font;
-      prepared = this.#prepared = doPrepare(this.#fullText, font);
+      prepared = this.#prepared = this.#prepare(font);
     }
 
     const parsedLines = parseInt(this.getAttribute('lines') ?? '', 10);
@@ -145,7 +163,7 @@ class BaseTextFit extends HTMLElement {
     this.#textEl.style.whiteSpace = isFit && lineLimit === 1 ? 'nowrap' : '';
 
     const maxWidth = width ?? this.getBoundingClientRect().width;
-    if (maxWidth <= 0) {
+    if (!prepared || maxWidth <= 0) {
       this.#textEl.textContent = this.#fullText;
       return;
     }

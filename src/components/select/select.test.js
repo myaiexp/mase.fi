@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // <base-select> core: open/close, selection and value, dynamic options, size variant
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getMenu, getTrigger, getOptions } from './select-test-helpers.js';
+import { createSelect, getMenu, getTrigger, getOptions, typeQuery, visibleLabels } from './select-test-helpers.js';
 import { trackDocumentListeners, nextTask } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
@@ -221,9 +221,7 @@ describe('base-select', () => {
       options: [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana' }],
     });
     el.open();
-    const input = getTrigger(el);
-    input.value = 'ban';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'ban');
 
     const parent = document.createElement('div');
     document.body.appendChild(parent);
@@ -231,7 +229,7 @@ describe('base-select', () => {
 
     expect(getMenu(el).hidden).toBe(true);
     expect(getTrigger(el).value).toBe('Apple');
-    expect(getOptions(el).filter((o) => o.style.display !== 'none')).toHaveLength(2);
+    expect(visibleLabels(el)).toEqual(['Apple', 'Banana']);
   });
 
   // --- Dynamic options ---

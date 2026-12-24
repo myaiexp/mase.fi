@@ -2,13 +2,14 @@
 // Lifecycle tests for mountBeam() and unmountBeam(): the plain-logo exits, the
 // single-active-beam singleton, detached-host self-cleanup, click-to-replay.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { prepareWithSegments } from '@chenglou/pretext';
 import { mountBeam, unmountBeam } from './beam.js';
 import { stubReducedMotion } from './dom-test-helpers.js';
 
 // Keep measurement off the canvas: mountBeam only needs a positive charWidth
 // to enter the animated path, and jsdom's measureText is not a contract we pin.
 vi.mock('@chenglou/pretext', () => ({
-  prepareWithSegments: (/** @type {string} */ text) => text,
+  prepareWithSegments: vi.fn((/** @type {string} */ text) => text),
   measureNaturalWidth: (/** @type {unknown} */ prepared) => String(prepared).length * 8,
 }));
 
@@ -83,6 +84,24 @@ describe('mountBeam', () => {
     expect(result).toBeNull();
     expect(host.classList.contains('beam-host')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // What pretext does with no Intl.Segmenter or no 2D canvas. navigate() renders the
+  // feed right after the card this runs in, so a throw here would leave #home empty.
+  it('when pretext cannot measure, keeps the plain logo, warns and returns without scheduling', () => {
+    stubReducedMotion(false);
+    const failure = new Error('Text measurement requires OffscreenCanvas or a DOM canvas context.');
+    vi.mocked(prepareWithSegments).mockImplementationOnce(() => { throw failure; });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const host = makeHost();
+    const result = mountBeam(host, 'LOGO');
+
+    expect(host.textContent).toBe('LOGO');
+    expect(result).toBeNull();
+    expect(host.classList.contains('beam-host')).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(warn.mock.calls).toEqual([[expect.stringContaining('mountBeam'), failure]]);
+    warn.mockRestore();
   });
 
   it('a second mount on a different host leaves exactly one loop alive', () => {

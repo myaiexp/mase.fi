@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // <base-select searchable>: typing into the closed control, and the disabled trigger
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getTrigger, getOptions, insertText, visibleLabels } from './select-test-helpers.js';
+import { createSelect, getTrigger, getOptions, insertText, typeQuery, visibleLabels } from './select-test-helpers.js';
 import { press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
@@ -53,8 +53,7 @@ describe('base-select searchable: typing while closed', () => {
     const el = fruitSelect();
     const input = getTrigger(el);
 
-    input.value = 'ban';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'ban');
 
     expect(el.isOpen).toBe(true);
     expect(input.value).toBe('ban');

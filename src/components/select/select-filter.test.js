@@ -2,7 +2,7 @@
 // <base-select> search filter and letter-jump match on the option label only —
 // an action option's '...' button text must never match.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { createSelect, getTrigger, getOptions, visibleLabels } from './select-test-helpers.js';
+import { createSelect, getTrigger, getOptions, typeQuery, visibleLabels } from './select-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -17,9 +17,7 @@ describe('base-select label matching', () => {
       { value: 'b', label: 'Banana' },
     ], searchable: true });
     el.open();
-    const input = getTrigger(el);
-    input.value = '.';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, '.');
     expect(visibleLabels(el)).toEqual([]);
   });
 
@@ -29,9 +27,7 @@ describe('base-select label matching', () => {
       { value: 'b', label: 'Banana' },
     ], searchable: true });
     el.open();
-    const input = getTrigger(el);
-    input.value = 'ppl';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    typeQuery(el, 'ppl');
     expect(visibleLabels(el)).toEqual(['Apple']);
   });
 

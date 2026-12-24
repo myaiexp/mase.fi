@@ -2,7 +2,7 @@
 // Command input key sequences: leftover slash→help, Tab-complete, global
 // shortcuts, Escape, and autocomplete choose (Enter/click channel navigation).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { setupDom, setChannels, ch, type, items, cc } from './command-test-helpers.js';
+import { setupDom, setChannels, ch, type, items, cc, feedRow } from './command-test-helpers.js';
 import { appData } from './data-test-helpers.js';
 import { $, byId, press } from './dom-test-helpers.js';
 
@@ -229,16 +229,9 @@ describe('global shortcuts (window keydown, non-input target)', () => {
   });
 });
 
-// A feed row shaped the way applySearch reads it: .feed-row[data-raw] > .msg.
 /** @param {string} text */
 function addRow(text) {
-  const row = document.createElement('div');
-  row.className = 'feed-row';
-  row.dataset.raw = text;
-  const msg = document.createElement('span');
-  msg.className = 'msg';
-  msg.textContent = text;
-  row.appendChild(msg);
+  const row = feedRow(text, text);
   byId('feed').appendChild(row);
   return row;
 }

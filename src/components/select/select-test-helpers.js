@@ -78,6 +78,18 @@ export function visibleLabels(el) {
 }
 
 /**
+ * Replace the whole search query and fire the `input` event the filter listens for.
+ * insertText is the keystroke version, with its `beforeinput` and selection handling.
+ * @param {HTMLElement} el
+ * @param {string} text
+ */
+export function typeQuery(el, text) {
+  const input = getTrigger(el);
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/**
  * Insert `ch` the way a keystroke does: `beforeinput`, then the selection is replaced
  * (or `ch` goes in at the caret when it is collapsed), then `input`.
  * @param {HTMLInputElement} input

@@ -57,7 +57,10 @@ function collectLines(prepared, width) {
   return lines;
 }
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+// Built on first use: every component ships in one script, so a throw here at load
+// (no Intl.Segmenter) would leave the components after this one unregistered.
+/** @type {Intl.Segmenter | undefined} */
+let graphemes;
 
 // Cuts between graphemes: a code-unit cut can halve an emoji, and the lone
 // surrogate left behind paints as a replacement glyph.
@@ -78,6 +81,7 @@ function truncateLastLine(lineText, maxWidth, ellipsis, font) {
   // monotonic non-decreasing in j, so binary search for the largest fitting
   // prefix in O(log N) measurements. j = 0 (the empty string, width 0) always
   // fits, so `best` is never left unset.
+  graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const ends = [0, ...Array.from(graphemes.segment(lineText), (g) => g.index + g.segment.length)];
   let lo = 0;
   let hi = ends.length - 1;
