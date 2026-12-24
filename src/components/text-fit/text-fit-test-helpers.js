@@ -32,7 +32,7 @@ export function installTextFitHooks() {
 }
 
 /**
- * Mount an element, let the 200px ResizeObserver callback land, return its #text.
+ * Mount an element and let the 200px ResizeObserver callback land.
  * At 8px per character a line holds 25 characters.
  * @param {string} text
  * @param {Record<string, string>} [attrs]

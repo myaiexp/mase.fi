@@ -1,4 +1,4 @@
-// Feed rendering — day separators, IRC-style rows, windowed with lazy scroll-up
+// Feed pane rendering: newest-rows window, lazy scroll-up reveal, #activity archive load and load-failure notices
 /** @import { AppData, Entry } from './types.js' */
 import { entriesFor, loadArchive } from './data.js';
 import { dayOf } from './dates.js';
