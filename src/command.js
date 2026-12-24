@@ -74,11 +74,31 @@ function updateMode() {
   }
 }
 
+// Empty the input, which also closes the popup and ends any search.
+function clearInput() {
+  $cmdInput.value = '';
+  updateMode();
+}
+
+// Empty the input and leave it.
+function resetInput() {
+  clearInput();
+  $cmdInput.blur();
+}
+
+// Focus the input with a mode character typed into it: "/" or "?".
+/** @param {string} prefix */
+function openWith(prefix) {
+  $cmdInput.value = prefix;
+  $cmdInput.focus();
+  updateMode();
+}
+
 /** @param {Match} m */
 function onChooseMatch(m) {
   if (m.kind === 'cmd') { runCommand(m.cmd); return; }
-  $cmdInput.value = '';
-  updateMode();
+  // Not resetInput(): the channel switch starts before the input loses focus.
+  clearInput();
   navigate(m.id);
   $cmdInput.blur();
 }
@@ -104,9 +124,7 @@ function clearNotices() {
 function runCommand(cmd) {
   const out = cmd.run();
   if (out != null) notice(out);
-  $cmdInput.value = '';
-  updateMode();
-  $cmdInput.blur();
+  resetInput();
 }
 
 // Relative label ('3m'/'2h'/'1d') for the autocomplete's last-seen column.
@@ -121,6 +139,63 @@ function formatRelativeActivity(id) {
   if (mins < 60) return mins + 'm';
   if (mins < 1440) return Math.round(mins / 60) + 'h';
   return Math.round(mins / 1440) + 'd';
+}
+
+// Keys typed in the input: Escape leaves it; the rest act on an open popup.
+/** @param {KeyboardEvent} e */
+function onInputKeydown(e) {
+  if (e.key === 'Escape') { resetInput(); return; }
+  if (!autocomplete.isOpen()) return;
+  // Arrow keys only move the highlight — moveSelection toggles classes + ARIA
+  // without rebuilding the popup. Tab rewrites the input (a genuine mode change),
+  // so it still re-renders via updateMode.
+  if (e.key === 'ArrowDown') { e.preventDefault(); autocomplete.moveSelection(1); return; }
+  if (e.key === 'ArrowUp')   { e.preventDefault(); autocomplete.moveSelection(-1); return; }
+  if (e.key === 'Enter')     { e.preventDefault(); autocomplete.choose(); return; }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const m = autocomplete.selected();
+    if (!m) return;
+    $cmdInput.value = '/' + m.token;
+    updateMode();
+  }
+}
+
+// Page-wide keys: "/" to focus, "?" for help, "g h" / "g a" quick jumps.
+function wireGlobalShortcuts() {
+  // One timer owns the g window. Re-arming g or resolving the chord clears it,
+  // so an earlier timeout cannot null `leader` inside a later window.
+  /** @type {string | null} */
+  let leader = null;
+  /** @type {ReturnType<typeof setTimeout> | 0} */
+  let leaderTimer = 0;
+  const clearLeader = () => {
+    leader = null;
+    clearTimeout(leaderTimer);
+    leaderTimer = 0;
+  };
+  window.addEventListener('keydown', e => {
+    if (e.target === $cmdInput) return;
+    if (e.target instanceof Element && e.target.matches('input, textarea')) return;
+    // Browser shortcuts (Ctrl+A, Ctrl+G). Shift stays: "/" and "?" need it on many layouts.
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '/' || e.key === '?') {
+      e.preventDefault();
+      openWith(e.key);
+      return;
+    }
+    if (e.key === 'g') {
+      clearTimeout(leaderTimer);
+      leader = 'g';
+      leaderTimer = setTimeout(clearLeader, 900);
+      return;
+    }
+    if (leader === 'g') {
+      if (e.key === 'h') navigate('home');
+      else if (e.key === 'a') navigate('activity');
+      clearLeader();
+    }
+  });
 }
 
 /**
@@ -159,72 +234,6 @@ export function initCommand(loadedData) {
   });
 
   $cmdInput.addEventListener('input', updateMode);
-  $cmdInput.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      $cmdInput.value = '';
-      updateMode();
-      $cmdInput.blur();
-      return;
-    }
-    if (autocomplete.isOpen()) {
-      // Arrow keys only move the highlight — moveSelection toggles classes + ARIA
-      // without rebuilding the popup. Tab rewrites the input (a genuine mode change),
-      // so it still re-renders via updateMode.
-      if (e.key === 'ArrowDown') { e.preventDefault(); autocomplete.moveSelection(1); return; }
-      if (e.key === 'ArrowUp')   { e.preventDefault(); autocomplete.moveSelection(-1); return; }
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        const m = autocomplete.selected();
-        if (!m) return;
-        $cmdInput.value = '/' + m.token;
-        updateMode();
-        return;
-      }
-      if (e.key === 'Enter')     { e.preventDefault(); autocomplete.choose(); return; }
-    }
-  });
-
-  // Global: "/" to focus, "?" for help, "g h" / "g a" quick jumps.
-  // One timer owns the g window. Re-arming g or resolving the chord clears it,
-  // so an earlier timeout cannot null `leader` inside a later window.
-  /** @type {string | null} */
-  let leader = null;
-  /** @type {ReturnType<typeof setTimeout> | 0} */
-  let leaderTimer = 0;
-  const clearLeader = () => {
-    leader = null;
-    clearTimeout(leaderTimer);
-    leaderTimer = 0;
-  };
-  window.addEventListener('keydown', e => {
-    if (e.target === $cmdInput) return;
-    if (e.target instanceof Element && e.target.matches('input, textarea')) return;
-    // Browser shortcuts (Ctrl+A, Ctrl+G). Shift stays: "/" and "?" need it on many layouts.
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === '/') {
-      e.preventDefault();
-      $cmdInput.value = '/';
-      $cmdInput.focus();
-      updateMode();
-      return;
-    }
-    if (e.key === '?') {
-      e.preventDefault();
-      $cmdInput.value = '?';
-      $cmdInput.focus();
-      updateMode();
-      return;
-    }
-    if (e.key === 'g') {
-      clearTimeout(leaderTimer);
-      leader = 'g';
-      leaderTimer = setTimeout(clearLeader, 900);
-      return;
-    }
-    if (leader === 'g') {
-      if (e.key === 'h') navigate('home');
-      else if (e.key === 'a') navigate('activity');
-      clearLeader();
-    }
-  });
+  $cmdInput.addEventListener('keydown', onInputKeydown);
+  wireGlobalShortcuts();
 }

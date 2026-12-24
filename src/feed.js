@@ -4,8 +4,9 @@ import { entriesFor, loadArchive } from './data.js';
 import { dayOf } from './dates.js';
 import { playJitter, clearJitter } from './jitter.js';
 import { relayoutAll, relayoutRow, layoutRows } from './feed-layout.js';
-import { ensureChipNav, ensureRelayout } from './feed-wiring.js';
+import { announceRelayout, ensureChipNav, ensureRelayout } from './feed-wiring.js';
 import { buildRows } from './feed-rows.js';
+import { keepFromBottom } from './scroll-anchor.js';
 import { noticeLine } from './sys-notice.js';
 
 const MAX_JITTER = 14;
@@ -67,10 +68,11 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
 
   // Pretext lays out each .msg into <span class="line"> children.
   // Must run after rows are in the DOM so .msg has a measurable width.
+  // ensureRelayout reads the row width, so it comes after the layout.
   relayoutAll($feed);
   ensureRelayout($feed);
   ensureChipNav($feed, navigate);
-  $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+  announceRelayout($feed);
 
   $feed.scrollTop = $feed.scrollHeight;
 
@@ -89,7 +91,7 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
   // (command.js) re-marks it.
   playJitter(tail, (row) => {
     relayoutRow(row);
-    $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+    announceRelayout($feed);
   });
 }
 
@@ -135,17 +137,16 @@ function revealOlder($feed, state, sentinel) {
 
   const { frag, rowEntries } = buildRows(older, channelId);
 
-  const prevHeight = $feed.scrollHeight;
-  $feed.insertBefore(frag, sentinel.nextSibling);
-  // Seam dedup: if the older batch's newest entry shares the window's opening day,
-  // that day's header now appears twice — drop the window's (now mid-day) one.
-  if (seamDay !== null && dayOf(older[older.length - 1].date) === seamDay) seamHeader?.remove();
-
-  // populateRow leaves .msg empty; wrapping grows the rows. Lay them out
-  // before reading the new scrollHeight, otherwise the compensation under-shoots.
-  layoutRows(rowEntries.map(({ row }) => row));
-  $feed.scrollTop += $feed.scrollHeight - prevHeight;
-  $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+  keepFromBottom($feed, () => {
+    $feed.insertBefore(frag, sentinel.nextSibling);
+    // Seam dedup: if the older batch's newest entry shares the window's opening day,
+    // that day's header now appears twice — drop the window's (now mid-day) one.
+    if (seamDay !== null && dayOf(older[older.length - 1].date) === seamDay) seamHeader?.remove();
+    // populateRow leaves .msg empty and wrapping grows the rows, so they are laid
+    // out in here: the anchoring would under-shoot if it measured them empty.
+    layoutRows(rowEntries.map(({ row }) => row));
+  });
+  announceRelayout($feed);
 
   state.shown = nextShown;
   // That was the last in-memory batch: start the archive fetch (or retire the
@@ -204,9 +205,7 @@ function loadArchiveOrRetireSentinel($feed, state, sentinel) {
  * @param {string} text
  */
 function prependNotice($feed, text) {
-  const prevHeight = $feed.scrollHeight;
-  $feed.prepend(noticeLine(text, 'load-notice'));
-  $feed.scrollTop += $feed.scrollHeight - prevHeight;
+  keepFromBottom($feed, () => $feed.prepend(noticeLine(text, 'load-notice')));
 }
 
 // Whether the newest `shown` rows of two ascending lists are the same objects.
@@ -234,14 +233,14 @@ function sameTail(a, b, shown) {
  */
 function rebuildWindow($feed, state, sentinel) {
   clearJitter();
-  const fromBottom = $feed.scrollHeight - $feed.scrollTop;
   const { entries, shown, channelId } = state;
   const { frag } = buildRows(entries.slice(entries.length - shown), channelId);
-  $feed.querySelectorAll('.feed-row, .feed-day').forEach((el) => el.remove());
-  $feed.insertBefore(frag, sentinel.nextSibling);
-  relayoutAll($feed);
-  $feed.scrollTop = $feed.scrollHeight - fromBottom;
-  $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+  keepFromBottom($feed, () => {
+    $feed.querySelectorAll('.feed-row, .feed-day').forEach((el) => el.remove());
+    $feed.insertBefore(frag, sentinel.nextSibling);
+    relayoutAll($feed);
+  });
+  announceRelayout($feed);
 }
 
 // No older rows can appear: stop observing the top sentinel and remove it.

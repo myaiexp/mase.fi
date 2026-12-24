@@ -49,6 +49,21 @@ describe('renderFeed when the archive fetch fails', () => {
     });
   }
 
+  // The notice goes in above the rows, so without anchoring it would push them down.
+  it('keeps the rows in view in place when the notice goes in above them', async () => {
+    vi.stubGlobal('fetch', later((_, reject) => reject(new Error('timeout'))));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(archiveData(80));
+    const feed = byId('feed');
+    const notices = () => $$('.load-notice', feed);
+    // jsdom has no layout: model a height that follows the notice count.
+    Object.defineProperty(feed, 'scrollHeight', { configurable: true, get: () => 1000 + 30 * notices().length });
+    feed.scrollTop = 400;
+    lastIo().fire();
+    await vi.waitFor(() => expect(notices()).toHaveLength(1));
+    expect(feed.scrollTop).toBe(430);
+  });
+
   it('lets a later render of #activity try once more', async () => {
     const fetchMock = later((_, reject) => reject(new Error('timeout')));
     vi.stubGlobal('fetch', fetchMock);

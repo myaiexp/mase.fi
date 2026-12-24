@@ -1,6 +1,7 @@
-// Per-feed-element wiring: chip clicks, relayout on resize and font load
+// Feed element wiring: chip clicks, relayout on resize/font load, its announcement
 import { onFontLoad } from './font-load.js';
 import { relayoutAll } from './feed-layout.js';
+import { keepFromBottom } from './scroll-anchor.js';
 
 // Per-feed-element wiring state, keyed by the $feed node rather than held in
 // module-level singletons. Keeping the state on the element means a fresh feed
@@ -33,11 +34,19 @@ export function ensureChipNav($feed, navigate) {
   });
 }
 
+// Laying a row out replaces its .msg content, so every layout pass must be followed
+// by this: command.js re-applies an active search on it, and rows laid out without
+// it lose their marks and dimming.
+/** @param {HTMLElement} $feed */
+export function announceRelayout($feed) {
+  $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+}
+
+// Lay out every materialized row again and announce it.
 /** @param {HTMLElement} $feed */
 function relayout($feed) {
   relayoutAll($feed);
-  // Notify listeners (e.g. command.js search) so they can re-decorate.
-  $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+  announceRelayout($feed);
 }
 
 /** @param {HTMLElement} $feed */
@@ -75,11 +84,7 @@ export function ensureRelayout($feed) {
   });
   resizeObservers.set($feed, obs);
   obs.observe($feed);
-  onFontLoad(() => {
-    // Rows can gain or lose lines. Bottom-anchored, so the newest row does not
-    // move away from a reader who is at or near it.
-    const fromBottom = $feed.scrollHeight - $feed.scrollTop;
-    relayout($feed);
-    $feed.scrollTop = $feed.scrollHeight - fromBottom;
-  });
+  // Rows can gain or lose lines. Bottom-anchored, so the newest row does not
+  // move away from a reader who is at or near it.
+  onFontLoad(() => keepFromBottom($feed, () => relayout($feed)));
 }
