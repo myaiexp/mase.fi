@@ -1,4 +1,5 @@
-// Per-feed-element DOM wiring (chip click delegation, resize relayout), installed once per feed node
+// Per-feed-element wiring: chip clicks, relayout on resize and font load
+import { onFontLoad } from './font-load.js';
 import { relayoutAll } from './feed-layout.js';
 
 // Per-feed-element wiring state, keyed by the $feed node rather than held in
@@ -32,35 +33,53 @@ export function ensureChipNav($feed, navigate) {
   });
 }
 
-// Re-lay out feed rows when the row width changes (e.g. the pane reflowed on
-// viewport resize). The width compared is a whole .feed-row's, which only the feed
-// decides. A .msg's also depends on its row's nick, so after a channel switch the
-// first .msg could match the old width by chance and the resize would be missed.
-// One observer per feed element — installed lazily on first render. rAF-debounced
-// so we don't thrash during drag-resize. The per-observer width/rAF state lives in this closure (not module scope), so
-// each feed element's observer tracks its own width independently. relayoutAll
-// only touches the materialized (windowed) rows, so the cost stays bounded.
 /** @param {HTMLElement} $feed */
-export function ensureResizeObserver($feed) {
+function relayout($feed) {
+  relayoutAll($feed);
+  // Notify listeners (e.g. command.js search) so they can re-decorate.
+  $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+}
+
+/** @param {HTMLElement} $feed */
+function rowWidthOf($feed) {
+  const probe = $feed.querySelector('.feed-row');
+  return probe ? probe.getBoundingClientRect().width : 0;
+}
+
+// Re-lay out feed rows when the row width changes (e.g. the pane reflowed on
+// viewport resize), and when a web font arrives: rows laid out before that are
+// wrapped at the fallback font's widths. The width compared is a whole .feed-row's,
+// which only the feed decides. A .msg's also depends on its row's nick, so after a
+// channel switch the first .msg could match the old width by chance and the resize
+// would be missed. One observer and one font subscription per feed element,
+// installed lazily on first render. Resizes are rAF-debounced so we don't thrash
+// during drag-resize. The width/rAF state lives in this closure (not module scope),
+// so each feed element tracks its own width independently. relayoutAll only touches
+// the materialized (windowed) rows, so the cost stays bounded.
+/** @param {HTMLElement} $feed */
+export function ensureRelayout($feed) {
   if (resizeObservers.has($feed)) return;
   // Seed with the post-initial-layout width so the observer's first auto-fire
   // doesn't trigger a redundant relayout right after renderFeed finishes.
-  const seedProbe = $feed.querySelector('.feed-row');
-  let lastRowWidth = seedProbe ? seedProbe.getBoundingClientRect().width : 0;
+  let lastRowWidth = rowWidthOf($feed);
   let resizeRaf = 0;
   const obs = new ResizeObserver(() => {
     if (resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
-      const probe = $feed.querySelector('.feed-row');
-      const w = probe ? probe.getBoundingClientRect().width : 0;
+      const w = rowWidthOf($feed);
       if (!w || w === lastRowWidth) return;
       lastRowWidth = w;
-      relayoutAll($feed);
-      // Notify listeners (e.g. command.js search) so they can re-decorate.
-      $feed.dispatchEvent(new CustomEvent('feed:relayout'));
+      relayout($feed);
     });
   });
   resizeObservers.set($feed, obs);
   obs.observe($feed);
+  onFontLoad(() => {
+    // Rows can gain or lose lines. Bottom-anchored, so the newest row does not
+    // move away from a reader who is at or near it.
+    const fromBottom = $feed.scrollHeight - $feed.scrollTop;
+    relayout($feed);
+    $feed.scrollTop = $feed.scrollHeight - fromBottom;
+  });
 }

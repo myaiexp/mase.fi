@@ -1,5 +1,6 @@
 // The IRC-style "-!-" notice line slash commands and load failures print
 //
+// index.html ships one in the same markup, shown until the first channel render.
 // Not a .feed-row, so relayoutAll and search (both query .feed-row) skip it,
 // and the next channel render wipes it. textContent only — no injection.
 

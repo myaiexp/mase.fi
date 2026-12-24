@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Tests for <base-text-fit>: render modes, the title tooltip, and the connect/disconnect lifecycle.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { installTextFitHooks, mountText, resizeObservers } from './text-fit-test-helpers.js';
-import { $, $$, nextTask, shadow } from '../../dom-test-helpers.js';
+import { $, $$, nextTask, shadow, stubFonts } from '../../dom-test-helpers.js';
 
 installTextFitHooks();
 
@@ -84,8 +84,8 @@ describe('base-text-fit', () => {
     expect(textEl.textContent).toBe('A'.repeat(50));
   });
 
-  it('lines=0 collapses markup whitespace, which pre-wrap would paint', async () => {
-    const { textEl } = await mountText('\n    two\n    words\n  ', { lines: '0' });
+  it.each(['fit', 'wrap'])('mode=%s lines=0 collapses markup whitespace, which pre-wrap would paint', async (mode) => {
+    const { textEl } = await mountText('\n    two\n    words\n  ', { mode, lines: '0' });
     expect(textEl.textContent).toBe('two words');
   });
 
@@ -101,23 +101,14 @@ describe('base-text-fit', () => {
 });
 
 describe('base-text-fit lifecycle', () => {
-  // jsdom has no document.fonts; give each test a real EventTarget in its place
-  // so the loadingdone wiring is reachable.
-  /** @type {EventTarget} */
+  /** @type {ReturnType<typeof stubFonts>} */
   let fonts;
-  beforeEach(() => {
-    fonts = new window.EventTarget();
-    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
-  });
-  afterEach(() => {
-    Reflect.deleteProperty(document, 'fonts');
-    vi.restoreAllMocks();
-  });
+  beforeAll(() => { fonts = stubFonts(); });
+  afterAll(() => { fonts.restore(); });
+  afterEach(() => { vi.restoreAllMocks(); });
 
-  it('disconnects both observers and removes the font listener on disconnect', () => {
+  it('disconnects both observers on disconnect', () => {
     const moDisconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
-    const add = vi.spyOn(fonts, 'addEventListener');
-    const remove = vi.spyOn(fonts, 'removeEventListener');
     const el = document.createElement('base-text-fit');
     el.textContent = 'bye';
     document.body.appendChild(el);
@@ -128,9 +119,6 @@ describe('base-text-fit lifecycle', () => {
 
     expect(ro.disconnect).toHaveBeenCalledTimes(1);
     expect(moDisconnect).toHaveBeenCalledTimes(1);
-    expect(add).toHaveBeenCalledWith('loadingdone', expect.any(Function));
-    expect(remove).toHaveBeenCalledTimes(1);
-    expect(remove).toHaveBeenCalledWith('loadingdone', add.mock.calls[0][1]);
   });
 
   it('re-renders and retitles when the text changes after connect', async () => {
@@ -170,12 +158,12 @@ describe('base-text-fit lifecycle', () => {
     const textEl = $('#text', shadow(el));
 
     textEl.textContent = 'stale';
-    fonts.dispatchEvent(new Event('loadingdone'));
+    fonts.loadingDone();
     expect(textEl.textContent).toBe('font swap');
 
     document.body.removeChild(el);
     textEl.textContent = 'stale';
-    fonts.dispatchEvent(new Event('loadingdone'));
+    fonts.loadingDone();
     expect(textEl.textContent).toBe('stale');
   });
 

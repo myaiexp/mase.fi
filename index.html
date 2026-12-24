@@ -46,7 +46,10 @@
 
       <!-- Feed -->
       <section class="feed-wrap">
-        <div class="feed" id="feed" role="log" aria-live="polite" aria-label="Channel feed"></div>
+        <div class="feed" id="feed" role="log" aria-live="polite" aria-label="Channel feed">
+          <!-- Shown until the first renderFeed replaces it; markup matches noticeLine (src/sys-notice.js) -->
+          <div class="sys-notice"><span class="sys-prefix">-!-</span><span class="sys-body">loading the log…</span></div>
+        </div>
         <div class="feed-overlay" id="feed-overlay" aria-hidden="true"></div>
       </section>
     </main>

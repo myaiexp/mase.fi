@@ -1,5 +1,5 @@
-// Typed DOM lookups, a key press, geometry, text-width and reduced-motion stubs, a
-// literal-markup assertion, a document-listener tracker and a next-task wait for the test
+// Typed DOM lookups, a key press, geometry, text-width, font-load and reduced-motion stubs,
+// a literal-markup assertion, a document-listener tracker and a next-task wait for the test
 // suites: a missing element throws, never returns null. Every lookup takes the selector
 // first and the scope second, like querySelector on a root.
 import { expect, vi } from 'vitest';
@@ -107,17 +107,35 @@ export function unstubRect(el) {
 /**
  * Stub OffscreenCanvas, which jsdom and node lack, so the real pretext library measures
  * every character as `charWidth` px wide. Call it before the first layout: pretext keeps
- * the first canvas context it gets for the life of the module.
+ * the first canvas context it gets for the life of the module. Assign the returned
+ * object's `charWidth` to change what later measurements see, as a font swap does.
  * @param {number} [charWidth]
+ * @returns {{ charWidth: number }}
  */
 export function stubTextMeasure(charWidth = 8) {
+  const measure = { charWidth };
   const ctx = {
-    measureText: (/** @type {string} */ text) => ({ width: text.length * charWidth }),
+    measureText: (/** @type {string} */ text) => ({ width: text.length * measure.charWidth }),
     font: '',
   };
   vi.stubGlobal('OffscreenCanvas', class {
     getContext() { return ctx; }
   });
+  return measure;
+}
+
+/**
+ * Give the document a `fonts` event target, which jsdom lacks. Call it before the code
+ * under test first subscribes: font-load.js listens on the first one it sees.
+ * @returns {{ loadingDone: () => void, restore: () => void }}
+ */
+export function stubFonts() {
+  const fonts = new window.EventTarget();
+  Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+  return {
+    loadingDone: () => { fonts.dispatchEvent(new window.Event('loadingdone')); },
+    restore: () => { Reflect.deleteProperty(document, 'fonts'); },
+  };
 }
 
 /**

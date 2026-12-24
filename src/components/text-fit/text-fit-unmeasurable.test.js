@@ -26,6 +26,18 @@ describe('base-text-fit without Intl.Segmenter', () => {
     warn.mockRestore();
   });
 
+  it.each(['fit', 'wrap', 'justify'])('mode=%s leaves whitespace and wrapping to the browser', async (mode) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { textEl } = await mountText('\n    two\n    words\n  ', { mode });
+    expect(textEl.style.whiteSpace).toBe('normal');
+    warn.mockRestore();
+  });
+
+  it('does not stop the rest of the library from registering', async () => {
+    await import('../index.js');
+    expect(customElements.get('base-context-menu')).toBeDefined();
+  });
+
   it('follows a text change', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { el, textEl } = await mountText('before');

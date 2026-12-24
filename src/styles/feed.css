@@ -144,8 +144,8 @@
   100% { opacity: 1; transform: none; }
 }
 
-/* IRC-style server-notice lines: slash-command output (.sys-notice, which /clear
-   removes) and load failures (.load-notice). Deliberately NOT .feed-row:
+/* IRC-style server-notice lines: slash-command output and index.html's loading
+   line (.sys-notice, which /clear removes) and load failures (.load-notice). Deliberately NOT .feed-row:
    relayoutAll and search both query .feed-row, so these are skipped by both;
    the next channel render wipes them. */
 .sys-notice, .load-notice {

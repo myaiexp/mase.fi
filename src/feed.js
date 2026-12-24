@@ -4,7 +4,7 @@ import { entriesFor, loadArchive } from './data.js';
 import { dayOf } from './dates.js';
 import { playJitter, clearJitter } from './jitter.js';
 import { relayoutAll, relayoutRow, layoutRows } from './feed-layout.js';
-import { ensureChipNav, ensureResizeObserver } from './feed-wiring.js';
+import { ensureChipNav, ensureRelayout } from './feed-wiring.js';
 import { buildRows } from './feed-rows.js';
 import { noticeLine } from './sys-notice.js';
 
@@ -68,7 +68,7 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
   // Pretext lays out each .msg into <span class="line"> children.
   // Must run after rows are in the DOM so .msg has a measurable width.
   relayoutAll($feed);
-  ensureResizeObserver($feed);
+  ensureRelayout($feed);
   ensureChipNav($feed, navigate);
   $feed.dispatchEvent(new CustomEvent('feed:relayout'));
 

@@ -1,5 +1,6 @@
 // Pretext-measured beam-destruction effect for the home channel ASCII LOGO
 import { prepareWithSegments, measureNaturalWidth } from '@chenglou/pretext';
+import { onFontLoad } from './font-load.js';
 import { prefersReducedMotion } from './motion.js';
 
 const SCRAMBLE = '!@#$%&*+=<>/\\|?~^░▒▓█';
@@ -189,6 +190,8 @@ export function mountBeam(asciiEl, logoText) {
   /** @type {ReturnType<typeof setTimeout> | 0} */
   let nextPhaseTimer = 0;
   const listeners = new AbortController();
+  // The grid is fixed pixels in the font it was measured in, so a new font needs a new grid.
+  const stopFontLoad = onFontLoad(() => mountBeam(asciiEl, logoText));
 
   /**
    * @param {number} x
@@ -223,6 +226,7 @@ export function mountBeam(asciiEl, logoText) {
     if (raf) cancelAnimationFrame(raf);
     if (nextPhaseTimer) clearTimeout(nextPhaseTimer);
     listeners.abort();
+    stopFontLoad();
     asciiEl.classList.remove('beam-host');
     asciiEl.style.width = '';
     asciiEl.style.height = '';

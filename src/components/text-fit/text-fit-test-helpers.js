@@ -7,11 +7,13 @@ import { $, nextTask, shadow, stubTextMeasure } from '../../dom-test-helpers.js'
 /** @type {{ disconnect: import('vitest').Mock }[]} */
 export const resizeObservers = [];
 
-/** Registers the mocks, then imports the component; call at the top level of a test file. */
+/**
+ * Registers the mocks, then imports the component; call at the top level of a test file.
+ * Returns stubTextMeasure's handle, for a test that changes the character width.
+ */
 export function installTextFitHooks() {
+  const measure = stubTextMeasure(); // 8px per character
   beforeAll(async () => {
-    stubTextMeasure(); // 8px per character
-
     // Mock ResizeObserver (not available in jsdom)
     vi.stubGlobal('ResizeObserver', class {
       /** @param {(entries: { target: Element, contentRect: { width: number } }[]) => void} cb */
@@ -26,6 +28,7 @@ export function installTextFitHooks() {
 
     await import('./text-fit.js'); // registers <base-text-fit>
   });
+  return measure;
 }
 
 /**

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 // A failed /updates.json or /updates-archive.json load becomes one sentence in
 // the pane, and the home card stops calling the log live — so a stranger can
-// tell a failure from an empty day.
+// tell a failure from an empty day. Until the load settles, index.html's own
+// notice says it is under way.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appData, stubFetch } from './data-test-helpers.js';
 import { stubReducedMotion } from './dom-test-helpers.js';
@@ -33,6 +36,28 @@ afterEach(removeFeedStubs);
 const notices = () => [...document.querySelectorAll('#feed .load-notice')].map(el => el.textContent);
 /** @param {string} id @param {AppData} data */
 const render = (id, data) => renderFeed(id, data, { immediate: true, navigate: () => {} });
+
+describe('hot file still loading', () => {
+  const loading = () => document.querySelectorAll('#feed .sys-notice');
+
+  // The feed as the page ships it, before any script has filled it.
+  beforeEach(() => {
+    const html = readFileSync(join(import.meta.dirname, '../index.html'), 'utf8');
+    const shipped = new window.DOMParser().parseFromString(html, 'text/html').getElementById('feed');
+    document.body.replaceChildren(/** @type {HTMLElement} */ (shipped));
+  });
+
+  it('the page says it is loading before any data arrives', () => {
+    expect(loading()).toHaveLength(1);
+    expect(loading()[0].textContent).toMatch(/^-!-.*loading/);
+  });
+
+  it.each([true, false])('the first render removes that line (loadFailed: %s)', (loadFailed) => {
+    render('home', appData({ loadFailed }));
+    expect(loading()).toHaveLength(0);
+    expect(notices()).toHaveLength(loadFailed ? 1 : 0);
+  });
+});
 
 describe('hot file failure', () => {
   it('fetchData flags loadFailed on a failed fetch and not on success', async () => {

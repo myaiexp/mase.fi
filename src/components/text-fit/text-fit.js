@@ -5,6 +5,7 @@
 /** @import { Prepared } from './text-fit-layout.js' */
 
 import { DEFAULT_FONT, doPrepare, justifyLines, truncate, wrapOptimal } from './text-fit-layout.js';
+import { onFontLoad } from '../../font-load.js';
 import { mountShadow } from '../shared/mount-shadow.js';
 import { shadowStyles } from '../shared/shadow-styles.js';
 
@@ -34,7 +35,7 @@ class BaseTextFit extends HTMLElement {
   #mutationObs = null;
   #textEl;
   /** @type {(() => void) | null} */
-  #fontHandler = null;
+  #stopFontLoad = null;
   // The title this element last wrote itself. A title attribute that still
   // equals it is ours to refresh; any other value came from the author.
   /** @type {string | null} */
@@ -64,14 +65,10 @@ class BaseTextFit extends HTMLElement {
     });
     this.#mutationObs.observe(this, { characterData: true, childList: true, subtree: true });
 
-    this.#fontHandler = () => {
-      this.#cachedFont = '';
+    this.#stopFontLoad = onFontLoad(() => {
       this.#prepared = null;
       this.#reflow();
-    };
-    if (document.fonts) {
-      document.fonts.addEventListener('loadingdone', this.#fontHandler);
-    }
+    });
 
     // Paint synchronously on connect so the element never shows a blank frame
     // waiting for the async ResizeObserver callback. Costs one forced layout
@@ -89,10 +86,8 @@ class BaseTextFit extends HTMLElement {
       this.#mutationObs.disconnect();
       this.#mutationObs = null;
     }
-    if (this.#fontHandler && document.fonts) {
-      document.fonts.removeEventListener('loadingdone', this.#fontHandler);
-    }
-    this.#fontHandler = null;
+    this.#stopFontLoad?.();
+    this.#stopFontLoad = null;
     this.#prepared = null;
     this.#cachedFont = '';
   }
@@ -164,6 +159,9 @@ class BaseTextFit extends HTMLElement {
 
     const maxWidth = width ?? this.getBoundingClientRect().width;
     if (!prepared || maxWidth <= 0) {
+      // Unmeasurable text stays unfitted, so let the browser collapse the markup's
+      // whitespace and wrap: pre-wrap would paint it, and nowrap would cut the text off.
+      if (!prepared) this.#textEl.style.whiteSpace = 'normal';
       this.#textEl.textContent = this.#fullText;
       return;
     }
@@ -173,9 +171,7 @@ class BaseTextFit extends HTMLElement {
     } else if (isFit) {
       this.#textEl.textContent = truncate(prepared, maxWidth, lineLimit === 0 ? Infinity : lineLimit);
     } else {
-      this.#textEl.textContent = lineLimit === 0
-        ? this.#fullText
-        : wrapOptimal(prepared, maxWidth, lineLimit);
+      this.#textEl.textContent = wrapOptimal(prepared, maxWidth, lineLimit);
     }
   }
 

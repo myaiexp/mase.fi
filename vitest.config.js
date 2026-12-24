@@ -60,6 +60,7 @@ export default defineConfig({
         'src/main.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/boot.js': { lines: 97, functions: 100, statements: 97, branches: 96 },
         'src/feed-layout.js': { lines: 98, functions: 100, statements: 98, branches: 75 },
+        'src/font-load.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/feed-wiring.js': { lines: 98, functions: 100, statements: 98, branches: 90 },
         // The base-components library: other apps load it unversioned, so every
         // push reaches them with no redeploy on their side.

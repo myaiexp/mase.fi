@@ -11,6 +11,7 @@ import { stubReducedMotion } from './dom-test-helpers.js';
 vi.mock('@chenglou/pretext', () => ({
   prepareWithSegments: vi.fn((/** @type {string} */ text) => text),
   measureNaturalWidth: (/** @type {unknown} */ prepared) => String(prepared).length * 8,
+  clearCache: () => {},
 }));
 
 // Fake timers drive requestAnimationFrame too (one frame per 16ms) and count
