@@ -62,7 +62,9 @@ function rowWidthOf($feed) {
 
 // Re-lay out feed rows when the row width changes (e.g. the pane reflowed on
 // viewport resize), and when a web font arrives: rows laid out before that are
-// wrapped at the fallback font's widths. The width compared is a whole .feed-row's,
+// wrapped at the fallback font's widths. A resize that changes only the pane's height
+// (a shorter window, a pinned card that grew) wraps nothing again, but still keeps the
+// row at the bottom edge there. The width compared is a whole .feed-row's,
 // which only the feed decides. A .msg's also depends on its row's nick, so after a
 // channel switch the first .msg could match the old width by chance and the resize
 // would be missed. One observer and one font subscription per feed element,
@@ -76,8 +78,7 @@ export function ensureRelayout($feed) {
   // Seed with the post-initial-layout width so the observer's first auto-fire
   // doesn't trigger a redundant relayout right after renderFeed finishes.
   let lastRowWidth = rowWidthOf($feed);
-  // Followed on every resize, also one that leaves the width alone, so a relayout
-  // corrects only for the height change that came with its own width change.
+  // Followed on every resize, so each one corrects only for its own height change.
   let lastHeight = $feed.clientHeight;
   let resizeRaf = 0;
   const obs = new ResizeObserver(() => {
@@ -87,9 +88,13 @@ export function ensureRelayout($feed) {
       const heightBefore = lastHeight;
       lastHeight = $feed.clientHeight;
       const w = rowWidthOf($feed);
-      if (!w || w === lastRowWidth) return;
-      lastRowWidth = w;
-      relayout($feed, heightBefore);
+      if (w && w !== lastRowWidth) {
+        lastRowWidth = w;
+        relayout($feed, heightBefore);
+      } else if (lastHeight !== heightBefore) {
+        // The rows wrap as before, or there are none: only the scroll position moves.
+        keepFromBottom($feed, () => {}, heightBefore);
+      }
     });
   });
   resizeObservers.set($feed, obs);
