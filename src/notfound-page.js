@@ -118,6 +118,9 @@ function setHints(desktop, mobile) {
   );
 }
 
+// For when no key or tap does anything.
+const setPlainHints = () => setHints([homeLink(), ' for the full directory'], [homeLink()]);
+
 /** @param {Suggestion} plan */
 function suggestionLink(plan) {
   const a = el('a', { className: 'big', href: safeHref(plan.target) },
@@ -141,10 +144,6 @@ export function renderConfident(path, plan) {
   sugg.append(el('div', { className: 'label', textContent: 'did you mean' }));
   const link = suggestionLink(plan);
   sugg.append(link);
-  setHints(
-    ['esc or any key to stay · enter to go now · ', homeLink(), ' for the full directory'],
-    [homeLink(), ' · tap anywhere to stay'],
-  );
   startCountdown(plan, link);
 }
 
@@ -218,6 +217,7 @@ export function startCountdown(plan, suggEl) {
     $('clabel').textContent = 'go now or stay';
     $('cnum').hidden = true;
     $('csegs').hidden = true;
+    setPlainHints();
     $('staybtn').addEventListener('click', () => { box.hidden = true; }, on);
     return;
   }
@@ -237,7 +237,7 @@ export function startCountdown(plan, suggEl) {
       ' · ',
       homeLink(),
     );
-    setHints([homeLink(), ' for the full directory'], [homeLink()]);
+    setPlainHints();
   };
   // Interacting with the redirect target must never count as "stay".
   const onAny = (/** @type {Event} */ e) => {
@@ -250,6 +250,10 @@ export function startCountdown(plan, suggEl) {
     else cancel();
   };
   $('staybtn').addEventListener('click', cancel, on);
+  setHints(
+    ['esc or any key to stay · enter to go now · ', homeLink(), ' for the full directory'],
+    [homeLink(), ' · tap anywhere to stay'],
+  );
   document.addEventListener('keydown', onKey, on);
   document.addEventListener('click', onAny, on);
   document.addEventListener('wheel', onAny, { ...on, passive: true });

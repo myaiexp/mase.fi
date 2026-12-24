@@ -1,9 +1,11 @@
 // <base-modal> — centered overlay dialog with slots, focus trap, and Escape/backdrop dismiss
 
+import { composedContains } from '../shared/composed-tree.js';
 import { mountShadow } from '../shared/mount-shadow.js';
 import { claimEscape, isTopOfItsClass, pushOverlay, removeOverlay } from '../shared/overlay-stack.js';
 import { modalStyles, modalTemplate } from './modal-styles.js';
 import { inOtherLayer } from './other-layer.js';
+import { isNowhere, returnFocus } from './return-focus.js';
 import { deepActiveElement, firstStop, nextStop, tabOrder } from './tab-stops.js';
 
 /** @typedef {import('./tab-stops.js').TabEntry} TabEntry */
@@ -21,6 +23,9 @@ class BaseModal extends HTMLElement {
   // innermost first, so the parents still give the place once the target is gone.
   /** @type {EventTarget[]} */
   #lastFocusPath = [];
+  // What had focus outside the dialog before it opened; gets it back on close().
+  /** @type {Element | null} */
+  #opener = null;
 
   constructor() {
     super();
@@ -64,6 +69,7 @@ class BaseModal extends HTMLElement {
     // Re-opening would overwrite #onKeyDown and orphan the bound listener.
     if (this.#open) return;
     this.#open = true;
+    this.#noteOpener();
     this.setAttribute('open', '');
     pushOverlay(this);
 
@@ -74,6 +80,9 @@ class BaseModal extends HTMLElement {
     // Focus the first stop the page put in the dialog, not the close button, which
     // comes before the body in Tab order; the close button only when there is no other.
     requestAnimationFrame(() => {
+      if (!this.#open) return;
+      // A menu whose item opened the dialog has closed since and focused its trigger.
+      this.#noteOpener();
       const stops = this._getFocusableElements();
       const target = stops.find((el) => el.getRootNode() !== this.shadowRoot) ?? stops[0];
       target?.focus();
@@ -81,8 +90,30 @@ class BaseModal extends HTMLElement {
   }
 
   close() {
+    // Both read before hiding: it drops the focus, and leaves the overlay stack.
+    const givesFocusBack = this.#open && this.#ownsFocus();
+    const opener = this.#opener;
+    this.#hide();
+    if (givesFocusBack) returnFocus(opener);
+    this.#dispatchClose();
+  }
+
+  #noteOpener() {
+    const active = deepActiveElement();
+    if (!isNowhere(active) && !composedContains(this, active)) this.#opener = active;
+  }
+
+  // Whether closing leaves focus on nothing. A press on the backdrop or on plain text
+  // has dropped it to <body> already; then it is ours unless a later modal is open.
+  #ownsFocus() {
+    const active = deepActiveElement();
+    return isNowhere(active) ? isTopOfItsClass(this) : composedContains(this, active);
+  }
+
+  #hide() {
     this.#open = false;
     this.#lastFocusPath = [];
+    this.#opener = null;
     this.removeAttribute('open');
     removeOverlay(this);
 
@@ -90,7 +121,9 @@ class BaseModal extends HTMLElement {
       document.removeEventListener('keydown', this.#onKeyDown);
       this.#onKeyDown = null;
     }
+  }
 
+  #dispatchClose() {
     this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true }));
   }
 
@@ -167,8 +200,11 @@ class BaseModal extends HTMLElement {
   // A move in the DOM disconnects too. Staying open would bring the dialog back
   // visible with no Escape or Tab trap, so close it and let `close` tell the
   // owner. Only when open: a `close` handler that removes the modal lands here.
+  // Not close(): the page took the dialog away, so where focus goes is the page's call.
   disconnectedCallback() {
-    if (this.#open) this.close();
+    if (!this.#open) return;
+    this.#hide();
+    this.#dispatchClose();
   }
 }
 

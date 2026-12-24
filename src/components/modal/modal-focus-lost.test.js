@@ -171,6 +171,7 @@ describe('base-modal Tab with focus outside the dialog', () => {
     inner.open();
     $shadow('[data-close]', inner).focus();
     inner.close();
+    loseFocus();
     expect(pressTab()).toBe(true);
     expect(focused()).toBe($('#b', modal));
   });

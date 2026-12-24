@@ -1,5 +1,7 @@
 // Whether focus sits in a dialog or popover of the host page that is not around a given modal
 
+import { parentOrHost } from '../shared/composed-tree.js';
+
 const LAYER_SELECTORS = 'dialog, [role="dialog"], [role="alertdialog"], [popover]';
 
 /**
@@ -18,9 +20,4 @@ export function inOtherLayer(el, modal) {
     if (node instanceof Element && node.matches(LAYER_SELECTORS)) return true;
   }
   return false;
-}
-
-/** @param {Node} node */
-function parentOrHost(node) {
-  return node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
 }

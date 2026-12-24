@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderConfident, renderFuzzy, renderNone } from './notfound-page.js';
 import { installNotFound, removeNotFound, PLAN, candidate } from './notfound-test-helpers.js';
-import { byId } from './dom-test-helpers.js';
+import { byId, press, stubReducedMotion } from './dom-test-helpers.js';
 
 const HOME = '<a href="/">mase.fi</a>';
 const BIG = '<a class="big" href="/explorer"><span class="arr">→</span><span class="bu">/explorer</span>'
@@ -28,6 +28,20 @@ describe('smart 404 markup', () => {
       `<span class="hint-d">esc or any key to stay · enter to go now · ${HOME} for the full directory</span>`
       + `<span class="hint-m">${HOME} · tap anywhere to stay</span>`,
     );
+  });
+
+  it('confident state with reduced motion: hints promise no key or tap, as none is wired', () => {
+    stubReducedMotion(true);
+    renderConfident('/explorer/x', { ...PLAN, state: 'confident', tail: '/x', diff: false });
+
+    expect(byId('fhints').innerHTML).toBe(
+      `<span class="hint-d">${HOME} for the full directory</span><span class="hint-m">${HOME}</span>`,
+    );
+    press(document, 'Enter');
+    press(document, 'Escape');
+    document.body.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    expect(location.replace).not.toHaveBeenCalled();
+    expect(byId('countbox').hidden).toBe(false);
   });
 
   it('a suggestion without a caption has no caption span', () => {
