@@ -68,6 +68,19 @@ describe('BaseToast', () => {
     expect(container.children.length).toBe(0);
   });
 
+  it('stays up for 5 seconds when no duration is given', () => {
+    BaseToast.show('msg');
+    const container = getContainer();
+    const toast = firstToast();
+
+    vi.advanceTimersByTime(4999);
+    expect(toast.style.opacity).toBe('1');
+    vi.advanceTimersByTime(1);
+    expect(toast.style.opacity).toBe('0');
+    vi.advanceTimersByTime(300);
+    expect(container.children.length).toBe(0);
+  });
+
   it('fades out (opacity 0) before removal, not abruptly', () => {
     BaseToast.show('fading', 'info', 100);
     const container = getContainer();

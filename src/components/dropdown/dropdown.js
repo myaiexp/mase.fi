@@ -68,7 +68,7 @@ class BaseDropdown extends HTMLElement {
   }
 
   connectedCallback() {
-    // Scan for trigger element — slotchange doesn't fire in jsdom
+    // Bind a trigger that is already a child; the observer below sees later changes only
     this.#bindTrigger();
 
     // Also bind items — forward keydown events for arrow/enter navigation

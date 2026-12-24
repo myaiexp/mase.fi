@@ -2,7 +2,7 @@
 // Archive lazy-load failure paths in the #activity feed: a failed fetch retires
 // the sentinel, and a throw while revealing archived rows warns once.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { nextTask } from './dom-test-helpers.js';
+import { $$, byId, nextTask } from './dom-test-helpers.js';
 import { installFeedDom, removeFeedStubs, archiveData, later, lastIo, rows, sentinel } from './feed-test-helpers.js';
 
 /** @import { AppData } from './types.js' */
@@ -65,7 +65,8 @@ describe('renderFeed when the archive fetch fails', () => {
 });
 
 // A throw past the merge (here entriesFor) lands in the reveal's .catch: the
-// sentinel retires so later intersections don't rethrow, and a warn is left.
+// sentinel retires so later intersections don't rethrow, a warn is left, and the
+// feed says why the history stops.
 describe('renderFeed when revealing archived rows throws', () => {
   /** @type {import('vitest').Mock<typeof import('./data.js').entriesFor>} */
   let entriesFor;
@@ -82,7 +83,7 @@ describe('renderFeed when revealing archived rows throws', () => {
 
   afterEach(() => vi.doUnmock('./data.js'));
 
-  it('drops the sentinel and warns once', async () => {
+  it('drops the sentinel, warns once and tells the reader above the oldest row', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(archiveData(80));
     const io = lastIo();
@@ -93,5 +94,11 @@ describe('renderFeed when revealing archived rows throws', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toBe('renderFeed: failed to reveal archived rows');
     expect(rows().length).toBe(80);
+
+    const notices = $$('#feed .load-notice');
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toMatch(/older history didn.t load/);
+    const kids = [...byId('feed').children];
+    expect(kids.indexOf(notices[0])).toBeLessThan(kids.indexOf(rows()[0]));
   });
 });

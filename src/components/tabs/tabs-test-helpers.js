@@ -11,6 +11,8 @@ import { $$shadow } from '../../dom-test-helpers.js';
 /** @typedef {{ label: string, active?: boolean, disabled?: boolean, content?: string }} TabDef */
 
 // Helper: create a <base-tabs> with N <base-tab> children and append to body.
+// Connecting builds the tablist synchronously. A child added or removed later is
+// picked up through slotchange, which jsdom fires in a microtask: await nextTask().
 // Returns { tabs, tabEls } where tabEls are the <base-tab> elements.
 /** @param {TabDef[]} [defs] */
 export function createTabs(defs = []) {
@@ -24,8 +26,6 @@ export function createTabs(defs = []) {
     tabs.appendChild(tab);
   }
   document.body.appendChild(tabs);
-  // Trigger initial scan (slotchange does not fire in jsdom)
-  tabs._updateTabs();
   return { tabs, tabEls: /** @type {HTMLElement[]} */ (Array.from(tabs.querySelectorAll('base-tab'))) };
 }
 
