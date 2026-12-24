@@ -13,6 +13,16 @@ import { fileURLToPath } from 'node:url';
 
 export const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 
+// Archives a writer must refuse: a torn in-place cp, an interrupted truncate, or a
+// hand edit. Read as {entries:[]}, each would be overwritten and its history lost.
+/** @type {ReadonlyArray<readonly [label: string, content: string]>} */
+export const BAD_ARCHIVES = [
+  ['torn JSON', '{"entries":[{"date":"2025-01-01","category":"log","te'],
+  ['a 0-byte file', ''],
+  ['an object with no entries array', '{"rows":[]}'],
+  ['a bare array', '[]'],
+];
+
 /** @returns {string} */
 export function makeTempDir() {
   return mkdtempSync(join(tmpdir(), 'mase-fi-scripts-'));
@@ -103,15 +113,18 @@ export function scriptEnv(env = {}) {
  * @param {string} name
  * @param {string[]} [args]
  * @param {Record<string, string | undefined>} [env]
+ * @param {{ killAfterMs?: number }} [opts]  Kill a script still running after this long;
+ *   `status` is then null. For hang tests: spawnSync blocks vitest's own timeout.
  * @returns {{ status: number | null, stdout: string, stderr: string }}
  */
-export function runScript(name, args = [], env = {}) {
+export function runScript(name, args = [], env = {}, { killAfterMs } = {}) {
   if (!env.UPDATES_FILE) {
     throw new Error('runScript: UPDATES_FILE must be set — the script default is the live /var/lib/mase-fi/updates.json');
   }
   const r = spawnSync('bash', [join(SCRIPTS_DIR, name), ...args], {
     env: scriptEnv(env),
     encoding: 'utf8',
+    timeout: killAfterMs,
   });
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }

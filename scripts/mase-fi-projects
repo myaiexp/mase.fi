@@ -33,8 +33,10 @@ source "$SCRIPT_DIR/private-projects.sh"
 
 UPDATES="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
 API="${SHOWCASE_API:-http://localhost:9754/api/projects/showcase}"
+# Seconds to wait for the channel list. Asked before the updates lock is taken.
+SHOWCASE_API_TIMEOUT="${SHOWCASE_API_TIMEOUT:-60}"
 
-showcased="$(curl -s --max-time 60 "$API" 2>/dev/null || true)"
+showcased="$(curl -s --max-time "$SHOWCASE_API_TIMEOUT" "$API" 2>/dev/null || true)"
 if ! printf '%s' "$showcased" | jq -e 'type=="array"' >/dev/null 2>&1; then
     echo "showcase API unavailable or non-array — leaving .projects unchanged" >&2
     exit 0

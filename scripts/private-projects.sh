@@ -5,9 +5,9 @@
 # mase-fi-projects, which must not publish them again.
 
 PRIVATE_API="${PRIVATE_API:-http://localhost:9754/api/projects/private}"
-# Below UPDATES_LOCK_WAIT's 30s default: mase-fi-projects asks while it holds the
+# Seconds. Below UPDATES_LOCK_WAIT's 30s default: mase-fi-projects asks while it holds the
 # updates lock, and a helm that never answers must not make the other writers give up.
-PRIVATE_API_TIMEOUT=20
+PRIVATE_API_TIMEOUT="${PRIVATE_API_TIMEOUT:-20}"
 
 # private_project_rows <error-label>
 #

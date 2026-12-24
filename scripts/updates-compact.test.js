@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
+import { makeTempDir, cleanup, SCRIPTS_DIR, BAD_ARCHIVES } from './test-helpers.js';
 
 /** @type {string} */
 let dir;
@@ -206,14 +206,7 @@ describe('compact_updates_json — refuses an archive it cannot parse (finding #
     entries: [{ date: '2026-01-01', category: 'log', project: 'beta', text: 'ancient' }],
   }));
 
-  // A torn in-place cp, an interrupted truncate, or a hand edit. Each would
-  // otherwise be read as {entries:[]} and overwritten with only the new rows.
-  for (const [label, content] of [
-    ['torn JSON', '{"entries":[{"date":"2025-01-01","category":"log","te'],
-    ['a 0-byte file', ''],
-    ['an object with no entries array', '{"rows":[]}'],
-    ['a bare array', '[]'],
-  ]) {
+  for (const [label, content] of BAD_ARCHIVES) {
     it(`fails on ${label} and writes no output`, () => {
       seedHot();
       writeFileSync(archSrc, content);

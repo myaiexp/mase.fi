@@ -71,11 +71,7 @@ class BaseTabs extends HTMLElement {
     );
     this.#tabs = children;
 
-    // Find initial active index: honour active attribute, else use current #activeIndex
-    const markedActive = children.findIndex((el) => el.hasAttribute('active'));
-    const initialIndex = markedActive !== -1
-      ? markedActive
-      : Math.max(0, Math.min(this.#activeIndex, children.length - 1));
+    const initialIndex = this.#pickActiveIndex();
 
     // Rebuild tab buttons
     this.#tablist.innerHTML = '';
@@ -103,6 +99,27 @@ class BaseTabs extends HTMLElement {
     // Set active (bypassing event dispatch for initial setup)
     this.#activeIndex = initialIndex;
     this.#applyActive();
+  }
+
+  // The tab a rebuild selects: the one marked `active`, else the current index
+  // clamped to the list, else the first enabled tab. A disabled tab is passed over
+  // because its button cannot take focus, and as the only Tab stop it would make
+  // the tablist unreachable by keyboard. It is picked only when every tab is
+  // disabled. `active` stays on a disabled tab, so enabling it selects it again.
+  /** @returns {number} */
+  #pickActiveIndex() {
+    const tabs = this.#tabs;
+    /** @type {(el: HTMLElement) => boolean} */
+    const isEnabled = (el) => !el.hasAttribute('disabled');
+    const current = Math.max(0, Math.min(this.#activeIndex, tabs.length - 1));
+
+    const marked = tabs.findIndex((el) => el.hasAttribute('active') && isEnabled(el));
+    if (marked !== -1) return marked;
+    if (tabs[current] && isEnabled(tabs[current])) return current;
+    const firstEnabled = tabs.findIndex(isEnabled);
+    if (firstEnabled !== -1) return firstEnabled;
+    const markedDisabled = tabs.findIndex((el) => el.hasAttribute('active'));
+    return markedDisabled !== -1 ? markedDisabled : current;
   }
 
   /** @param {number} index */
