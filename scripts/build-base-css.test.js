@@ -2,12 +2,12 @@
 // refusals, and the CLI `pnpm build` runs
 import process from 'node:process';
 import { describe, it, expect, afterEach } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inlineBaseCss } from './build-base-css.js';
 import { makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
+import { spawnBounded } from './test-spawn.js';
 
 /** @type {string[]} */
 const dirs = [];
@@ -61,7 +61,7 @@ describe('CLI', () => {
   const published = inlineBaseCss(join(SCRIPTS_DIR, '../src/base.css'));
 
   /** @param {string} script @param {string[]} args */
-  const run = (script, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  const run = (script, ...args) => spawnBounded(process.execPath, [script, ...args]);
 
   function outDir() {
     const dir = makeTempDir();

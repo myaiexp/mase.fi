@@ -1,9 +1,9 @@
 // Tests that every writer takes the store path from updates-write.sh's UPDATES_FILE_DEFAULT.
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SCRIPTS_DIR } from './test-helpers.js';
+import { runBash } from './test-spawn.js';
 
 // The store path has one owner (idea #2487): a writer that hardcodes it drifts the
 // moment the store moves, and writes to a file nginx no longer serves.
@@ -17,7 +17,7 @@ const storeCommands = readdirSync(SCRIPTS_DIR)
 
 describe('UPDATES_FILE_DEFAULT — the one store path', () => {
   it('points at the mase-owned store dir outside the webroot', () => {
-    const r = spawnSync('bash', ['-c', `source "${join(SCRIPTS_DIR, 'updates-write.sh')}"; echo "$UPDATES_FILE_DEFAULT"`], { encoding: 'utf8' });
+    const r = runBash(`source "${join(SCRIPTS_DIR, 'updates-write.sh')}"; echo "$UPDATES_FILE_DEFAULT"`);
     expect(r.stdout.trim()).toBe('/var/lib/mase-fi/updates.json');
   });
 

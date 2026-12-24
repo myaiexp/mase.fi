@@ -3,11 +3,11 @@
 // stop every other writer too.
 import process from 'node:process';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { makeTempDir, cleanup, writeJson, runScript, SCRIPTS_DIR } from './test-helpers.js';
+import { runBash, spawnBounded } from './test-spawn.js';
 
 /** @type {string} */
 let dir;
@@ -47,18 +47,18 @@ function run(env) {
     UPDATES_LOCK: lock,
     SHOWCASE_API: `file://${showcase}`,
     ...env,
-  }, { killAfterMs: 10_000 });
+  }, { timeoutMs: 10_000 });
 }
 
 describe('mase-fi-projects — a helm that never answers', () => {
   it('fails within PRIVATE_API_TIMEOUT, writes nothing and releases the lock', () => {
     const before = readFileSync(file, 'utf8');
     const r = run({ PRIVATE_API: silentApi, PRIVATE_API_TIMEOUT: '1' });
-    expect(r.status).toBe(1); // null when killAfterMs had to end it
+    expect(r.status).toBe(1);
     expect(r.stderr).toContain('private API unreachable — .projects unchanged');
     expect(readFileSync(file, 'utf8')).toBe(before);
     expect(existsSync(join(dir, 'projects.json'))).toBe(false);
-    expect(spawnSync('flock', ['-n', lock, 'true']).status).toBe(0);
+    expect(spawnBounded('flock', ['-n', lock, 'true']).status).toBe(0);
   }, 20_000);
 
   it('leaves the list unchanged within SHOWCASE_API_TIMEOUT', () => {
@@ -73,10 +73,10 @@ describe('mase-fi-projects — a helm that never answers', () => {
     const env = { ...process.env };
     delete env.PRIVATE_API_TIMEOUT;
     delete env.UPDATES_LOCK_WAIT;
-    const r = spawnSync('bash', ['-c', `
+    const r = runBash(`
       source "$1/updates-write.sh"; source "$1/private-projects.sh"
       echo "$PRIVATE_API_TIMEOUT $UPDATES_LOCK_WAIT"
-    `, '--', SCRIPTS_DIR], { encoding: 'utf8', env });
+    `, [SCRIPTS_DIR], { env });
     const [apiTimeout, lockWait] = r.stdout.trim().split(' ').map(Number);
     expect(apiTimeout).toBeGreaterThan(0); // curl reads 0 as no limit
     expect(apiTimeout).toBeLessThan(lockWait);

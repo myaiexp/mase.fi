@@ -1,10 +1,12 @@
 // Tests for the script-test harness itself: runScript must never let a pipeline
 // script reach the live store, the claude CLI, the showcase API or mase-notify by omission.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import process from 'node:process';
-import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { runScript, scriptEnv } from './test-helpers.js';
+import { join, relative } from 'node:path';
+import { runScript, scriptEnv, makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
+import { runBash, spawnBounded } from './test-spawn.js';
 
 const LIVE_VARS = [
   'UPDATES_FILE', 'ARCHIVE_FILE', 'CLAUDE_BIN', 'SHOWCASE_API', 'PRIVATE_API',
@@ -20,6 +22,52 @@ afterEach(() => {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
+});
+
+/**
+ * Whether the process whose pid was written to `pidFile` is still running.
+ * @param {string} pidFile
+ */
+function isRunning(pidFile) {
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  expect(pid).toBeGreaterThan(0); // kill(0) would signal our own group and always succeed
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe('the time limit on spawned scripts', { timeout: 20_000 }, () => {
+  /** @type {string} */
+  let dir;
+  beforeEach(() => { dir = makeTempDir(); });
+  afterEach(() => cleanup(dir));
+
+  // The child outlives a kill aimed at bash alone, as a blocked flock would.
+  const HANG = 'sleep 20 & echo $! > "$1"; echo partial output >&2; wait';
+
+  it('runBash throws, quoting the script and its stderr, and kills what the script started', async () => {
+    const pidFile = join(dir, 'pid');
+    const hang = () => runBash(HANG, [pidFile], { timeoutMs: 2000 });
+    expect(hang).toThrow(/Still running after 2000ms[^]*sleep 20[^]*stderr:\npartial output/);
+    await vi.waitFor(() => expect(isRunning(pidFile)).toBe(false));
+  });
+
+  it('runScript throws, naming the script, and kills what the script started', async () => {
+    const pidFile = join(dir, 'pid');
+    writeFileSync(join(dir, 'hangs'), HANG);
+    const name = relative(SCRIPTS_DIR, join(dir, 'hangs'));
+    const hang = () => runScript(name, [pidFile], { UPDATES_FILE: join(dir, 'updates.json') }, { timeoutMs: 2000 });
+    expect(hang).toThrow(/Still running after 2000ms[^]*hangs[^]*stderr:\npartial output/);
+    await vi.waitFor(() => expect(isRunning(pidFile)).toBe(false));
+  });
+
+  it('runBash returns the output and status of a script that finishes, passing args, env and input', () => {
+    const r = runBash('echo "$1 $WORD $(cat)"; exit 3', ['a b'], { env: { ...process.env, WORD: 'c' }, input: 'd' });
+    expect(r).toEqual({ status: 3, stdout: 'a b c d\n', stderr: '' });
+  });
 });
 
 describe('runScript', () => {
@@ -53,9 +101,9 @@ describe('scriptEnv', () => {
     expect(e.PRIVATE_API).toBe('http://127.0.0.1:1/');
     expect(def(e.BACKUP_DIR).startsWith(tmpdir())).toBe(true);
     expect(e.BACKUP_DIR).not.toContain('/var/lib/mase-fi');
-    expect(spawnSync(def(e.PURGE_BIN), [], { encoding: 'utf8' }).status).toBe(0);
+    expect(spawnBounded(def(e.PURGE_BIN)).status).toBe(0);
     expect(def(e.NOTIFY_CMD).startsWith(tmpdir())).toBe(true);
-    expect(spawnSync(def(e.NOTIFY_CMD), ['t', 'b'], { encoding: 'utf8' }).status).toBe(0);
+    expect(spawnBounded(def(e.NOTIFY_CMD), ['t', 'b']).status).toBe(0);
     expect(def(e.UPDATES_LOCK).startsWith(tmpdir())).toBe(true);
     expect(def(e.HELM_BIN).startsWith(tmpdir())).toBe(true);
     expect(def(e.CLAUDE_BIN).startsWith(tmpdir())).toBe(true);
@@ -64,7 +112,7 @@ describe('scriptEnv', () => {
   });
 
   it('the default CLAUDE_BIN fails loudly instead of answering', () => {
-    const r = spawnSync(def(env().CLAUDE_BIN), ['-p'], { encoding: 'utf8' });
+    const r = spawnBounded(def(env().CLAUDE_BIN), ['-p']);
     expect(r.status).not.toBe(0);
     expect(r.stdout).toBe('');
   });

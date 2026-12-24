@@ -2,10 +2,12 @@
 // extrapolation, and which failures may be reported as "estimate skipped".
 // HOME is a temp dir (no credentials) and CLAUDE_BIN a stub, so nothing is spent.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { mkdirSync } from 'node:fs';
-import { SCRIPTS_DIR, makeTempDir, cleanup, writeJson, scriptEnv, writeClaudeStub } from './test-helpers.js';
+import { mkdirSync, rmSync } from 'node:fs';
+import {
+  SCRIPTS_DIR, makeTempDir, cleanup, writeJson, scriptEnv, runScript, writeClaudeStub, readClaudeArgv,
+} from './test-helpers.js';
+import { spawnBounded } from './test-spawn.js';
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -38,11 +40,7 @@ const seed = (entries) => writeJson(file, { entries, projects: [] });
  * @param {Record<string, string>} [env]
  */
 function python(pyArgs, env = {}) {
-  const r = spawnSync('python3', ['-B', ...pyArgs], {
-    env: scriptEnv({ UPDATES_FILE: file, HOME: dir, ...env }),
-    encoding: 'utf8',
-  });
-  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+  return spawnBounded('python3', ['-B', ...pyArgs], { env: scriptEnv({ UPDATES_FILE: file, HOME: dir, ...env }) });
 }
 
 /**
@@ -79,6 +77,14 @@ describe('estimate-backfill-tokens — population', () => {
     expect(r.stdout).toContain('Nothing to estimate');
     expect(r.stdout).not.toContain('skipped');
     expect(r.stdout).not.toContain('Empirical');
+  });
+
+  it('counts the days whose logs have moved to the archive', () => {
+    seed(day('alpha', 1));
+    writeJson(join(dir, 'updates-archive.json'), { entries: day('beta', 2) });
+    const r = run(['--no-empirical']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('1 multi-commit project-days, 2 commits total');
   });
 
   it.each(['--sample', '--calib'])('refuses %s 0 as a usage error', (flag) => {
@@ -180,6 +186,22 @@ print(json.dumps(m.extrapolate(days, per_bucket)))
     expect(r.stdout).toMatch(/grand total tokens:\s+300 tok/);
     expect(r.stdout).toContain('estimated cost (API-equivalent): $1.50');
     expect(r.stdout).not.toContain('had a sampled bucket');
+  });
+
+  // The paid sample prices the pipeline's call only while both send the same one. The
+  // prompts are compared too: each side fills MAX_LINES and joins the commits itself.
+  it('calls claude with exactly the arguments the daily summary uses, plus JSON output', () => {
+    seed(day('alpha', 2));
+    const CLAUDE_BIN = writeClaudeStub(dir, { output: 'did the thing' });
+    expect(run(['--sample', '1'], { CLAUDE_BIN }).status).toBe(0);
+    const estimator = readClaudeArgv(dir);
+    rmSync(join(dir, 'claude-argv')); // so a summary run that never calls claude fails the read
+    const summary = runScript('mase-fi-daily-summary', [], { UPDATES_FILE: file, TODAY: '2026-01-01', CLAUDE_BIN });
+    expect(summary.status).toBe(0);
+
+    const json = estimator.indexOf('--output-format');
+    expect(estimator.splice(json, 2)).toEqual(['--output-format', 'json']);
+    expect(estimator).toEqual(readClaudeArgv(dir));
   });
 
   it('says it cannot extrapolate when every call fails', () => {

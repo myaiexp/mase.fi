@@ -5,11 +5,11 @@
 // tests exercise the actual jq programs end-to-end (golden-file style) rather
 // than reimplementing them.
 import process from 'node:process';
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnBounded } from './test-spawn.js';
 
 export const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -107,26 +107,20 @@ export function scriptEnv(env = {}) {
 
 // Run a pipeline script under bash with env overrides. Returns { status, stdout,
 // stderr } for both success and non-zero exits so tests can assert on the refusal
-// paths (malformed JSON, bad category, lock busy). Throws only on harness misuse:
-// a call without its own UPDATES_FILE, whose script default is the live store.
+// paths (malformed JSON, bad category, lock busy). Throws when the script outlives
+// spawnBounded's time limit, and on harness misuse: a call without its own
+// UPDATES_FILE, whose script default is the live store.
 /**
  * @param {string} name
  * @param {string[]} [args]
  * @param {Record<string, string | undefined>} [env]
- * @param {{ killAfterMs?: number }} [opts]  Kill a script still running after this long;
- *   `status` is then null. For hang tests: spawnSync blocks vitest's own timeout.
- * @returns {{ status: number | null, stdout: string, stderr: string }}
+ * @param {{ timeoutMs?: number }} [opts]
  */
-export function runScript(name, args = [], env = {}, { killAfterMs } = {}) {
+export function runScript(name, args = [], env = {}, { timeoutMs } = {}) {
   if (!env.UPDATES_FILE) {
     throw new Error('runScript: UPDATES_FILE must be set — the script default is the live /var/lib/mase-fi/updates.json');
   }
-  const r = spawnSync('bash', [join(SCRIPTS_DIR, name), ...args], {
-    env: scriptEnv(env),
-    encoding: 'utf8',
-    timeout: killAfterMs,
-  });
-  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+  return spawnBounded('bash', [join(SCRIPTS_DIR, name), ...args], { env: scriptEnv(env), timeoutMs });
 }
 
 // An executable that prints to stderr and exits 1 — the default for a CLI a test
@@ -172,10 +166,7 @@ function writeNoExtras(dir, name) {
 // of TZ drift between the fixture and the script.
 /** @returns {string} */
 export function todayHelsinki() {
-  const r = spawnSync('date', ['+%Y-%m-%d'], {
-    env: { ...process.env, TZ: 'Europe/Helsinki' },
-    encoding: 'utf8',
-  });
+  const r = spawnBounded('date', ['+%Y-%m-%d'], { env: { ...process.env, TZ: 'Europe/Helsinki' } });
   return r.stdout.trim();
 }
 

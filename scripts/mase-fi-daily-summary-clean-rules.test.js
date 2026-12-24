@@ -4,19 +4,18 @@
 // list-marker and truncation steps, live in mase-fi-daily-summary-clean.test.js.
 import process from 'node:process';
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { SCRIPTS_DIR } from './test-helpers.js';
+import { runBash } from './test-spawn.js';
 
 /**
  * What clean_lines prints for `reply`.
  * @param {string} reply
  */
 function clean(reply) {
-  const r = spawnSync('bash', ['-c', 'set -e; source "$1"; clean_lines', '--', join(SCRIPTS_DIR, 'daily-summary-generate.sh')], {
+  const r = runBash('set -e; source "$1"; clean_lines', [join(SCRIPTS_DIR, 'daily-summary-generate.sh')], {
     input: reply,
     env: { ...process.env, MAX_LINES: '5' },
-    encoding: 'utf8',
   });
   // A broken source or awk program also prints nothing, which would pass every drop row.
   expect(r.stderr).toBe('');

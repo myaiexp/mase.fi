@@ -1,10 +1,10 @@
 // Tests for compact_and_install and mase-fi-compact-updates: install order,
 // the degraded no-archive path, and failures that must never lose a log.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, SCRIPTS_DIR } from './test-helpers.js';
+import { runBash } from './test-spawn.js';
 
 /** @type {string} */
 let dir;
@@ -61,7 +61,7 @@ function compactInstall(hot, archive, cutoff = CUTOFF) {
     compact_and_install "$1" "$2" "$3" || rc=$?
     exit "$rc"
   `;
-  return spawnSync('bash', ['-c', script, '--', hot, archive, cutoff], { encoding: 'utf8' });
+  return runBash(script, [hot, archive, cutoff]);
 }
 
 describe('compact_and_install — archive path', () => {

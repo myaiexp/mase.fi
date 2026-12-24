@@ -2,10 +2,10 @@
 // two locked wrappers. Sources the real file.
 import process from 'node:process';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, statSync, symlinkSync, lstatSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
+import { runBash } from './test-spawn.js';
 
 /** @type {string} */
 let dir;
@@ -24,7 +24,7 @@ function ensureLock(path) {
     UPDATES_JSON_LOCK="$1"
     ensure_updates_lock
   `;
-  return spawnSync('bash', ['-c', script, '--', path], { encoding: 'utf8' });
+  return runBash(script, [path]);
 }
 
 describe('ensure_updates_lock — O_NOFOLLOW, no truncate', () => {
@@ -81,10 +81,7 @@ function runUnderLock(target, fnBody, args = [], { label = 'test-label', prelude
     # Left of ||, as the writers call it: bash ignores errexit inside the function there.
     run_under_updates_lock "$target" "$label" _fn "$@" || exit $?
   `;
-  return spawnSync('bash', ['-c', script, '--', target, label, lockPath, ...args], {
-    env: { ...process.env, ...env },
-    encoding: 'utf8',
-  });
+  return runBash(script, [target, label, lockPath, ...args], { env: { ...process.env, ...env } });
 }
 
 describe('run_under_updates_lock — the one owner of the lock steps', () => {
@@ -159,9 +156,7 @@ function withLock(target, transformBody, { label = 'test-label', lock } = {}) {
     }
     with_updates_lock "$1" "$2" _xform
   `;
-  return spawnSync('bash', ['-c', script, '--', target, label, lockPath], {
-    encoding: 'utf8',
-  });
+  return runBash(script, [target, label, lockPath]);
 }
 
 describe('with_updates_lock — locked read-modify-write', () => {

@@ -2,12 +2,12 @@
 // Sources the real file. Locking is in updates-write-lock.test.js.
 import process from 'node:process';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import {
   chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync, statSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
+import { runBash } from './test-spawn.js';
 
 /** @type {string} */
 let dir;
@@ -34,10 +34,9 @@ function writeViaShell(candidate, target, env = {}) {
     source "${join(SCRIPTS_DIR, 'updates-write.sh')}"
     write_updates_json "$1" "$2"
   `;
-  return spawnSync('bash', ['-c', script, '--', candidate, target], {
+  return runBash(script, [candidate, target], {
     // No BASH_ENV: a profile it names could put its own dirs ahead of a stub on PATH.
     env: { ...process.env, BASH_ENV: undefined, ...env },
-    encoding: 'utf8',
   });
 }
 

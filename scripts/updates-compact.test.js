@@ -1,10 +1,10 @@
 // Unit tests for compact_updates_json, the pure strip-commits + archive-logs
 // transform in updates-compact.sh (no lock, no install).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTempDir, cleanup, SCRIPTS_DIR, BAD_ARCHIVES } from './test-helpers.js';
+import { runBash } from './test-spawn.js';
 
 /** @type {string} */
 let dir;
@@ -40,9 +40,7 @@ function compactViaShell(hot, arch, hotOut, archOut, cutoff) {
     source "${join(SCRIPTS_DIR, 'updates-write.sh')}"; source "${join(SCRIPTS_DIR, 'updates-compact.sh')}"
     compact_updates_json "$1" "$2" "$3" "$4" "$5"
   `;
-  return spawnSync('bash', ['-c', script, '--', hot, arch, hotOut, archOut, cutoff], {
-    encoding: 'utf8',
-  });
+  return runBash(script, [hot, arch, hotOut, archOut, cutoff]);
 }
 
 /**
@@ -222,10 +220,10 @@ describe('compact_updates_json — refuses an archive it cannot parse (finding #
 
 describe('hot_cutoff', () => {
   it('is today minus the retention window, in Helsinki', () => {
-    const r = spawnSync('bash', ['-c', `
+    const r = runBash(`
       source "${join(SCRIPTS_DIR, 'updates-write.sh')}"; source "${join(SCRIPTS_DIR, 'updates-compact.sh')}"
       hot_cutoff "$1" "$2"
-    `, '--', '2026-10-11', '90'], { encoding: 'utf8' });
+    `, ['2026-10-11', '90']);
     expect(r.status).toBe(0);
     expect(r.stdout.trim()).toBe('2026-07-13');
   });
