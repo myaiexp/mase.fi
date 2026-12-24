@@ -91,10 +91,8 @@ describe('base-modal focus', () => {
     expect(focusable).not.toContain(invisible);
   });
 
-  it('focus trap excludes a disabled control matched only by [tabindex] (#1789)', () => {
-    // FOCUSABLE_SELECTORS' :not([disabled]) only applies to the native-control
-    // clauses, so a disabled element carrying tabindex slips in via the
-    // [tabindex] clause. isFocusable's el.disabled check catches it.
+  it('focus trap excludes a disabled control that carries a tabindex (#1789)', () => {
+    // A tabindex makes most elements a stop, but not a disabled control.
     const modal = createModal();
     const ok = appendButton(modal, 'OK');
     const sneaky = appendButton(modal, 'SNEAKY', { disabled: true });
@@ -106,9 +104,8 @@ describe('base-modal focus', () => {
   });
 
   it('focus trap excludes controls with a negative tabindex', () => {
-    // tabindex="-1" takes a control out of the Tab order, but the native-control
-    // selector clauses (button:not([disabled]) …) still match it, and the
-    // [tabindex] clause only rejects the literal "-1".
+    // tabindex="-1" takes a control out of the Tab order, but the selectors
+    // still match it, and any negative value counts, not only the literal "-1".
     const modal = createModal();
     const ok = appendButton(modal, 'OK');
     const skipped = appendButton(modal, 'Skipped');
