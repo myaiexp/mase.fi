@@ -1,8 +1,9 @@
 // Golden-file tests for mase-fi-daily-summary: per-project grouping and the
-// single-vs-multi-commit branch, the fallback/skip paths, and the in-lock write
-// guards. `claude -p` is stubbed via CLAUDE_BIN; the showcase API is unreachable and
-// the notifier is a no-op stub, so every run is hermetic. clean_lines() lives in the -clean
-// suite, the ntfy alerts (compact, on_exit, token handling) in the -alerts suite.
+// single-vs-multi-commit branch, the failure/skip paths, and the in-lock write
+// guards. Hermetic: `claude -p` is stubbed via CLAUDE_BIN, the showcase API is
+// unreachable or a local file, and the notifier is a no-op stub. clean_lines() lives in
+// the -clean suite, the alerts (compact, degraded run, on_exit, notify transport) in the
+// -alerts suite.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';

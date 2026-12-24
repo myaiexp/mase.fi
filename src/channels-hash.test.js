@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // applyInitialChannel: the hash → initial-channel fallback chain (location.hash
 // present/absent/bare/unknown/inherited-Object-key → home), plus the repair of
-// an unknown hash and a late demos list. Routing/registry, navigate,
-// chHeat/chAccent, and initChannels tests live in channels.test.js.
+// an unknown hash and a late demos list. navigate tests live in
+// channels-navigate.test.js; getCurrentChannelId, chHeat/chAccent and initChannels
+// tests in channels.test.js.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { seedData, setupDom, initCapturing } from './channels-test-helpers.js';
 import { appData } from './data-test-helpers.js';

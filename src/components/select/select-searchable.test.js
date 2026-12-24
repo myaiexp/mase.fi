@@ -216,8 +216,6 @@ describe('base-select searchable', () => {
 
     el.close();
     el.open();
-    // Filter abandoned: every option visible again (incl. the selected Apple,
-    // which the restored input now displays) and no-matches stays hidden.
     expect(visibleLabels(el)).toEqual(['Apple', 'Banana']);
     expect($('.no-matches', getMenu(el)).style.display).toBe('none');
   });

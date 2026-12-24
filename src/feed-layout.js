@@ -1,4 +1,4 @@
-// Pretext-driven feed-row line layout: fragment-based, reflow-free measurement
+// Feed-row line layout: breaks each row's text and project chip into line spans with pretext, at the row's own .msg width
 import {
   prepareRichInline,
   walkRichInlineLineRanges,
