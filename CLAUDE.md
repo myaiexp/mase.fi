@@ -4,13 +4,16 @@
 
 ## Architecture
 
-- **Routing:** Hash-based (`#/home`, `#/activity`, `#/<project>`), browser back/forward; defaults to `#home` via `parseHash()` (no last-channel persistence — only the boot animation uses localStorage). An unknown id still renders home, and `navigate` replaces the hash with `#/home` so reload is not stuck on the bad URL.
+Client detail (boot, routing, channels, command input, feed scrolling, mobile): `docs/client.md`
+
+- **Routing:** hash-based (`#/home`, `#/activity`, `#/<project>`); an unknown id renders home
 - **Error page:** nginx serves `404.html` (a second Vite entry) for any unmatched mase.fi path, and for 403s. It suggests the nearest real route, and redirects after 5s when the match is confident. Preview any path as `/404.html?p=/some/path`. Matching, route sources and states: `docs/error-page.md`
-- **Channels:** `#home` (daily summaries), project channels (that project's daily summaries + feature entries), `#activity` (commit log). Non-log entries are nick'd by their project, so `#home` reads as a color-coded standup (`pickNick` in `data-normalize.js`). Registry built in `registry.js` (`buildRegistry`) as `[home, ...projects, activity]`; `channels.js` is the hash-routing orchestrator and re-exports the registry reads as a facade — renderers import `registry.js` directly to keep the import graph acyclic. A project channel is headed by its product name (registry `name`, falling back to the id) in the sidebar, tabs, topic and `/` popup; the channel id stays the address (hash, `data-ch`, `/` token). The sidebar lists only projects with a hot-file entry routed to them; the registry keeps every project, so the hash and `/` still open an empty one, and the mobile tab bar is unfiltered.
-- **Boot:** 3-phase TTY animation on first visit (7-day localStorage TTL), skip on click/key; replay via the `window.__maseReplayBoot()` console helper (no visible replay button)
-- **Search & commands:** Plain text highlights matching substrings and dims non-matching rows (`applySearch` in `command-search.js` — case-insensitive `includes`, not fuzzy). `/` prefix navigates to channels with autocomplete and runs easter-egg slash commands (`/help`, `/whoami`, `/uptime`, `/date`, `/clear` — registry in `slash-commands.js`, surfaced in the `/` popup on name-prefix match, output as ephemeral IRC server-notice lines in the feed via `command.js`). Global shortcuts: `/` to focus, `?` for help, `g h` / `g a` jump to home / activity.
-- **Mobile (≤820px):** Sidebar hidden; sticky bottom tab bar (`#tabbar`) with home + activity + the 4 most-recently-active projects, plus a mobile-only `.hero-line` quick-link row.
-- **Scroll model:** Chat-style (newest at bottom), IntersectionObserver lazy loads older entries on scroll-up
+- **Channels:** `#home` (daily summaries), one per project (its daily summaries + feature entries), `#activity` (commit log). The channel id is the address; the product name is only the heading
+- **Imports:** renderers import `registry.js`, never the router `channels.js`, to keep the import graph acyclic
+- **Boot:** TTY animation on first visit, again after 7 days; any click or key skips it
+- **Search & commands:** plain text searches the open channel, `/` jumps to a channel or runs a slash command, `?` shows help
+- **Mobile (≤820px):** bottom tab bar and a quick-link row replace the sidebar and pinned card
+- **Scroll model:** chat-style, newest at the bottom; older entries load on scroll-up
 
 ## Content Management
 

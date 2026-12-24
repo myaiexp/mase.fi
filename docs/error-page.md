@@ -17,7 +17,7 @@ Preview any path as `/404.html?p=/some/path`. The value must start with a single
 ## What it shows
 
 - **Junk path:** scanner traffic (`isJunkPath`: `wp-`, `.php`, `.env` and similar, or an overlong path) skips matching and gets the no-match state.
-- **Confident:** a parent of the typed path answers a HEAD request (`probePrefixes`, deepest first), or one route is a near-exact fuzzy match (at most 2 characters off) clearly ahead of the runner-up. Shows that target and redirects after 5s. Any other key, click, scroll or touch cancels; Enter, the go button or the target link goes now. With reduced motion there is no timer, only the buttons.
+- **Confident:** a parent of the typed path answers a HEAD request (`probePrefixes`, deepest first), or one route is a near-exact fuzzy match (at most 2 characters off) clearly ahead of the runner-up. Shows that target and redirects after 5s. Any other key, click, scroll or touch cancels; Enter, the go button or the target link goes now. Key presses with Ctrl, Cmd or Alt are left to the browser and do neither. With reduced motion there is no timer, only the buttons.
 - **Fuzzy:** up to 3 candidates to pick from, no redirect.
 - **None:** one link home.
 
