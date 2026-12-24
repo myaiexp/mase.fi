@@ -6,6 +6,7 @@
 // layout, so the observers are stubbed (feed-test-helpers.js; the IO stub is
 // hand-fired to simulate scroll-up). Archive lazy-load lives in feed-archive*.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { byId } from './dom-test-helpers.js';
 import {
   installFeedDom, removeFeedStubs, makeData, lastIo, distinctDays, rows, dayHeaders, sentinel,
 } from './feed-test-helpers.js';
@@ -234,6 +235,25 @@ describe('scroll position follows layout', () => {
     lastIo().fire();
     expect(order.slice(start)).toEqual(['layout', 'scroll']);
     expect(laidOut).toBe(200);
+    expect(scrollTop).toBe(before + 200 * ROW_GROWTH);
+  });
+
+  // CSS scroll anchoring: the layout that a scroll read forces has already moved
+  // scrollTop by the growth, so adding the growth again would jump a whole batch.
+  it('does not compensate again for growth the browser already anchored', () => {
+    localRender('activity', makeData(450), { immediate: true, navigate: () => {} });
+    const before = scrollTop;
+    let seen = BASE_HEIGHT;
+    const settle = () => {
+      const now = BASE_HEIGHT + ROW_GROWTH * laidOut;
+      scrollTop += now - seen;
+      seen = now;
+    };
+    Object.defineProperties(byId('feed'), {
+      scrollTop: { get: () => { settle(); return scrollTop; }, set: (/** @type {number} */ v) => { scrollTop = v; } },
+      scrollHeight: { get: () => { settle(); return seen; } },
+    });
+    lastIo().fire();
     expect(scrollTop).toBe(before + 200 * ROW_GROWTH);
   });
 });
