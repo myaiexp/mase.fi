@@ -4,6 +4,7 @@
 // own cases are in uptime.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initTickers } from './tickers.js';
+import { mountIds } from './dom-test-helpers.js';
 
 const NOW = new Date('2026-06-13T12:00:00Z').getTime();
 const TICK_MS = 1200;
@@ -14,11 +15,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   document.body.replaceChildren();
-  for (const id of ['uptime', 'ping']) {
-    const el = document.createElement('span');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['uptime', 'ping'], 'span');
 });
 
 afterEach(() => {

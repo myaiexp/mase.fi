@@ -10,7 +10,7 @@
 // it is stubbed; fake timers drive the mid-sweep + safety setTimeouts.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { playSwitchTransition } from './transition.js';
-import { stubReducedMotion } from './dom-test-helpers.js';
+import { mountIds, stubReducedMotion } from './dom-test-helpers.js';
 
 // jsdom returns '' for animationDuration, so unless a test stubs
 // getComputedStyle, durMs falls back to 420 (see
@@ -23,10 +23,7 @@ const SAFETY_MS = 620;
 // Build the #feed-overlay element the normal (animated) path reads and mutates.
 function mountOverlay() {
   document.body.replaceChildren();
-  const overlay = document.createElement('div');
-  overlay.id = 'feed-overlay';
-  document.body.appendChild(overlay);
-  return overlay;
+  return mountIds(['feed-overlay'])[0];
 }
 
 beforeEach(() => {

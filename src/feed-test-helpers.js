@@ -2,6 +2,7 @@
 import { vi } from 'vitest';
 import { dayOf } from './dates.js';
 import { appData, entry, project } from './data-test-helpers.js';
+import { mountIds } from './dom-test-helpers.js';
 
 /** @import { AppData, Entry } from './types.js' */
 
@@ -93,10 +94,7 @@ export function installFeedDom() {
   globalThis.IntersectionObserver = /** @type {typeof IntersectionObserver} */ (/** @type {unknown} */ (FakeIntersectionObserver));
   globalThis.ResizeObserver = /** @type {typeof ResizeObserver} */ (/** @type {unknown} */ (NoopResizeObserver));
   document.body.replaceChildren();
-  const feed = document.createElement('div');
-  feed.id = 'feed';
-  document.body.appendChild(feed);
-  return feed;
+  return mountIds(['feed'])[0];
 }
 
 /** Undo installFeedDom plus any stubbed globals (fetch) and spies (console). */

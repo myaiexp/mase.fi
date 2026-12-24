@@ -1,7 +1,8 @@
-// Typed DOM lookups, a key press, geometry, text-width, font-load and reduced-motion stubs,
-// a literal-markup assertion, a document-listener tracker and a next-task wait for the test
-// suites: a missing element throws, never returns null. Every lookup takes the selector
-// first and the scope second, like querySelector on a root.
+// Typed DOM lookups, a mount for empty elements by id, a key press, geometry, text-width,
+// font-load and reduced-motion stubs, a literal-markup assertion, a document-listener
+// tracker and a next-task wait for the test suites: a missing element throws, never
+// returns null. Every lookup takes the selector first and the scope second, like
+// querySelector on a root.
 import { expect, vi } from 'vitest';
 
 /**
@@ -36,6 +37,23 @@ export function byId(id) {
   const el = document.getElementById(id);
   if (!el) throw new Error(`no element has id ${id}`);
   return el;
+}
+
+/**
+ * Append one empty `tag` element per id to the body, in order, and return them in
+ * that order. What the body already holds stays: clearing it is the suite's own step.
+ * @template {keyof HTMLElementTagNameMap} [T='div']
+ * @param {string[]} ids
+ * @param {T} [tag]
+ * @returns {HTMLElementTagNameMap[T][]}
+ */
+export function mountIds(ids, tag = /** @type {T} */ ('div')) {
+  return ids.map((id) => {
+    const el = document.createElement(tag);
+    el.id = id;
+    document.body.appendChild(el);
+    return el;
+  });
 }
 
 /**

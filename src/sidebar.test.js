@@ -14,18 +14,12 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderChanlist, setActiveChannel } from './sidebar.js';
 import { initChannels } from './channels.js';
 import { appData, entry } from './data-test-helpers.js';
-import { $, $$, press } from './dom-test-helpers.js';
+import { $, $$, mountIds, press } from './dom-test-helpers.js';
 
-// Mount the two containers renderChanlist writes into (built node-by-node so the
-// security hook's innerHTML ban doesn't apply to the test harness; renderChanlist
-// itself does the innerHTML writes).
+// Mount the two containers renderChanlist writes into.
 function mountContainers() {
   document.body.replaceChildren();
-  for (const id of ['chanlist', 'tabbar']) {
-    const el = document.createElement('div');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['chanlist', 'tabbar']);
 }
 
 // Build a data set whose projects each become a 'projects'-group channel with

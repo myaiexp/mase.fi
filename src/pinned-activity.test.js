@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned } from './pinned.js';
 import { appData, entry } from './data-test-helpers.js';
-import { $, stubReducedMotion } from './dom-test-helpers.js';
+import { $, mountIds, stubReducedMotion } from './dom-test-helpers.js';
 
 beforeEach(() => {
   // Pin the clock: utcNoonDaysAgo builds fixtures from "now" and the recent-rate
@@ -13,11 +13,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-06-27T10:00:00Z'));
   stubReducedMotion(true);
-  for (const id of ['pinned', 'hero-line']) {
-    const el = document.createElement('div');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['pinned', 'hero-line']);
 });
 
 afterEach(() => {

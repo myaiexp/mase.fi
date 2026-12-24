@@ -5,7 +5,7 @@
 // failure paths: feed-archive-failure.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { entry, stubFetch } from './data-test-helpers.js';
-import { nextTask, stubReducedMotion } from './dom-test-helpers.js';
+import { mountIds, nextTask, stubReducedMotion } from './dom-test-helpers.js';
 import { installFeedDom, removeFeedStubs, archiveData, lastIo, rows, sentinel, dayHeaders, distinctDays } from './feed-test-helpers.js';
 
 /** @import { AppData } from './types.js' */
@@ -76,11 +76,7 @@ describe('renderFeed archive lazy-load', () => {
   it('updates the topic count when archived rows appear', async () => {
     stubReducedMotion(true);
     stubFetch({ entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-old' }] });
-    for (const id of ['pane', 'topic-hash', 'topic-text', 'topic-meta', 'hero-line', 'pinned']) {
-      const el = document.createElement('div');
-      el.id = id;
-      document.body.appendChild(el);
-    }
+    mountIds(['pane', 'topic-hash', 'topic-text', 'topic-meta', 'hero-line', 'pinned']);
     const data = archiveData(250);
     data.stats = {};
     const channels = await import('./channels.js');

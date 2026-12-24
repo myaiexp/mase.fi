@@ -6,15 +6,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderChanlist } from './sidebar.js';
 import { buildRegistry, channelById } from './registry.js';
 import { appData, entry } from './data-test-helpers.js';
-import { $$ } from './dom-test-helpers.js';
+import { $$, mountIds } from './dom-test-helpers.js';
 
 function mount() {
   document.body.replaceChildren();
-  for (const id of ['chanlist', 'tabbar']) {
-    const el = document.createElement('div');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['chanlist', 'tabbar']);
 }
 
 const sidebarIds = () => $$('#chanlist .chan').map(el => el.dataset.ch);

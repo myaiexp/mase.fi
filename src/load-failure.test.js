@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appData, stubFetch } from './data-test-helpers.js';
-import { stubReducedMotion } from './dom-test-helpers.js';
+import { mountIds, stubReducedMotion } from './dom-test-helpers.js';
 import { archiveData, ioInstances, installFeedDom, later, removeFeedStubs, rows } from './feed-test-helpers.js';
 
 /** @import { AppData } from './types.js' */
@@ -80,9 +80,7 @@ describe('hot file failure', () => {
   });
 
   it('the home card stops saying live', () => {
-    const pinned = document.createElement('div');
-    pinned.id = 'pinned';
-    document.body.appendChild(pinned);
+    const [pinned] = mountIds(['pinned']);
     const right = () => pinned.querySelector('.card-head .right')?.textContent;
     renderPinned('home', appData({ loadFailed: true }));
     expect(right()).not.toMatch(/live/);

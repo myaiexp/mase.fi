@@ -42,10 +42,15 @@ export function announceRelayout($feed) {
   $feed.dispatchEvent(new CustomEvent('feed:relayout'));
 }
 
-// Lay out every materialized row again and announce it.
-/** @param {HTMLElement} $feed */
-function relayout($feed) {
-  relayoutAll($feed);
+// Lay out every materialized row again and announce it. Rows can gain or lose lines,
+// so it is bottom-anchored: the newest row does not move away from a reader who is at
+// or near it. A caller reacting to a resize passes the feed's height before it.
+/**
+ * @param {HTMLElement} $feed
+ * @param {number} [heightBefore]
+ */
+function relayout($feed, heightBefore) {
+  keepFromBottom($feed, () => relayoutAll($feed), heightBefore);
   announceRelayout($feed);
 }
 
@@ -62,8 +67,8 @@ function rowWidthOf($feed) {
 // channel switch the first .msg could match the old width by chance and the resize
 // would be missed. One observer and one font subscription per feed element,
 // installed lazily on first render. Resizes are rAF-debounced so we don't thrash
-// during drag-resize. The width/rAF state lives in this closure (not module scope),
-// so each feed element tracks its own width independently. relayoutAll only touches
+// during drag-resize. The size/rAF state lives in this closure (not module scope),
+// so each feed element tracks its own size independently. relayoutAll only touches
 // the materialized (windowed) rows, so the cost stays bounded.
 /** @param {HTMLElement} $feed */
 export function ensureRelayout($feed) {
@@ -71,20 +76,23 @@ export function ensureRelayout($feed) {
   // Seed with the post-initial-layout width so the observer's first auto-fire
   // doesn't trigger a redundant relayout right after renderFeed finishes.
   let lastRowWidth = rowWidthOf($feed);
+  // Followed on every resize, also one that leaves the width alone, so a relayout
+  // corrects only for the height change that came with its own width change.
+  let lastHeight = $feed.clientHeight;
   let resizeRaf = 0;
   const obs = new ResizeObserver(() => {
     if (resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
+      const heightBefore = lastHeight;
+      lastHeight = $feed.clientHeight;
       const w = rowWidthOf($feed);
       if (!w || w === lastRowWidth) return;
       lastRowWidth = w;
-      relayout($feed);
+      relayout($feed, heightBefore);
     });
   });
   resizeObservers.set($feed, obs);
   obs.observe($feed);
-  // Rows can gain or lose lines. Bottom-anchored, so the newest row does not
-  // move away from a reader who is at or near it.
-  onFontLoad(() => keepFromBottom($feed, () => relayout($feed)));
+  onFontLoad(() => relayout($feed));
 }

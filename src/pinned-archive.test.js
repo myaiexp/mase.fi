@@ -3,13 +3,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned } from './pinned.js';
 import { appData, entry, stubFetch } from './data-test-helpers.js';
-import { $ } from './dom-test-helpers.js';
+import { $, mountIds } from './dom-test-helpers.js';
 import { loadArchive } from './data-archive.js';
 
 beforeEach(() => {
-  const el = document.createElement('div');
-  el.id = 'pinned';
-  document.body.appendChild(el);
+  mountIds(['pinned']);
 });
 
 afterEach(() => {

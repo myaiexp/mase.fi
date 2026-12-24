@@ -1,6 +1,7 @@
 // Shared fixtures for the channels routing tests: typed data builders, DOM skeleton, initChannels capture
 import { vi } from 'vitest';
 import { appData, project } from './data-test-helpers.js';
+import { mountIds } from './dom-test-helpers.js';
 /** @import { AppData, Project } from './types.js' */
 
 /**
@@ -18,11 +19,7 @@ export const seedData = () => appData({ projects: [proj({ channel: 'explorer', d
 /** navigate() writes directly to these DOM nodes; recreate them each test. */
 export function setupDom() {
   document.body.replaceChildren();
-  for (const id of ['pane', 'topic-hash', 'topic-text', 'topic-meta']) {
-    const el = document.createElement('span');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['pane', 'topic-hash', 'topic-text', 'topic-meta'], 'span');
 }
 
 /**

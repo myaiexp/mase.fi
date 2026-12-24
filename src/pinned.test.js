@@ -13,7 +13,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned, cardHead } from './pinned.js';
 import { appData, entry } from './data-test-helpers.js';
-import { $, stubReducedMotion } from './dom-test-helpers.js';
+import { $, mountIds, stubReducedMotion } from './dom-test-helpers.js';
 import * as beam from './beam.js';
 
 // renderPinned('home', …) calls mountBeam, which probes matchMedia. jsdom doesn't
@@ -21,11 +21,7 @@ import * as beam from './beam.js';
 // to report reduced-motion. mountBeam then just sets textContent and returns null.
 beforeEach(() => {
   stubReducedMotion(true);
-  for (const id of ['pinned', 'hero-line']) {
-    const el = document.createElement('div');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['pinned', 'hero-line']);
 });
 
 afterEach(() => {

@@ -5,19 +5,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { runBoot } from './boot.js';
 import { KEY, NOW, freezeBootClock, throwOn } from './boot-test-helpers.js';
-import { byId, press } from './dom-test-helpers.js';
+import { byId, mountIds, press } from './dom-test-helpers.js';
 
 freezeBootClock();
 
 describe('runBoot finish', () => {
   function setupBootDom() {
     document.body.replaceChildren();
-    const boot = document.createElement('div');
-    boot.id = 'boot';
-    const app = document.createElement('div');
-    app.id = 'app';
+    const [, app] = mountIds(['boot', 'app']);
     app.hidden = true;
-    document.body.append(boot, app);
   }
 
   beforeEach(() => {

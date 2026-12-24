@@ -6,15 +6,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned } from './pinned.js';
 import { appData, entry } from './data-test-helpers.js';
 /** @import { Entry, Project } from './types.js' */
-import { $, stubReducedMotion } from './dom-test-helpers.js';
+import { $, mountIds, stubReducedMotion } from './dom-test-helpers.js';
 
 beforeEach(() => {
   stubReducedMotion(true);
-  for (const id of ['pinned', 'hero-line']) {
-    const el = document.createElement('div');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['pinned', 'hero-line']);
 });
 
 afterEach(() => {

@@ -4,18 +4,16 @@
 // and per-test dynamic re-import — those must live in the importing file for
 // vitest to hoist and apply them.
 
-import { $$, byId } from './dom-test-helpers.js';
+import { $$, byId, mountIds } from './dom-test-helpers.js';
 /** @import { Channel, Entry } from './types.js' */
 /** @typedef {{ getChannels: import('vitest').Mock<() => Channel[]> }} MockRegistry */
 
 // The DOM nodes initCommand resolves by id. cmd-input is the only <input>.
 export function setupDom() {
   document.body.replaceChildren();
-  for (const id of ['cmd', 'cmd-input', 'cmd-prompt', 'cmd-hint', 'cmd-complete', 'feed']) {
-    const el = document.createElement(id === 'cmd-input' ? 'input' : 'div');
-    el.id = id;
-    document.body.appendChild(el);
-  }
+  mountIds(['cmd']);
+  mountIds(['cmd-input'], 'input');
+  mountIds(['cmd-prompt', 'cmd-hint', 'cmd-complete', 'feed']);
 }
 
 // Point the mocked getChannels() accessor at a fresh channel list for this test.

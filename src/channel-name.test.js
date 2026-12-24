@@ -8,6 +8,7 @@ import { renderChanlist } from './sidebar.js';
 import { createAutocomplete } from './command-complete.js';
 import { proj } from './channels-test-helpers.js';
 import { appData } from './data-test-helpers.js';
+import { mountIds } from './dom-test-helpers.js';
 
 const projects = [
   proj({ name: 'Ruoka', channel: 'diet-app' }),
@@ -45,11 +46,7 @@ describe('registry channel name', () => {
 describe('sidebar and tabs', () => {
   beforeEach(() => {
     document.body.replaceChildren();
-    for (const id of ['chanlist', 'tabbar']) {
-      const el = document.createElement('div');
-      el.id = id;
-      document.body.appendChild(el);
-    }
+    mountIds(['chanlist', 'tabbar']);
     // The sidebar lists only projects with a loaded entry (sidebar.js
     // projectsWithEntries), so diet-app needs one to get a row.
     const data = appData({

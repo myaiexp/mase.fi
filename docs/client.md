@@ -42,7 +42,7 @@ Global shortcuts, when no text field has focus: `/` focuses the input, `?` opens
 
 ## Feed scrolling
 
-The feed reads like a chat: newest at the bottom, opened scrolled to the end. `src/feed.js` renders the newest 200 rows (`WINDOW_SIZE`), and an IntersectionObserver on a sentinel above them adds 200 older rows at a time as you scroll up, keeping the rows in view in place. When `#activity` runs out of loaded rows it fetches the log archive (`docs/content-pipeline.md` § Store).
+The feed reads like a chat: newest at the bottom, opened scrolled to the end. `src/feed.js` renders the newest 200 rows (`WINDOW_SIZE`), and an IntersectionObserver on a sentinel above them adds 200 older rows at a time as you scroll up, keeping the rows in view in place. A resize that changes the row width wraps every row on screen again and keeps the row at the bottom edge where it was (`keepFromBottom` in `src/scroll-anchor.js`), also when the pane's height changes with it, as on a rotated phone. When `#activity` runs out of loaded rows it fetches the log archive (`docs/content-pipeline.md` § Store).
 
 ## Mobile (≤820px)
 
