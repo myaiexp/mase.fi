@@ -156,6 +156,13 @@ describe('base-select keyboard', () => {
     expect(opts[1].classList.contains('active')).toBe(true);
   });
 
+  it.each(['ctrlKey', 'metaKey', 'altKey'])('a letter held with %s does not move the highlight', (mod) => {
+    const el = createSelect({ options: [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }] });
+    el.open();
+    press(getTrigger(el), 'b', { [mod]: true });
+    expect(getOptions(el).map((o) => o.classList.contains('active'))).toEqual([true, false]);
+  });
+
   it('repeated same letter cycles through matches', () => {
     const el = createSelect({ options: [
       { value: 'a1', label: 'Apple' },

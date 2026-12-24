@@ -232,6 +232,8 @@ class BaseSelect extends HTMLElement {
       if (this.#highlightIdx >= 0 && this.#highlightIdx < opts.length) {
         this._selectOption(opts[this.#highlightIdx]);
       }
+    } else if (e.metaKey || e.ctrlKey || e.altKey) {
+      return; // Ctrl+C and the like are not typeahead
     } else if (!this.#searchable && e.key.length === 1 && /[a-z]/i.test(e.key)) {
       const idx = this.#typeahead.jump(e.key, opts.map((o) => /** @type {string} */ (o.dataset.label)));
       if (idx >= 0) this.#highlight(idx);

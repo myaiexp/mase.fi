@@ -97,9 +97,12 @@ fi
 # Group log entries by project, extract per-project data. Idempotency is per
 # (date, project): a project with a daily row for the day is done, and one that a
 # failed summary or embargo check left without a row is picked up by a rerun.
+# A row without a project name belongs to no project's day: jq -r would turn it into a
+# project called "null", and helm answers "clear" for names it does not know.
 jq --arg date "$TODAY" '
   [.entries[] | select(.category == "daily" and .date == $date) | .project] as $done |
-  [.entries[] | select(.category == "log" and .date == $date)] | group_by(.project) |
+  [.entries[] | select(.category == "log" and .date == $date)
+              | select((.project | type) == "string" and .project != "")] | group_by(.project) |
   map({project: .[0].project, commits: [.[].text]} | select(.project | IN($done[]) | not))
 ' "$UPDATES_FILE" > "$GROUPS_JSON"
 

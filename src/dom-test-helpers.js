@@ -173,6 +173,20 @@ export function trackDocumentListeners() {
 }
 
 /**
+ * Record every listener added to window from now on; the returned function removes them.
+ * A suite that wires a page module per test needs it: window outlives the test, so an
+ * earlier test's handler would answer a later test's key press.
+ * @returns {() => void}
+ */
+export function trackWindowListeners() {
+  const add = vi.spyOn(window, 'addEventListener');
+  return () => {
+    for (const [type, fn, opts] of add.mock.calls) window.removeEventListener(type, fn, opts);
+    add.mockRestore();
+  };
+}
+
+/**
  * Resolve in the next task, after every queued microtask and any zero-delay timer
  * set earlier. Await it for work that lands that late: the outside-click listener an
  * overlay attaches one task after opening, a MutationObserver or stubbed ResizeObserver

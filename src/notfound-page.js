@@ -184,6 +184,7 @@ export function renderNone(projectCount) {
   sugg.append(link);
   setHints(['enter for home'], [homeLink(), ' for the full directory']);
   document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Enter') location.href = '/';
   });
 }

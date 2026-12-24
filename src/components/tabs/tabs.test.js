@@ -130,6 +130,14 @@ describe('base-tabs', () => {
     expect(press(bar, 'ArrowDown').defaultPrevented).toBe(false); // vertical scroll stays
   });
 
+  // Alt+Left / Cmd+Left are the browser's Back.
+  it.each(['ctrlKey', 'metaKey', 'altKey'])('an arrow held with %s is left to the browser', (mod) => {
+    const { tabs } = createTabs([{ label: 'P' }, { label: 'Q' }]);
+    const e = press($shadow('[role="tablist"]', tabs), 'ArrowLeft', { [mod]: true });
+    expect(e.defaultPrevented).toBe(false);
+    expect(tabs.activeIndex).toBe(0);
+  });
+
   it('arrow keys move focus to the newly selected tab button, skipping disabled tabs', () => {
     const { tabs } = createTabs([
       { label: 'P' },

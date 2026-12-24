@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeClaudeStub, readClaudeArgv } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeClaudeStub, readClaudeArgv, writeHelmStub, readHelmCalls } from './test-helpers.js';
 
 // Each run spawns the whole script (jq, curl, the compactor, the stubs): ~2s alone on
 // the VPS, and past vitest's 5s default once the other script suites run beside it.
@@ -85,6 +85,22 @@ describe('mase-fi-daily-summary — grouping + summary branch', () => {
     run({ CLAUDE_BIN });
     const byProject = Object.fromEntries(dailies().map((e) => [e.project, e.summary]));
     expect(byProject).toEqual({ alpha: 'feat(alpha): only', beta: 'hardened the auth layer' });
+  });
+
+  // jq -r would print a missing project as the name "null", which helm answers "clear" for.
+  it('ignores log rows whose project is not a non-empty string', () => {
+    seed([
+      { date: TODAY, text: 'no project key', category: 'log' },
+      { ...log('', 'null project'), project: null },
+      { ...log('', 'numeric project'), project: 7 },
+      log('', 'empty project'),
+      log('alpha', 'feat(alpha): only'),
+    ]);
+    const HELM_BIN = writeHelmStub(dir);
+    const r = run({ HELM_BIN, CLAUDE_BIN: writeClaudeStub(dir, { output: 'leaked' }) });
+    expect(r.status).toBe(0);
+    expect(dailies().map((e) => e.project)).toEqual(['alpha']);
+    expect(new Set(readHelmCalls(HELM_BIN))).toEqual(new Set(['project embargo alpha']));
   });
 
   it('does not persist a commits array on daily entries (finding #8804)', () => {

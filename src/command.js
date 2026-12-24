@@ -199,6 +199,8 @@ export function initCommand(loadedData) {
   window.addEventListener('keydown', e => {
     if (e.target === $cmdInput) return;
     if (e.target instanceof Element && e.target.matches('input, textarea')) return;
+    // Browser shortcuts (Ctrl+A, Ctrl+G). Shift stays: "/" and "?" need it on many layouts.
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '/') {
       e.preventDefault();
       $cmdInput.value = '/';

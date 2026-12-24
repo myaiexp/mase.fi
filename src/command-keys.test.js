@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setupDom, setChannels, ch, type, items, cc, feedRow } from './command-test-helpers.js';
 import { appData } from './data-test-helpers.js';
-import { $, byId, press } from './dom-test-helpers.js';
+import { $, byId, press, trackWindowListeners } from './dom-test-helpers.js';
 
 vi.mock('./registry.js', () => ({
   getChannels: vi.fn(() => []),
@@ -23,6 +23,8 @@ let command;
 let registry;
 /** @type {typeof import('./channels.js')} */
 let channels;
+/** @type {() => void} */
+let detach;
 
 const input = () => /** @type {HTMLInputElement} */ (byId('cmd-input'));
 
@@ -30,6 +32,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.clearAllMocks();
   setupDom();
+  detach = trackWindowListeners();
   registry = await import('./registry.js');
   channels = await import('./channels.js');
   command = await import('./command.js');
@@ -38,6 +41,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  detach();
   vi.useRealTimers();
 });
 
@@ -201,6 +205,19 @@ describe('global shortcuts (window keydown, non-input target)', () => {
     vi.advanceTimersByTime(200);
     press(document.body, 'h');
     expect(channels.navigate).toHaveBeenCalledWith('home');
+  });
+
+  // Ctrl+A, Ctrl+G and Cmd+/ belong to the browser.
+  it.each(['ctrlKey', 'metaKey', 'altKey'])('a key held with %s is not a shortcut', (mod) => {
+    for (const key of ['/', '?']) {
+      expect(press(document.body, key, { [mod]: true }).defaultPrevented).toBe(false);
+      expect(input().value).toBe('');
+    }
+    press(document.body, 'g', { [mod]: true });
+    press(document.body, 'a'); // the modified g armed nothing
+    press(document.body, 'g');
+    press(document.body, 'a', { [mod]: true });
+    expect(channels.navigate).not.toHaveBeenCalled();
   });
 
   it('g then h typed into a textarea neither navigates nor steals focus', () => {

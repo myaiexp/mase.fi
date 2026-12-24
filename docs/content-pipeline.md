@@ -99,7 +99,7 @@ On the laptop/desktop, `mase-fi-update` is a **machine-configs wrapper** (`.loca
 
 ### Daily summaries — `scripts/mase-fi-daily-summary`
 
-Systemd user timer at 23:55 Finnish time (`mase-fi-daily-summary.timer`). Groups today's `log` entries by project:
+Systemd user timer at 23:55 Finnish time (`mase-fi-daily-summary.timer`). Groups today's `log` entries by project (a row whose `project` is missing, empty or not a string is ignored):
 
 - Single-commit projects: the raw commit subject, verbatim
 - Multi-commit projects: headless Claude Code CLI (`claude -p --model sonnet`), stripped to the summarizer job: the instructions in `scripts/daily-summary-prompt.txt` (its `@MAX_LINES@` placeholder is filled in) replace Claude Code's default prompt via `--system-prompt`, the user message is only the `<commits>` block of subject lines, `--tools ""` gives the model no tools, and `--setting-sources "" --strict-mcp-config --effort low` drop user hooks/CLAUDE.md, claude.ai connector instructions and long thinking (~2–3k tokens a call, down from ~8.5k). Runs from a throwaway empty dir so no repo CLAUDE.md leaks in. `--bare` would strip more, but it reads only `ANTHROPIC_API_KEY`/`apiKeyHelper`, never OAuth (`claude --help`, checked 2026-12-19). Absolute path `/home/mase/.local/bin/claude` because the systemd *user* PATH omits `~/.local/bin`; uses `~/.claude` OAuth creds. The model judges how many distinct notable threads the day held and emits **1–3 legible lines** (`MAX_LINES` cap), each becoming its own `daily` entry. Internal churn (refactors/audits/tests) rides as a trailing mention or drops (the raw commits live in `#activity`).

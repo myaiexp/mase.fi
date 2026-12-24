@@ -208,8 +208,9 @@ class BaseContextMenu extends HTMLElement {
   #onItemClick(index) {
     const item = this.#items[index];
     if (!item || item.separator || item.disabled) return;
-    /** @type {() => void} */ (item.action)();
+    // Close first: the action is host code that may throw, or show() another menu.
     this.close();
+    item.action?.();
   }
 
   // Shared lifecycle (close-on-outside-click + Escape + cleanup) comes from

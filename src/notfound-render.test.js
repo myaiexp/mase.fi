@@ -50,6 +50,12 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     expect(hrefWrites).toEqual(['/']);
   });
 
+  it('Enter with ctrl/meta/alt held on the none-state does not go home', () => {
+    renderNone(3);
+    for (const mod of ['ctrlKey', 'metaKey', 'altKey']) press(document, 'Enter', { [mod]: true });
+    expect(hrefWrites).toEqual([]);
+  });
+
   it('applyRealStatus restyles the page on a 403 and skips that probe in preview', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
     await applyRealStatus('/secret');

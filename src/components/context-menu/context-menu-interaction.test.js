@@ -139,6 +139,42 @@ describe('base-context-menu interaction', () => {
     expect(cm.isOpen).toBe(false);
   });
 
+  // The actions are the host app's code: one that throws must not leave the menu over the page.
+  it('closes the menu when the action throws, and still reports the error', () => {
+    const cm = createMenu();
+    const boom = new Error('host action failed');
+    cm.show(100, 100, [{ label: 'Boom', action: () => { throw boom; } }]);
+    /** @type {unknown[]} */
+    const reported = [];
+    const onError = (/** @type {ErrorEvent} */ e) => { e.preventDefault(); reported.push(e.error); };
+    window.addEventListener('error', onError);
+    $shadow('.item', cm).click();
+    window.removeEventListener('error', onError);
+
+    expect(reported).toEqual([boom]);
+    expect(cm.isOpen).toBe(false);
+  });
+
+  it('an enabled item with no action closes the menu without an error', () => {
+    const cm = createMenu();
+    cm.show(100, 100, [{ label: 'Just a label' }]);
+    const onError = vi.fn((/** @type {ErrorEvent} */ e) => e.preventDefault());
+    window.addEventListener('error', onError);
+    $shadow('.item', cm).click();
+    window.removeEventListener('error', onError);
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(cm.isOpen).toBe(false);
+  });
+
+  it('a menu the action opens with show() stays open', () => {
+    const cm = createMenu();
+    cm.show(100, 100, [{ label: 'More', action: () => cm.show(100, 100, [{ label: 'Second' }]) }]);
+    $shadow('.item', cm).click();
+    expect(cm.isOpen).toBe(true);
+    expect($shadow('.item', cm).textContent).toBe('Second');
+  });
+
   // 20. Escape closes the menu
   it('Escape closes the menu', () => {
     const cm = createMenu();

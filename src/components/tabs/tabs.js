@@ -158,6 +158,8 @@ class BaseTabs extends HTMLElement {
   /** @param {KeyboardEvent} e */
   #onKeydown(e) {
     if (this.#tabs.length === 0) return;
+    // Alt+Left and Cmd+Left are the browser's Back.
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     if (e.key === 'ArrowRight') {
       e.preventDefault();
