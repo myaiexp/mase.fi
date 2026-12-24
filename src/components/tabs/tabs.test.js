@@ -156,7 +156,7 @@ describe('base-tabs', () => {
     expect(shadow(tabs).activeElement).toBe(buttons[0]);
   });
 
-  it('arrow keys focus the live button when a tab-change listener rebuilds the tablist', () => {
+  it('arrow keys focus the new button when a tab-change listener edits a label', () => {
     const { tabs, tabEls } = createTabs([{ label: 'P' }, { label: 'Q' }]);
     tabs.addEventListener('tab-change', () => tabEls[0].setAttribute('label', 'P (seen)'));
     const first = tabButtons(tabs)[0];
@@ -227,7 +227,7 @@ describe('base-tabs', () => {
     expect(buttons[0].getAttribute('aria-selected')).toBe('false');
   });
 
-  it('user selection survives a rebuild triggered by a tab attribute change', () => {
+  it('user selection survives an update triggered by a tab attribute change', () => {
     // Markup marks Second (index 1) active; user then clicks First (index 0).
     const { tabs, tabEls } = createTabs([
       { label: 'First' },
@@ -242,7 +242,7 @@ describe('base-tabs', () => {
     expect(visiblePanels(tabEls)).toEqual([0]);
 
     // A host app edits an unrelated tab's label — this fires attributeChanged-
-    // Callback, which reruns _updateTabs (a full rebuild). The user's selection
+    // Callback, which reruns _updateTabs. The user's selection
     // must survive rather than snapping back to the originally-marked Second.
     tabEls[2].setAttribute('label', 'Third!');
 
@@ -272,7 +272,7 @@ describe('base-tabs ARIA panel wiring', () => {
     expect(new Set(buttons.map((b) => b.id)).size).toBe(2);
   });
 
-  it('keeps an author-set panel id and the same button id across a rebuild', () => {
+  it('keeps an author-set panel id and the same button id across an update', () => {
     const { tabs, tabEls } = createTabs([{ label: 'Alpha' }, { label: 'Beta' }]);
     tabEls[0].id = 'custom-panel';
     tabs._updateTabs();

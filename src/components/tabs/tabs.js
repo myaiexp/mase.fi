@@ -5,7 +5,7 @@ import { tabsStyles, tabsTemplate } from './tabs-styles.js';
 import { upgradeProperties } from '../shared/upgrade-properties.js';
 
 // Panels need a stable id for aria-controls. An author-set id wins; otherwise
-// one is assigned once and kept, so a tablist rebuild does not retarget AT.
+// one is assigned once and kept, so a tablist update does not retarget AT.
 let tabPanelSeq = 0;
 /** @param {HTMLElement} tabEl */
 function ensurePanelId(tabEl) {
@@ -27,10 +27,14 @@ class BaseTabs extends HTMLElement {
   #activeIndex = 0;
   /** @type {HTMLElement[]} */
   #tabs = [];
+  // Each tab keeps one button for as long as it exists. Replacing the button on an
+  // update would drop the keyboard focus it may hold.
+  /** @type {WeakMap<HTMLElement, HTMLButtonElement>} */
+  #buttons = new WeakMap();
   // Set while selectTab is moving the `active` attribute between tabs, so the
   // resulting BaseTab.attributeChangedCallback → _updateTabs re-entry is skipped:
-  // selectTab already updated the buttons in place, so a full rebuild would only
-  // churn DOM (and detach live button references) to reach the same state.
+  // halfway through the move no tab or two tabs are marked, and _updateTabs would
+  // pick the active index from that.
   #syncingActiveAttr = false;
 
   constructor() {
@@ -71,37 +75,68 @@ class BaseTabs extends HTMLElement {
     );
     this.#tabs = children;
 
-    const initialIndex = this.#pickActiveIndex();
+    // Only a tab button can hold focus here; panel content is outside the shadow root.
+    const focused = /** @type {HTMLButtonElement | null} */ (/** @type {ShadowRoot} */ (this.shadowRoot).activeElement);
+    this.#placeButtons(children.map((tabEl) => this.#syncButton(tabEl)));
 
-    // Rebuild tab buttons
-    this.#tablist.innerHTML = '';
-    children.forEach((tabEl, idx) => {
-      const panelId = ensurePanelId(tabEl);
-      const btn = document.createElement('button');
-      btn.id = `${panelId}-tab`;
-      btn.textContent = tabEl.getAttribute('label') || '';
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', 'false');
-      btn.setAttribute('aria-controls', panelId);
-      btn.setAttribute('tabindex', '-1');
-      tabEl.setAttribute('role', 'tabpanel');
-      tabEl.setAttribute('aria-labelledby', btn.id);
-      if (tabEl.hasAttribute('disabled')) {
-        btn.disabled = true;
-        btn.setAttribute('aria-disabled', 'true');
-      }
-      btn.addEventListener('click', () => {
-        if (!btn.disabled) this.selectTab(idx);
-      });
-      this.#tablist.appendChild(btn);
-    });
-
-    // Set active (bypassing event dispatch for initial setup)
-    this.#activeIndex = initialIndex;
+    // Not through selectTab: an update of the tabs is not a tab-change.
+    this.#activeIndex = this.#pickActiveIndex();
     this.#applyActive();
+    if (focused) this.#keepFocus(focused);
   }
 
-  // The tab a rebuild selects: the one marked `active`, else the current index
+  // The button of `tabEl`, created on first use, with its label and state copied from it.
+  /**
+   * @param {HTMLElement} tabEl
+   * @returns {HTMLButtonElement}
+   */
+  #syncButton(tabEl) {
+    let btn = this.#buttons.get(tabEl);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.setAttribute('role', 'tab');
+      // Looked up on click, because the tab's index changes as others come and go.
+      btn.addEventListener('click', () => this.selectTab(this.#tabs.indexOf(tabEl)));
+      this.#buttons.set(tabEl, btn);
+    }
+    const panelId = ensurePanelId(tabEl);
+    btn.id = `${panelId}-tab`;
+    btn.setAttribute('aria-controls', panelId);
+    tabEl.setAttribute('role', 'tabpanel');
+    tabEl.setAttribute('aria-labelledby', btn.id);
+
+    const label = tabEl.getAttribute('label') || '';
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.disabled = tabEl.hasAttribute('disabled');
+    if (btn.disabled) btn.setAttribute('aria-disabled', 'true');
+    else btn.removeAttribute('aria-disabled');
+    return btn;
+  }
+
+  // Make `buttons` the tablist's children, touching only those out of place: moving a
+  // button in the DOM blurs it.
+  /** @param {HTMLButtonElement[]} buttons */
+  #placeButtons(buttons) {
+    for (const btn of [...this.#tablist.children]) {
+      if (!buttons.includes(/** @type {HTMLButtonElement} */ (btn))) btn.remove();
+    }
+    buttons.forEach((btn, i) => {
+      const current = this.#tablist.children[i] ?? null;
+      if (current !== btn) this.#tablist.insertBefore(btn, current);
+    });
+  }
+
+  // After an update, put focus back on the button that had it, or on the selected one
+  // if that button is gone or disabled. The user did not ask for it, so do not scroll.
+  /** @param {HTMLButtonElement} focused */
+  #keepFocus(focused) {
+    const usable = focused.isConnected && !focused.disabled;
+    const target = usable ? focused : this.#buttons.get(this.#tabs[this.#activeIndex]);
+    const { activeElement } = /** @type {ShadowRoot} */ (this.shadowRoot);
+    if (target !== activeElement) target?.focus({ preventScroll: true });
+  }
+
+  // The tab an update selects: the one marked `active`, else the current index
   // clamped to the list, else the first enabled tab. A disabled tab is passed over
   // because its button cannot take focus, and as the only Tab stop it would make
   // the tablist unreachable by keyboard. It is picked only when every tab is
@@ -132,12 +167,11 @@ class BaseTabs extends HTMLElement {
     // Persist the selection onto the light DOM by moving the `active` attribute
     // to the chosen tab. _updateTabs reruns on every slotchange and on any
     // observed attribute change of any tab, and it reconstructs the active index
-    // from this attribute — so without moving it, a later rebuild (e.g. a host
+    // from this attribute — so without moving it, a later update (e.g. a host
     // app editing another tab's label) would snap the selection back to whichever
     // tab carried the original `active`. Guarded to only mutate attributes that
     // actually change. Each mutation synchronously re-enters _updateTabs via
-    // BaseTab.attributeChangedCallback; #syncingActiveAttr makes that a no-op so
-    // we update the buttons in place below instead of rebuilding the tablist.
+    // BaseTab.attributeChangedCallback; #syncingActiveAttr makes that a no-op.
     this.#syncingActiveAttr = true;
     tabEls.forEach((el, i) => {
       if (i === index) {
@@ -203,9 +237,9 @@ class BaseTabs extends HTMLElement {
     if (idx === -1) return;
     this.selectTab(idx);
     // Roving tabindex: focus follows the selection on arrow keys only, so setting
-    // activeIndex never steals it. Looked up after selectTab, because a tab-change
-    // listener that edits a tab rebuilds the buttons.
-    this.#tablist.querySelectorAll('button')[this.#activeIndex]?.focus();
+    // activeIndex never steals it. Read after selectTab, because a tab-change
+    // listener can change the selection or the tabs.
+    this.#buttons.get(this.#tabs[this.#activeIndex])?.focus();
   }
 }
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Tabs added to or removed from a connected <base-tabs>: the slotchange listener rebuilds the tablist.
+// Tabs added to or removed from a connected <base-tabs>: the slotchange listener updates the tablist.
 // These tests never call _updateTabs(), which would hide a missing listener.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createTabs, tabButtons, visiblePanels } from './tabs-test-helpers.js';

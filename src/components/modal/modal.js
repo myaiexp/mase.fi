@@ -4,7 +4,9 @@ import { mountShadow } from '../shared/mount-shadow.js';
 import { claimEscape, isTopOfItsClass, pushOverlay, removeOverlay } from '../shared/overlay-stack.js';
 import { modalStyles, modalTemplate } from './modal-styles.js';
 import { inOtherLayer } from './other-layer.js';
-import { deepActiveElement, tabOrder } from './tab-stops.js';
+import { deepActiveElement, firstStop, nextStop, tabOrder } from './tab-stops.js';
+
+/** @typedef {import('./tab-stops.js').TabEntry} TabEntry */
 
 class BaseModal extends HTMLElement {
   // Member convention (library-wide — see docs/base-components.md): `#member` is
@@ -18,7 +20,7 @@ class BaseModal extends HTMLElement {
   // Where the user last pressed or focused inside the dialog: the event's path,
   // innermost first, so the parents still give the place once the target is gone.
   /** @type {EventTarget[]} */
-  #lastPlace = [];
+  #lastFocusPath = [];
 
   constructor() {
     super();
@@ -49,7 +51,7 @@ class BaseModal extends HTMLElement {
         const path = e.composedPath();
         const inside = path.slice(0, path.indexOf(backdrop) + 1);
         // A nested modal's content is not a place here; the control that opened it is.
-        if (!inside.some((node) => node instanceof BaseModal)) this.#lastPlace = inside;
+        if (!inside.some((node) => node instanceof BaseModal)) this.#lastFocusPath = inside;
       }, { capture: true });
     }
   }
@@ -80,7 +82,7 @@ class BaseModal extends HTMLElement {
 
   close() {
     this.#open = false;
-    this.#lastPlace = [];
+    this.#lastFocusPath = [];
     this.removeAttribute('open');
     removeOverlay(this);
 
@@ -110,35 +112,51 @@ class BaseModal extends HTMLElement {
   // Wrap when no stop is left in the direction of travel; otherwise the browser
   // moves focus. Going by the focused element's place, not by whether it is the
   // first or last stop, also holds focus that sits on something Tab skips.
-  //
-  // Focus can also be on nothing in the dialog: a press on plain text, or hiding the
-  // focused element, drops it to <body>. The browser would then go on from a place we
-  // cannot read, possibly out of the dialog, so go on from #lastPlace ourselves.
   /** @param {KeyboardEvent} e */
   #wrapTab(e) {
     const active = deepActiveElement();
     const order = tabOrder(this);
-    let at = order.findIndex(({ el }) => el === active);
-    const lost = at === -1;
-    if (lost) {
-      if (e.defaultPrevented || !isTopOfItsClass(this) || inOtherLayer(active, this)) return;
-      const places = new Map(order.map(({ el }, i) => [/** @type {EventTarget} */ (el), i]));
-      const place = this.#lastPlace.find((node) => places.has(node));
-      at = (place && places.get(place)) ?? (e.shiftKey ? order.length : -1);
+    const at = order.findIndex(({ el }) => el === active);
+    if (at === -1) {
+      this.#resumeTab(e, order, active);
+      return;
     }
-
-    const stops = order.filter(({ stop }) => stop);
-    const ahead = (e.shiftKey ? order.slice(0, at) : order.slice(at + 1)).filter(({ stop }) => stop);
-    if (ahead.length && !lost) return;
-
-    const inTravelOrder = ahead.length ? ahead : stops;
-    const target = e.shiftKey ? inTravelOrder.at(-1) : inTravelOrder[0];
+    if (nextStop(order, at, e.shiftKey)) return;
+    const target = firstStop(order, e.shiftKey);
     if (!target) return;
-    target.el.focus();
+    target.focus();
+    e.preventDefault();
+  }
+
+  // Focus can be on nothing in the dialog: a press on plain text, or hiding the
+  // focused element, drops it to <body>. The browser would then go on from a place we
+  // cannot read, possibly out of the dialog, so go on from #lastFocusPath ourselves.
+  /**
+   * @param {KeyboardEvent} e
+   * @param {TabEntry[]} order
+   * @param {Element | null} active
+   */
+  #resumeTab(e, order, active) {
+    if (e.defaultPrevented || !isTopOfItsClass(this) || inOtherLayer(active, this)) return;
+    const from = this.#resumeIndex(order);
+    const target = (from !== -1 && nextStop(order, from, e.shiftKey)) || firstStop(order, e.shiftKey);
+    if (!target) return;
+    target.focus();
     // A native showModal() dialog over this one makes it inert, and focus() does
     // nothing. Cancelling the key then would leave Tab dead in that dialog.
-    if (lost && deepActiveElement() === active) return;
+    if (deepActiveElement() === active) return;
     e.preventDefault();
+  }
+
+  // Index of the innermost element of #lastFocusPath still in the dialog, or -1.
+  /** @param {TabEntry[]} order */
+  #resumeIndex(order) {
+    const indexByElement = new Map(order.map(({ el }, i) => [/** @type {EventTarget} */ (el), i]));
+    for (const node of this.#lastFocusPath) {
+      const index = indexByElement.get(node);
+      if (index !== undefined) return index;
+    }
+    return -1;
   }
 
   /** @returns {HTMLElement[]} the dialog's Tab stops, in Tab order */

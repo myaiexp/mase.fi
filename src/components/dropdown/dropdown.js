@@ -84,7 +84,7 @@ class BaseDropdown extends HTMLElement {
 
   disconnectedCallback() {
     // Closes, not just unhooks: a moved element would come back open but undismissable.
-    this.close();
+    this.#hideMenu();
     this.#observer?.disconnect();
   }
 
@@ -134,8 +134,9 @@ class BaseDropdown extends HTMLElement {
     // Tab moves focus to the next real tab stop. Close without preventDefault so
     // that move still happens; leaving the menu open paints it over the page.
     // Shift+Tab is the same key. <base-select> closes on Tab for the same reason.
+    // Not close(): with focus on the trigger, Shift+Tab would skip past it.
     if (e.key === 'Tab') {
-      this.close();
+      this.#hideMenu();
       return;
     }
 
@@ -153,7 +154,9 @@ class BaseDropdown extends HTMLElement {
       if (items.length) items[wrapIndex(idx, -1, items.length)].focus();
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      this.#selectItem(item);
+      // Choosing puts focus on the trigger, so a held Enter presses that and reopens
+      // the menu. Its repeats must not choose the first item, over and over.
+      if (!e.repeat) this.#selectItem(item);
     }
   }
 
@@ -171,7 +174,24 @@ class BaseDropdown extends HTMLElement {
     addOverlayListeners(this, (e) => clickedOutside(e, this));
   }
 
+  // Hiding the focused item would drop focus to <body>, so the trigger takes it. Focus
+  // that is already elsewhere (an outside click, a `select` handler) stays there.
   close() {
+    const hadFocus = this.#menuHasFocus();
+    this.#hideMenu();
+    if (hadFocus) /** @type {HTMLElement | null} */ (this.#trigger)?.focus();
+  }
+
+  // Whether focus is on anything in the menu. A child that is neither the trigger nor in
+  // the menu's slot is not rendered, so it cannot have focus.
+  #menuHasFocus() {
+    if (!this.#open) return false;
+    const { activeElement } = /** @type {Document | ShadowRoot} */ (this.getRootNode());
+    return !!activeElement && activeElement !== this
+      && this.contains(activeElement) && !this.#trigger?.contains(activeElement);
+  }
+
+  #hideMenu() {
     this.#open = false;
     this.#menu.hidden = true;
     removeOverlayListeners(this);

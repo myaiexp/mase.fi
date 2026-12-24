@@ -73,6 +73,28 @@ export function tabOrder(root) {
 }
 
 /**
+ * The Tab stop that follows index `from` in the direction of travel, without wrapping.
+ * @param {TabEntry[]} order
+ * @param {number} from
+ * @param {boolean} backwards
+ * @returns {HTMLElement | undefined}
+ */
+export function nextStop(order, from, backwards) {
+  return firstStop(backwards ? order.slice(0, from) : order.slice(from + 1), backwards);
+}
+
+/**
+ * The Tab stop that travel through `order` meets first: the last one when backwards.
+ * @param {TabEntry[]} order
+ * @param {boolean} backwards
+ * @returns {HTMLElement | undefined}
+ */
+export function firstStop(order, backwards) {
+  const stops = order.filter(({ stop }) => stop);
+  return (backwards ? stops.at(-1) : stops[0])?.el;
+}
+
+/**
  * The focused element itself. document.activeElement stops at the outermost shadow
  * host, so follow activeElement down through each open shadow root.
  * @returns {Element | null}
