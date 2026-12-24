@@ -1,6 +1,6 @@
 // Unit tests for fetchDemos: the /demos/manifest.json fetch + shape guards.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchDemos } from './data.js';
+import { fetchDemos } from './data-demos.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -7,7 +7,6 @@ import { buildRefToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlu
 import { fetchFeedJson } from './fetch-json.js';
 import { compareEntries } from './entry-order.js';
 import { emptyData } from './empty-data.js';
-export { fetchDemos };
 export { loadArchive } from './data-archive.js';
 
 const SOURCE_URL = '/updates.json';

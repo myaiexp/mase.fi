@@ -1,9 +1,9 @@
 // Channel registry: the ordered channel list + derived heat/accent reads.
 //
-// Leaf module — it imports nothing from the app, so any renderer can read the
+// Leaf module — it imports nothing from the app, so any module can read the
 // registry (getChannels/channelById/chHeat/chAccent) without importing the
-// routing orchestrator and creating a back-edge into it. channels.js builds the
-// registry here and re-exports these reads as its public routing-layer API.
+// routing orchestrator and creating a back-edge into it. This is the only import
+// site for these reads; channels.js calls buildRegistry when the data loads.
 
 // Registry state is module-private: consumers read it through getChannels() /
 // channelById() rather than holding a live export binding. buildRegistry

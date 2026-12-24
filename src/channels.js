@@ -1,17 +1,11 @@
-// Hash-routed navigation orchestrator + registry-facade
+// Hash-routed navigation orchestrator
 /** @import { AppData } from './types.js' */
 import { entriesFor } from './data.js';
-import { getChannels, channelById, chHeat, chAccent, buildRegistry } from './registry.js';
+import { channelById, chAccent, buildRegistry } from './registry.js';
 import { renderPinned, renderHeroLine } from './pinned.js';
 import { renderFeed } from './feed.js';
 import { playSwitchTransition } from './transition.js';
 import { setActiveChannel } from './sidebar.js';
-
-// Re-export the registry reads as this module's routing-layer API so callers
-// that already depend on the router (command.js, tests) keep one import site.
-// Renderers instead read them straight from the registry.js leaf, which keeps
-// the import graph acyclic: renderers → registry, orchestrator → renderers.
-export { getChannels, channelById, chHeat, chAccent };
 
 /** @type {string | null} */
 let currentId = null;
