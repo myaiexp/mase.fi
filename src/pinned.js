@@ -170,7 +170,7 @@ function pinnedActivity(data) {
     meta: [['modes', '+mn'], ['source', 'deploy'], ['rate', rate]],
     right: 'live tail',
     art: streamArt(counts),
-    tagline: 'the unfiltered tail. every deploy logs its commits here, one line per commit, every project.',
+    tagline: 'every deploy logs its commits here: one line per commit for projects with a public repo, one line per day for the rest.',
     rows: [
       ['total', totalEntries + ' entries', 'accent'],
       ['range', range],

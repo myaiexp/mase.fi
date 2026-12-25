@@ -65,7 +65,7 @@ export function buildRegistry(data) {
       // separator. The name, then the channel, is still a heading.
       topic: p.description || p.name || p.channel, project: p,
     })),
-    { id: 'activity', group: /** @type {const} */ ('system'), name: 'activity', topic: 'raw commit stream across all projects' },
+    { id: 'activity', group: /** @type {const} */ ('system'), name: 'activity', topic: 'commit stream across all projects' },
   ]);
   channels = built;
   byId = new Map(channels.map(c => [c.id, c]));
