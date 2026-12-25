@@ -78,6 +78,8 @@ const hermeticDefaults = {
   ARCHIVE_FILE: () => undefined,
   // Picks the day the writers summarize and compact; dropped so they compute it.
   TODAY: () => undefined,
+  // Set on anything a systemd timer started; it makes the daily summary a catch-up run.
+  TRIGGER_UNIT: () => undefined,
 };
 
 // The env a pipeline script runs under: host env, Helsinki TZ, the caller's

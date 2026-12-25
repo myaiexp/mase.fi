@@ -1,0 +1,95 @@
+// Tests for which day mase-fi-daily-summary picks when its timer starts it late: a run
+// missed while the VPS was down fires at the next boot, usually on a later day.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { join } from 'node:path';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import process from 'node:process';
+import { makeTempDir, cleanup, writeJson, readJson, runScript } from './test-helpers.js';
+
+// Each test spawns the whole script (see the main suite).
+vi.setConfig({ testTimeout: 30_000 });
+
+const TIMER = { TRIGGER_UNIT: 'mase-fi-daily-summary.timer' };
+
+/** @type {string} */
+let dir;
+/** @type {string} */
+let file;
+
+beforeEach(() => {
+  dir = makeTempDir();
+  file = join(dir, 'updates.json');
+});
+afterEach(() => cleanup(dir));
+
+/** @param {string} date @param {string} text */
+const log = (date, text) => ({ date, project: 'alpha', text, category: 'log' });
+/** @param {string} date @param {string} summary */
+const daily = (date, summary) => ({ date, project: 'alpha', summary, category: 'daily' });
+const dailies = () => readJson(file).entries
+  .filter((e) => e.category === 'daily').map((e) => [e.date, e.summary]);
+
+/**
+ * Run the script with the clock at `now`, Helsinki time. The `date` stub changes only
+ * calls that ask for the current time; one that names a day with -d is passed through.
+ * @param {string} now YYYY-MM-DD HH:MM
+ * @param {import('./test-helpers.js').Row[]} entries
+ * @param {Record<string, string>} [env]
+ */
+function runAt(now, entries, env = {}) {
+  writeJson(file, { entries, projects: [] });
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'date'), `#!/usr/bin/env bash
+for arg; do [[ "$arg" == -d* ]] && exec /usr/bin/date "$@"; done
+exec /usr/bin/date -d 'TZ="Europe/Helsinki" ${now}' "$@"
+`);
+  chmodSync(join(bin, 'date'), 0o755);
+  return runScript('mase-fi-daily-summary', [], { UPDATES_FILE: file, PATH: `${bin}:${process.env.PATH}`, ...env });
+}
+
+describe('mase-fi-daily-summary — started by its timer', () => {
+  it('at 23:55 summarizes the current day', () => {
+    const r = runAt('2026-12-10 23:55', [log('2026-12-10', 'feat: today'), log('2026-12-09', 'feat: before')], TIMER);
+    expect(r.status).toBe(0);
+    expect(dailies()).toEqual([['2026-12-10', 'feat: today']]);
+  });
+
+  it('earlier in the day summarizes the missed day and leaves the new one for 23:55', () => {
+    const r = runAt('2026-12-10 06:10', [log('2026-12-10', 'feat: this morning'), log('2026-12-09', 'feat: missed')], TIMER);
+    expect(r.status).toBe(0);
+    expect(dailies()).toEqual([['2026-12-09', 'feat: missed']]);
+    expect(r.stdout).toMatch(/catch-up run.*2026-12-09/i);
+  });
+
+  it('after an outage of several days goes back to the last day that has logs', () => {
+    runAt('2026-12-10 06:10', [log('2026-12-07', 'feat: before the outage'), log('2026-12-06', 'feat: older')], TIMER);
+    expect(dailies()).toEqual([['2026-12-07', 'feat: before the outage']]);
+  });
+
+  it('adds nothing when that day has its summaries', () => {
+    const r = runAt('2026-12-10 06:10', [
+      log('2026-12-10', 'feat: this morning'), daily('2026-12-09', 'done'), log('2026-12-09', 'feat: x'),
+    ], TIMER);
+    expect(r.status).toBe(0);
+    expect(dailies()).toEqual([['2026-12-09', 'done']]);
+  });
+
+  it('with no earlier log leaves the current day for 23:55', () => {
+    const r = runAt('2026-12-10 06:10', [log('2026-12-10', 'feat: this morning')], TIMER);
+    expect(r.status).toBe(0);
+    expect(dailies()).toEqual([]);
+  });
+
+  it('still takes the day TODAY names', () => {
+    runAt('2026-12-10 06:10', [log('2026-12-09', 'feat: y'), log('2026-12-01', 'feat: named')], { ...TIMER, TODAY: '2026-12-01' });
+    expect(dailies()).toEqual([['2026-12-01', 'feat: named']]);
+  });
+});
+
+describe('mase-fi-daily-summary — started by hand', () => {
+  it('summarizes the current day whatever the time', () => {
+    runAt('2026-12-10 06:10', [log('2026-12-10', 'feat: this morning'), log('2026-12-09', 'feat: before')]);
+    expect(dailies()).toEqual([['2026-12-10', 'feat: this morning']]);
+  });
+});

@@ -15,7 +15,20 @@ source "$SCRIPT_DIR/daily-summary-generate.sh"
 UPDATES_FILE="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
 # The day to summarize. TODAY=YYYY-MM-DD reruns an earlier one: the timer fires at
 # 23:55, so by the time an alert is read the current day is usually the next one.
-CURRENT_DAY=$(TZ="Europe/Helsinki" date +%Y-%m-%d)
+read -r CURRENT_DAY CURRENT_TIME < <(TZ="Europe/Helsinki" date '+%Y-%m-%d %H:%M')
+# The timer has Persistent=true, so a run missed while the VPS was down starts at the next
+# boot. systemd sets TRIGGER_UNIT on a timer's start only; one before the timer's 23:55
+# (OnCalendar= in mase-fi-daily-summary.timer) is such a catch-up. It takes the latest
+# earlier day with logs, because a longer outage leaves the days before the boot empty.
+# The current day waits for 23:55: a project posted now would count as done then.
+if [[ -z "${TODAY:-}" && -n "${TRIGGER_UNIT:-}" && "$CURRENT_TIME" < "23:55" ]]; then
+  # An unreadable store gives no day here; the checks below report it.
+  TODAY=$(jq -r --arg day "$CURRENT_DAY" '
+    [.entries[] | select(.category == "log") | .date | strings | select(. < $day)] | max // empty
+  ' "$UPDATES_FILE" 2>/dev/null) || TODAY=""
+  TODAY="${TODAY:-$(date -d "$CURRENT_DAY -1 day" +%Y-%m-%d)}"
+  echo "Catch-up run at $CURRENT_TIME: summarizing $TODAY"
+fi
 TODAY="${TODAY:-$CURRENT_DAY}"
 if [[ ! "$TODAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ \
       || "$(date -d "$TODAY" +%Y-%m-%d 2>/dev/null)" != "$TODAY" \
