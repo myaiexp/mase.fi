@@ -73,7 +73,7 @@ there's something to say.
 | State | Treatment |
 |---|---|
 | **Rest** | `--border`, `--bg-raised`, `--fg-1` text |
-| **Placeholder** | text is `--fg-3` (a hint, same color as labels/meta — not content) |
+| **Placeholder** | text is `--fg-3` (a hint, same color as meta/helper text — not content) |
 | **Focus** | border → `--accent`, outline removed. Via the global `.input:focus-visible` rule; no per-input ring, no glow |
 | **Disabled** | `opacity: 0.5; cursor: not-allowed` |
 | **Invalid** | `[aria-invalid="true"]` → border `--red`, plus a `.helper-error` line below |

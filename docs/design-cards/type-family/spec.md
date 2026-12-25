@@ -66,9 +66,10 @@ opt-in at the point of use — never forced globally in the shared sheet.
 - **Ligatures** — `calt` is default-on. In the shared system that means `->`, `=>`, `!=`,
   `==`, `>=`, `<=`, `:=`, `...`, `//` render as coding ligatures unless a consumer opts out.
 - **Tabular numerics** — not global. Apply `font-variant-numeric: tabular-nums` on the
-  container that holds a numeric column so figures align without a wrapper (mase.fi does this
-  on feed timestamps). Prose keeps proportional figures; there's no downside to leaving it off
-  where columns don't line up.
+  container that holds a numeric column (mase.fi does this on feed timestamps). JetBrains Mono
+  digits already share one advance width, so it changes nothing once the webfont is in; it is
+  insurance that keeps columns aligned if a proportional fallback renders. Text without numeric
+  columns doesn't need it.
 
 **App-level opt-out (precedent).** The mase.fi homepage overrides on `body`:
 `font-feature-settings: "ss01", "ss02", "calt" 0` — coding ligatures **off**, JetBrains Mono
@@ -86,8 +87,8 @@ your own root, don't change `base.css`.
 - **Features are opt-in locally, never global in `base.css`.** Want ligatures off or a
   stylistic set on? Set `font-feature-settings` on your app root (see the mase.fi precedent),
   not in the shared sheet.
-- **`tabular-nums` per container, not global.** Apply it where numbers form columns; leave
-  prose proportional.
+- **`tabular-nums` per container, not global.** Apply it where numbers form columns, as
+  insurance for the fallback font; the webfont's digits are equal width everywhere.
 - **No synthesized italic.** No italic face ships; don't rely on `<em>`/`font-style: italic`
   rendering as a designed weight — use color or 500/600 for emphasis.
 

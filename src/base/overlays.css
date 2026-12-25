@@ -2,10 +2,12 @@
 /* ===== Elevation — overlays =====
    On AMOLED-true-black a single-step surface bump is invisible, so elevation is
    STRUCTURAL, not shadow. An overlay jumps two steps to --bg-overlay and adds the
-   escalated --border-overlay rim so it reads as floating above the app. There are
-   NO drop shadows anywhere in the system — box-shadow doesn't render on pure black
-   and isn't the aesthetic; the rim plus the backdrop scrim carry separation
-   instead. Never reach for box-shadow to fake elevation. See the elevation card. */
+   escalated --border-overlay rim so it reads as floating above the app. No rule
+   in base.css sets a drop shadow — box-shadow doesn't render on pure black and isn't
+   the aesthetic; the rim plus the backdrop scrim carry separation instead. The
+   system's one drop shadow is on the base-components popup menus, which open over
+   app content with no scrim. Never reach for box-shadow to fake elevation. See the
+   elevation card (its "Menu surface" section covers the menus). */
 
 /* Backdrop — a neutral pure-black luminance scrim, deliberately NOT tokenized: it
    darkens the whole app uniformly and is theme-independent (a theme re-tints

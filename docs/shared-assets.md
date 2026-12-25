@@ -20,7 +20,15 @@ nginx (`$shared_cc` in `conf.d/cache-control-map.conf`) keys on `$status:$arg_v`
 
 ## The `/fonts/` exception
 
-`base.css` references `jetbrains-mono.woff2?v=<content hash>`, so a font change is a new URL. `fonts.json` + `~/Projects/helm/scripts/webfonts` regenerate `src/fonts/` (then paste the new hash into `src/base/tokens.css`); the build copies `src/fonts/` into `dist/fonts/`, and nginx's `location ^~ /fonts/` adds the CORS header fonts need cross-origin (`base.css` itself does not need it). Cache-Control there is `$shared_cc`, not `$asset_cc`.
+`base.css` references `jetbrains-mono.woff2?v=<content hash>`, so a font change is a new URL. `fonts.json` + `~/Projects/helm/scripts/webfonts` regenerate `src/fonts/`; the build copies `src/fonts/` into `dist/fonts/`, and nginx's `location ^~ /fonts/` adds the CORS header fonts need cross-origin (`base.css` itself does not need it). Cache-Control there is `$shared_cc`, not `$asset_cc`.
+
+The hash is the first 8 hex digits of the file's sha256 (`sha256sum src/fonts/*.woff2`). After regenerating, paste it into every copy of the versioned URL:
+
+- `src/base/tokens.css`: the published `base.css`
+- `404.html`: the error page's inline `@font-face`
+- `docs/design-cards/type-family/spec.md`: the quoted snippet
+
+`src/font-hash.test.js` fails while any copy differs from the file. The homepage's `src/styles/tokens.css` needs no edit: it uses a relative path that Vite hashes.
 
 ## Source layout
 
