@@ -20,7 +20,7 @@ Client detail (boot, routing, channels, command input, feed scrolling, mobile): 
 - **Store:** `/var/lib/mase-fi/updates.json` (outside the webroot), served by nginx `alias` and fetched as `/updates.json`
 - **Channel list alone:** `/projects.json`, a copy of `.projects` for the 404 page (`sync_projects_json` in `scripts/updates-write.sh`)
 - **Hot window + archive:** one fetch holds all non-log entries + the last 90 days of `log`s; older logs lazy-load from `/updates-archive.json` on `#activity` scroll-up (`loadArchive` in `data-archive.js`)
-- **Categories → channels:** every `daily` on `#home`, plus its project channel when the ref resolves; `log` only on `#activity`; a `feature` only on the resolved project channel (dropped otherwise)
+- **Categories → channels:** every `daily` on `#home`, plus its project channel when the ref resolves; `log` only on `#activity`, as commit subjects for projects whose repo is public and one `N commits` row per day for the rest (§ Withheld commit text in the pipeline doc); a `feature` only on the resolved project channel (dropped otherwise)
 - Full pipeline (shape, stats, writers, lock, public channel list, daily summaries, client archive semantics, script tests): `docs/content-pipeline.md`. The writers default to the live store, so script tests go through `scripts/test-helpers.js` (§ Tests)
 
 ## Demo Convention

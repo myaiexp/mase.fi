@@ -3,7 +3,7 @@
 import { projectLink } from './project-link.js';
 import { entryNow, parseEntryDate } from './dates.js';
 import { fetchDemos, raceTimeout, DEMOS_GRACE_MS } from './data-demos.js';
-import { buildRefToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlug } from './data-normalize.js';
+import { buildRefToChannel, isRawEntry, isRawProject, normalizeEntry, projectSlug, rowWeight } from './data-normalize.js';
 import { fetchFeedJson } from './fetch-json.js';
 import { compareEntries } from './entry-order.js';
 import { emptyData } from './empty-data.js';
@@ -108,7 +108,7 @@ function normalizeStats(raw) {
 
 /**
  * Aggregate per-project activity from normalized entries in a single pass:
- *  - counts:       last-30d log|feature entry count per project channel (drives heat)
+ *  - counts:       last-30d commits + feature entries per project channel (drives heat)
  *  - lastActivity: newest activity timestamp (ms) per project channel (drives recency sort)
  * Keyed by the resolved projectChannel, not the raw project string, so a row
  * stamped with the channel alias counts for the project it routes to. Only
@@ -129,7 +129,7 @@ function aggregateActivity(entries) {
     // Parse as UTC so heat/recency agree with the feed's day separators.
     const t = parseEntryDate(e.date).getTime();
     if (!Number.isFinite(t)) continue;
-    if (t >= cutoff) counts.set(channel, (counts.get(channel) || 0) + 1);
+    if (t >= cutoff) counts.set(channel, (counts.get(channel) || 0) + rowWeight(e));
     if (t > (lastActivity.get(channel) || 0)) lastActivity.set(channel, t);
   }
   return { counts, lastActivity };

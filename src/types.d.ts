@@ -10,6 +10,8 @@ export interface RawEntry {
   date?: string;
   text?: string;
   summary?: string;
+  /** On a `log` row that stands for a day's commits whose subjects are not published. */
+  count?: unknown;
   [key: string]: unknown;
 }
 
@@ -32,6 +34,8 @@ export interface Entry {
   text: string;
   projectRef: string | undefined;
   projectChannel: string | undefined;
+  /** How many commits a count row stands for (rowWeight); absent on every other row. */
+  count?: number;
   /** The row's index in its source file; orders same-date rows (compareEntries). */
   seq: number;
 }

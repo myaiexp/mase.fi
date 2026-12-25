@@ -14,7 +14,7 @@
 #      read the reported usage + total_cost_usd, then extrapolate across every
 #      multi-commit day.
 #
-# Days come from the `log` entries (hot updates.json + the archive), grouped by
+# Days come from the `log` entries (hot updates.json, the archive, the private commit store), grouped by
 # date and project the way the pipeline groups them. The prompt is read from
 # daily-summary-prompt.txt, the file generate_summary (daily-summary-generate.sh) reads.
 #
@@ -42,6 +42,8 @@ SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 ARCHIVE = os.environ.get(
     "ARCHIVE_FILE", os.path.join(os.path.dirname(UPDATES), "updates-archive.json")
 )
+# Subjects of projects without a public repo; the feed has only their daily count.
+COMMITS = os.environ.get("COMMITS_FILE", os.path.join(os.path.dirname(UPDATES), "commits.json"))
 # Same trimming flags as generate_summary in daily-summary-generate.sh — keep in step.
 CLAUDE_FLAGS = ["--model", "sonnet", "--tools", "", "--setting-sources", "",
                 "--strict-mcp-config", "--effort", "low"]
@@ -59,14 +61,14 @@ def build_prompt(commits):
 def load_logs(path):
     try:
         with open(path) as f:
-            return [e for e in json.load(f).get("entries", []) if e.get("category") == "log"]
+            return [e for e in json.load(f).get("entries", []) if e.get("category") == "log" and not e.get("count")]
     except FileNotFoundError:
         return []
 
 
 def load_days():
     groups = {}
-    for e in load_logs(UPDATES) + load_logs(ARCHIVE):
+    for e in load_logs(UPDATES) + load_logs(ARCHIVE) + load_logs(COMMITS):
         groups.setdefault((e["date"], e.get("project", "?")), []).append(e["text"])
     return sorted((d, p, c) for (d, p), c in groups.items() if len(c) > 1)
 

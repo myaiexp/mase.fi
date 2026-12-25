@@ -10,7 +10,7 @@ import { runBash, spawnBounded } from './test-spawn.js';
 
 const LIVE_VARS = [
   'UPDATES_FILE', 'ARCHIVE_FILE', 'CLAUDE_BIN', 'SHOWCASE_API', 'PRIVATE_API',
-  'BACKUP_DIR', 'PURGE_BIN', 'NOTIFY_CMD', 'SHOWCASE_EXTRA',
+  'BACKUP_DIR', 'PURGE_BIN', 'NOTIFY_CMD', 'SHOWCASE_EXTRA', 'WITHHOLD_BIN', 'COMMITS_FILE',
 ];
 // A name that resolves to no script: if the guard ever regresses, bash fails on the
 // missing file instead of a real pipeline script running against the live store.

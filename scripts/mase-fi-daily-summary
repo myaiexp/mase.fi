@@ -10,9 +10,12 @@ SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 source "$SCRIPT_DIR/updates-write.sh"
 # notify_send + run_compact, then clean_lines / truncate_summary / generate_summary.
 source "$SCRIPT_DIR/daily-summary-notify.sh"
+# commit_store_settings: where the subjects the feed does not publish are.
+source "$SCRIPT_DIR/commit-store.sh"
 source "$SCRIPT_DIR/daily-summary-generate.sh"
 
 UPDATES_FILE="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
+commit_store_settings
 # The day to summarize. TODAY=YYYY-MM-DD reruns an earlier one: the timer fires at
 # 23:55, so by the time an alert is read the current day is usually the next one.
 read -r CURRENT_DAY CURRENT_TIME < <(TZ="Europe/Helsinki" date '+%Y-%m-%d %H:%M')
@@ -98,6 +101,16 @@ if [[ "$purge_rc" -ne 0 ]]; then
     "${TODAY}: private rows were not removed from the feed — check: journalctl --user -u mase-fi-daily-summary"
 fi
 
+# Commit text of a repo that has turned private since it was published. Non-fatal for the
+# same reason as the purge.
+withhold_rc=0
+"${WITHHOLD_BIN:-$SCRIPT_DIR/mase-fi-withhold-commits}" || withhold_rc=$?
+if [[ "$withhold_rc" -ne 0 ]]; then
+  echo "withhold failed (non-fatal, exit $withhold_rc)" >&2
+  notify_send "mase.fi commit withhold FAILED (exit $withhold_rc)" \
+    "${TODAY}: commit text of non-public repos may still be in the feed — check: journalctl --user -u mase-fi-daily-summary"
+fi
+
 # Count today's log entries
 LOG_COUNT=$(jq --arg date "$TODAY" '[.entries[] | select(.category == "log" and .date == $date)] | length' "$UPDATES_FILE")
 
@@ -112,11 +125,24 @@ fi
 # failed summary or embargo check left without a row is picked up by a rerun.
 # A row without a project name belongs to no project's day: jq -r would turn it into a
 # project called "null", and helm answers "clear" for names it does not know.
-jq --arg date "$TODAY" '
+# A count row carries no subject; its commits are in the private store, and a project with
+# any of those is `withheld`: its subjects may inform a summary but never be one.
+STORE_SRC="$COMMITS_FILE"
+if [[ ! -e "$STORE_SRC" ]]; then
+  STORE_SRC="$WORK_DIR/no-store.json"
+  echo '{"entries":[]}' > "$STORE_SRC"
+fi
+if ! is_updates_json "$STORE_SRC"; then
+  echo "$STORE_SRC is not a valid commit store" >&2
+  exit 1
+fi
+jq --arg date "$TODAY" --slurpfile store "$STORE_SRC" '
   [.entries[] | select(.category == "daily" and .date == $date) | .project] as $done |
-  [.entries[] | select(.category == "log" and .date == $date)
-              | select((.project | type) == "string" and .project != "")] | group_by(.project) |
-  map({project: .[0].project, commits: [.[].text]} | select(.project | IN($done[]) | not))
+  ([.entries[] | select(.category == "log" and .date == $date and (.count | not))]
+    + [$store[0].entries[] | select(.date == $date) | .withheld = true])
+  | map(select((.project | type) == "string" and .project != "")) | group_by(.project) |
+  map({project: .[0].project, commits: [.[].text], withheld: any(.[]; .withheld)}
+      | select(.project | IN($done[]) | not))
 ' "$UPDATES_FILE" > "$GROUPS_JSON"
 
 if [[ "$(jq 'length' "$GROUPS_JSON")" -eq 0 ]]; then
@@ -128,7 +154,7 @@ fi
 # Build daily entries with AI summaries
 echo '[]' > "$ENTRIES"
 
-SUMMARY_ATTEMPT_COUNT=0   # projects sent to claude (multi-commit)
+SUMMARY_ATTEMPT_COUNT=0   # projects sent to claude
 FAILED_SUMMARY_COUNT=0    # of those, the ones that got no usable reply and so no daily
 UNCHECKED_COUNT=0         # projects skipped because their feed embargo could not be checked
 
@@ -147,8 +173,8 @@ for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
         continue
     fi
 
-    if [[ "$count" -eq 1 ]]; then
-        summaries=$(jq -r ".[$i].commits[0]" "$GROUPS_JSON")   # single commit → verbatim, one line
+    if [[ "$count" -eq 1 && "$(jq -r ".[$i].withheld" "$GROUPS_JSON")" == false ]]; then
+        summaries=$(jq -r ".[$i].commits[0]" "$GROUPS_JSON")   # one public commit → verbatim, one line
     else
         commits_text=$(jq -r ".[$i].commits[]" "$GROUPS_JSON")
         SUMMARY_ATTEMPT_COUNT=$((SUMMARY_ATTEMPT_COUNT + 1))
@@ -225,6 +251,6 @@ fi
 # spam. The run still succeeded; the rerun in the alert fills only the gaps.
 if [[ "$FAILED_SUMMARY_COUNT" -gt 0 ]]; then
     notify_send "mase.fi daily-summary degraded" \
-        "${TODAY}: ${FAILED_SUMMARY_COUNT}/${SUMMARY_ATTEMPT_COUNT} multi-commit project(s) got no daily entry — claude -p failed, timed out, or returned nothing usable; $RERUN_HINT"
-    echo "Degraded run: ${FAILED_SUMMARY_COUNT}/${SUMMARY_ATTEMPT_COUNT} multi-commit projects got no summary — alert sent"
+        "${TODAY}: ${FAILED_SUMMARY_COUNT}/${SUMMARY_ATTEMPT_COUNT} summarized project(s) got no daily entry — claude -p failed, timed out, or returned nothing usable; $RERUN_HINT"
+    echo "Degraded run: ${FAILED_SUMMARY_COUNT}/${SUMMARY_ATTEMPT_COUNT} summarized projects got no summary — alert sent"
 fi

@@ -1,0 +1,102 @@
+// Tests for mase-fi-withhold-commits: which commit text leaves the feed, and the counts left
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, writeHelmStub, BAD_ARCHIVES } from './test-helpers.js';
+
+vi.setConfig({ testTimeout: 20_000 });
+
+/** @type {string} */
+let dir;
+/** @type {string} */
+let file;
+/** @type {string} */
+let archive;
+/** @type {string} */
+let store;
+
+beforeEach(() => {
+  dir = makeTempDir();
+  file = join(dir, 'updates.json');
+  archive = join(dir, 'updates-archive.json');
+  store = join(dir, 'commits.json');
+});
+afterEach(() => cleanup(dir));
+
+/** @param {unknown} project @param {string} date @param {string} text */
+const log = (project, date, text) => ({ date, project, text, category: 'log' });
+/** @param {string} project @param {string} date @param {number} count */
+const counted = (project, date, count) => ({
+  date, project, text: `${count} commit${count === 1 ? '' : 's'}`, category: 'log', count,
+});
+/** @param {Parameters<typeof writeHelmStub>[1]} helm */
+const run = (helm) => runScript('mase-fi-withhold-commits', [], {
+  UPDATES_FILE: file, TODAY: '2026-10-11', HELM_BIN: writeHelmStub(dir, helm),
+});
+
+describe('mase-fi-withhold-commits', () => {
+  it('replaces a non-public project\'s commits with one count row per day, in both files', () => {
+    const feature = { date: '2026-10-10', project: 'closed', text: 'shipped', category: 'feature' };
+    writeJson(file, { projects: [], entries: [
+      log('closed', '2026-10-10', 'c'), log('open', '2026-10-10', 'x'), feature,
+      log('closed', '2026-10-10', 'b'), log('closed', '2026-10-09', 'a'),
+    ] });
+    writeJson(archive, { entries: [log('closed', '2025-01-01', 'old1'), log('closed', '2025-01-01', 'old2'), log('open', '2025-01-01', 'y')] });
+
+    const r = run({ notPublic: ['closed'] });
+
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(readJson(file).entries).toEqual([
+      counted('closed', '2026-10-10', 2), log('open', '2026-10-10', 'x'), feature, counted('closed', '2026-10-09', 1),
+    ]);
+    expect(readJson(archive).entries).toEqual(expect.arrayContaining([counted('closed', '2025-01-01', 2), log('open', '2025-01-01', 'y')]));
+    expect(readJson(archive).entries).toHaveLength(2);
+    expect(readJson(store).entries.map((e) => e.text).sort()).toEqual(['a', 'b', 'c', 'old1', 'old2']);
+    expect(statSync(store).mode & 0o777).toBe(0o600);
+    // The totals the page shows are the same as before the text was withheld.
+    expect(readJson(file).stats).toMatchObject({ totalCommits: 7, totalEntries: 8, archivedLogs: 3, commitsByProject: { closed: 5, open: 2 }, archivedByProject: { closed: 2, open: 1 } });
+  });
+
+  it('adds later text to a day that already has a count row', () => {
+    writeJson(store, { entries: [log('closed', '2026-10-10', 'a'), log('closed', '2026-10-10', 'b')] });
+    writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'c'), counted('closed', '2026-10-10', 2)] });
+    expect(run({ notPublic: ['closed'] }).status).toBe(0);
+    expect(readJson(file).entries).toEqual([counted('closed', '2026-10-10', 3)]);
+  });
+
+  it('is idempotent, and finishes a run that stopped after the store was written', () => {
+    writeJson(store, { entries: [log('closed', '2026-10-10', 'a')] });
+    writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'a')] });
+    run({ notPublic: ['closed'] });
+    const after = readFileSync(file, 'utf8');
+    expect(readJson(file).entries).toEqual([counted('closed', '2026-10-10', 1)]);
+    expect(readJson(store).entries).toHaveLength(1);
+    expect(run({ notPublic: ['closed'] }).stdout).toContain('no commit text to withhold');
+    expect(readFileSync(file, 'utf8')).toBe(after);
+  });
+
+  it('withholds rows whose project is missing, which no repo can vouch for', () => {
+    writeJson(file, { projects: [], entries: [log(undefined, '2026-10-10', 'whose')] });
+    expect(run({}).status).toBe(0);
+    expect(readJson(file).entries[0].text).toBe('1 commit');
+  });
+
+  it('keeps the text of a project it could not check, moves the others, and exits 1', () => {
+    writeJson(file, { projects: [], entries: [log('odd', '2026-10-10', 'kept'), log('closed', '2026-10-10', 'gone')] });
+    const r = run({ notPublic: ['closed'], repoUnknown: ['odd'] });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('could not check the repo of 1 project(s)');
+    expect(readJson(file).entries.map((e) => e.text)).toEqual(['kept', '1 commit']);
+  });
+
+  it.each(BAD_ARCHIVES)('writes nothing when the commit store is %s', (_label, content) => {
+    writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'a')] });
+    const before = readFileSync(file, 'utf8');
+    writeFileSync(store, content);
+    expect(run({ notPublic: ['closed'] }).status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    expect(readFileSync(store, 'utf8')).toBe(content);
+    expect(existsSync(archive)).toBe(false);
+  });
+});

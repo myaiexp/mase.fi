@@ -148,7 +148,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
     expect(dailies().map((e) => e.summary)).toEqual(['chore: solo']);
     // One consolidated push, not one per project; gamma's single commit never reached claude.
     expect(titles(curl)).toHaveLength(1);
-    expect(curl.argv()).toContain(`${TODAY}: 2/2 multi-commit project(s) got no daily entry`);
+    expect(curl.argv()).toContain(`${TODAY}: 2/2 summarized project(s) got no daily entry`);
     expect(curl.argv()).toContain(`rerun: TODAY=${TODAY} mase-fi-daily-summary`);
   });
 
@@ -173,7 +173,7 @@ describe('mase-fi-daily-summary — degraded-run alerts', () => {
     });
     expect(titles(curl)).toHaveLength(2);
     expect(curl.argv()).toMatch(/1 project\(s\) got no daily entry/);
-    expect(curl.argv()).toMatch(/1\/1 multi-commit project\(s\) got no daily entry/);
+    expect(curl.argv()).toMatch(/1\/1 summarized project\(s\) got no daily entry/);
   });
 
   // An embargoed project is the gate working, and a summary claude did write is not degraded.

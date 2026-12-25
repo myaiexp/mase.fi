@@ -1,7 +1,7 @@
 // All-history entry and commit aggregates behind the pinned cards
 /** @import { AppData, Entry, Project } from './types.js' */
 import { dayOf, entryNow, parseEntryDate, utcDayStart } from './dates.js';
-import { buildRefToChannel, projectRefKey } from './data-normalize.js';
+import { buildRefToChannel, projectRefKey, rowWeight } from './data-normalize.js';
 import { compareEntries } from './entry-order.js';
 
 /**
@@ -41,14 +41,14 @@ export function logStats(data, days = 28) {
       counts[cat] = (counts[cat] || 0) + 1;
       continue;
     }
-    inMemoryLogs++;
+    inMemoryLogs += rowWeight(e);
     const d = parseEntryDate(e.date);
     if (Number.isFinite(d.getTime())) {
       // Whole days between the entry and today; the index counts back from the
       // newest (last) bucket. Both ends snap to midnight on the UTC-labelled axis,
       // so the difference is an exact day count with no DST drift.
       const idx = days - 1 - Math.round((today - utcDayStart(d)) / 86400000);
-      if (idx >= 0 && idx < days) buckets[idx]++;
+      if (idx >= 0 && idx < days) buckets[idx] += rowWeight(e);
     }
     if (!first || compareEntries(e, first) < 0) first = e;
     if (!last || compareEntries(e, last) > 0) last = e;
@@ -107,7 +107,9 @@ function logRange(data, first, last) {
  * @returns {number}
  */
 export function commitsForProject(project, data) {
-  const inMemory = data.entries.filter((e) => e.channel === project.channel && e.category === 'log').length;
+  const inMemory = data.entries
+    .filter((e) => e.channel === project.channel && e.category === 'log')
+    .reduce((sum, e) => sum + rowWeight(e), 0);
   if (data.archiveLoaded) return inMemory;
   const refToChannel = buildRefToChannel(data.projects);
   /** @param {Record<string, number> | undefined} counts @returns {number | undefined} */

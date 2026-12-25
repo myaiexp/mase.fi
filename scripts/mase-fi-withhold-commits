@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Replace non-public repos' commit text in the feed with daily counts
+#
+# The text moves to the private commit store (commit-store.sh); one count row per project
+# and day takes its place.
+#
+# helm's log-commits-to-updates already writes new commits this way. This run covers
+# what it cannot: rows published before a repo turned private. Contract and row shape:
+# docs/content-pipeline.md § Withheld commit text. Nightly, from mase-fi-daily-summary.
+set -euo pipefail
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+source "$SCRIPT_DIR/updates-write.sh"
+source "$SCRIPT_DIR/updates-compact.sh"
+source "$SCRIPT_DIR/commit-store.sh"
+
+UPDATES_FILE="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
+compact_settings
+commit_store_settings
+
+if [[ ! -f "$UPDATES_FILE" ]]; then
+  echo "No updates.json at $UPDATES_FILE" >&2
+  exit 1
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+files=("$UPDATES_FILE")
+[[ -f "$ARCHIVE_FILE" ]] && files+=("$ARCHIVE_FILE")
+
+# Ask before taking the lock: one probe per project can take seconds, and other writers
+# wait on the lock. A row logged in between is already in the right shape.
+#
+# keep = projects whose text stays: a public repo, or one that could not be checked. That
+# text is out already and the move is not undone when the check works again, so a network
+# failure must not trigger it; the non-zero exit makes the nightly run alert instead.
+keep='[]'
+unchecked=0
+while IFS= read -r project; do
+  [[ -n "$project" ]] || continue
+  rc=0
+  repo_is_public "$project" || rc=$?
+  [[ "$rc" -eq 3 ]] && continue
+  [[ "$rc" -eq 0 ]] || unchecked=$((unchecked + 1))
+  keep="$(jq -c --arg p "$project" '. + [$p]' <<< "$keep")"
+done < <(jq -nr '[inputs.entries[]? | select(.category == "log" and (.count | not)) | .project | strings]
+                 | unique | .[]' "${files[@]}")
+
+# Under the lock. Every step is checked: run_under_updates_lock is called on the left of
+# `||`, where bash ignores errexit inside the function.
+withhold_locked() {
+  local arch="$ARCHIVE_FILE" store="$COMMITS_FILE" moved
+  if [[ -f "$arch" ]]; then
+    is_updates_json "$arch" || { echo "withhold: $arch is not a valid archive — nothing written" >&2; return 1; }
+  else
+    arch="$work/no-archive.json"
+    printf '%s\n' "$EMPTY_ARCHIVE_JSON" > "$arch" || return 1
+  fi
+  commit_store_ready "$store" || return 1
+
+  jq -n --argjson keep "$keep" --slurpfile hot "$UPDATES_FILE" --slurpfile arch "$arch" \
+     --slurpfile store "$store" "$COMMIT_STORE_JQ"'
+    ($keep | map({key: ., value: true}) | from_entries) as $kept
+    | def moves: .category == "log" and (.count | not)
+                 and (((.project | type) == "string" and $kept[.project]) | not);
+    ($hot[0].entries | length) as $split
+    | ($hot[0].entries + $arch[0].entries) as $rows
+    | [$rows[] | select(moves) | {date, project, text, category}] as $moved
+    | ($moved + $store[0].entries | unique_commits) as $all
+    | ([$moved[] | {key: day_key, value: true}] | from_entries) as $touched
+    | ($all | map(select($touched[day_key])) | day_counts) as $counts
+    # One count row per touched project-day, where that day first appears; the rows it
+    # stands for, and an older count row for the same day, go.
+    | [$rows | to_entries[] | select(.value.category == "log" and $touched[.value | day_key])
+        | {k: (.value | day_key), i: .key}] as $gone
+    | ($gone | group_by(.k) | map({key: (map(.i) | min | tostring), value: .[0].k}) | from_entries) as $first
+    | ($gone | map({key: (.i | tostring), value: true}) | from_entries) as $drop
+    | [$rows | to_entries[]
+        | (.key | tostring) as $i
+        | if $first[$i] then {i: .key, row: (.value | count_row($counts[$first[$i]]))}
+          elif $drop[$i] then empty
+          else {i: .key, row: .value} end] as $out
+    | {
+        moved: ($moved | length),
+        hot: ($hot[0] | .entries = [$out[] | select(.i < $split) | .row]),
+        archive: {entries: [$out[] | select(.i >= $split) | .row]},
+        store: {entries: $all}
+      }' > "$work/out.json" || return 1
+
+  moved="$(jq '.moved' "$work/out.json")" || return 1
+  if [[ "$moved" -eq 0 ]]; then
+    echo "no commit text to withhold"
+    return 0
+  fi
+  jq '.store' "$work/out.json" > "$work/store.json" || return 1
+  jq '.hot' "$work/out.json" > "$work/hot.json" || return 1
+  jq '.archive' "$work/out.json" > "$work/arch.json" || return 1
+  compact_updates_json "$work/hot.json" "$work/arch.json" "$work/hot-out.json" "$work/arch-out.json" "$COMPACT_CUTOFF" || return 1
+  # The store first: a failure after it leaves text in the feed for the next run to move,
+  # and unique_commits absorbs the repeat. The other order could lose the text.
+  write_updates_json "$work/store.json" "$store" || return 1
+  install_compacted withhold "$work/hot-out.json" "$work/arch-out.json" "$UPDATES_FILE" "$ARCHIVE_FILE" || return 1
+  echo "withheld the text of ${moved} commit row(s)"
+}
+
+run_under_updates_lock "$UPDATES_FILE" "commit text not withheld" withhold_locked || exit $?
+
+if [[ "$unchecked" -gt 0 ]]; then
+  echo "withhold: could not check the repo of ${unchecked} project(s) — their commit text was left as it is" >&2
+  exit 1
+fi

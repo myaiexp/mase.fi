@@ -69,6 +69,22 @@ export function buildRefToChannel(projects) {
 }
 
 /**
+ * How many entries a row counts as in totals, heat and sparklines: a count row
+ * stands for that many commits, every other row for one.
+ * @param {Pick<Entry, 'count'>} e
+ * @returns {number}
+ */
+export function rowWeight(e) {
+  return e.count ?? 1;
+}
+
+/** A usable `count` on a log row, else undefined. @param {RawEntry} e @returns {number | undefined} */
+function commitCount(e) {
+  const n = e.count;
+  return e.category === 'log' && typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+/**
  * Pick a nick for an entry based on category.
  * - log → 'git' (commit firehose)
  * - anything else with a project → the project ref: #home reads as a
@@ -110,6 +126,7 @@ export function normalizeEntry(e, refToChannel, seq) {
   const channel = projectChannel
     || (e.category === 'daily' ? 'home' : e.category === 'log' ? 'activity' : null);
   if (!channel) return null;
+  const count = commitCount(e);
   return {
     channel,
     category: e.category,
@@ -119,5 +136,6 @@ export function normalizeEntry(e, refToChannel, seq) {
     projectRef: ref || undefined,
     projectChannel,
     seq,
+    ...(count === undefined ? {} : { count }),
   };
 }

@@ -73,39 +73,46 @@ compact_updates_json() {
     # Stats key for a row. Object keys must be strings, so a missing or non-string
     # project counts under "" instead of failing the compact and the purge.
     def project_key: if (.project | type) == "string" then .project else "" end;
-    def log_key: [(.date // ""), (.project // ""), (.text // .summary // ""), (.category // "")];
+    # A count row ("12 commits", docs/content-pipeline.md § Withheld commit text) stands
+    # for that many logs, and one project-day has one: its text is not part of its key,
+    # and the largest wins if an interrupted run left two.
+    def weight: if (.count | type) == "number" and .count > 0 then .count else 1 end;
+    def commits: map(weight) | add // 0;
+    def log_key: [(.date // ""), (.project // ""),
+                  (if .count then 0 else (.text // .summary // "") end), (.category // "")];
+    def merge_logs: sort_by(- weight) | unique_by(log_key);
 
     . as $root
     | ($arch[0].entries // []) as $prev_arch
     | (($root.entries // []) | map(del(.commits))) as $stripped
     | ($stripped | map(select(.category != "log" or (entry_day >= $cutoff)))) as $hot_entries
     | ($stripped | map(select(.category == "log" and (entry_day < $cutoff)))) as $aged
-    | ($prev_arch + $aged | unique_by(log_key)) as $arch_entries
-    | (($hot_entries | map(select(.category == "log"))) + $arch_entries | unique_by(log_key)) as $all_logs
+    | ($prev_arch + $aged | merge_logs) as $arch_entries
+    | (($hot_entries | map(select(.category == "log"))) + $arch_entries | merge_logs) as $all_logs
     | {
         hot: (
           $root
           | .entries = $hot_entries
           | .stats = {
-              totalCommits: ($all_logs | length),
+              totalCommits: ($all_logs | commits),
               totalEntries: (
                 ($hot_entries | map(select(.category != "log")) | length)
-                + ($all_logs | length)
+                + ($all_logs | commits)
               ),
               logFirst: (($all_logs | map(entry_day) | map(select(length > 0)) | min) // null),
               logLast:  (($all_logs | map(entry_day) | map(select(length > 0)) | max) // null),
               commitsByProject: (
                 $all_logs
                 | group_by(project_key)
-                | map({key: (.[0] | project_key), value: length})
+                | map({key: (.[0] | project_key), value: commits})
                 | from_entries
               ),
               archive: (($arch_entries | length) > 0),
-              archivedLogs: ($arch_entries | length),
+              archivedLogs: ($arch_entries | commits),
               archivedByProject: (
                 $arch_entries
                 | group_by(project_key)
-                | map({key: (.[0] | project_key), value: length})
+                | map({key: (.[0] | project_key), value: commits})
                 | from_entries
               )
             }

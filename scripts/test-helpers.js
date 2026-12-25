@@ -73,6 +73,9 @@ const hermeticDefaults = {
   // The repo's real alias list: its names would resolve in tests that never asked for them.
   SHOWCASE_EXTRA: () => writeNoExtras(tmpdir(), `mase-fi-test-extra-${process.pid}.json`),
   PURGE_BIN: () => writeOkStub(tmpdir(), `mase-fi-test-purge-${process.pid}`),
+  WITHHOLD_BIN: () => writeOkStub(tmpdir(), `mase-fi-test-withhold-${process.pid}`),
+  // Beside UPDATES_FILE unless the test says otherwise, like ARCHIVE_FILE.
+  COMMITS_FILE: () => undefined,
   // notify_send spawns this instead of mase-notify; the stand-in delivers nothing.
   NOTIFY_CMD: () => writeOkStub(tmpdir(), `mase-fi-test-notify-${process.pid}`),
   ARCHIVE_FILE: () => undefined,
@@ -215,16 +218,19 @@ export function readClaudeArgv(dir) {
 // that accepted the call and never answered); every other project is clear (exit 0).
 // `embargoedLater` and `unknownLater` name projects that are clear on the first call and
 // answer like their namesake from the second one on.
+// `helm project repo-public <project>` answers from two lists of its own: `notPublic` gets
+// exit 3 and `repoUnknown` exit 1; every other project's repo is public (exit 0).
 // Each call's argv is appended to `<stub>.calls`, read back with readHelmCalls.
 /**
  * @param {string} dir
- * @param {{ embargoed?: string[], indefinite?: string[], unknown?: string[], hanging?: string[], embargoedLater?: string[], unknownLater?: string[], name?: string }} [opts]
+ * @param {{ notPublic?: string[], repoUnknown?: string[], embargoed?: string[], indefinite?: string[], unknown?: string[], hanging?: string[], embargoedLater?: string[], unknownLater?: string[], name?: string }} [opts]
  * @returns {string}
  */
 export function writeHelmStub(
   dir,
   {
     embargoed = [], indefinite = [], unknown = [], hanging = [],
+    notPublic = [], repoUnknown = [],
     embargoedLater = [], unknownLater = [],
     name = 'helm-stub',
   } = {},
@@ -237,6 +243,11 @@ export function writeHelmStub(
   const cannotTell = `echo "Error: cannot determine $3's feed embargo — helm is unreachable" >&2; exit 1`;
   const body = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${calls}
+if [[ "\${2:-}" == repo-public ]]; then
+case "\${3:-}" in
+${arm(notPublic, 'exit 3')}${arm(repoUnknown, 'exit 1')}esac
+exit 0
+fi
 case "\${3:-}" in
 ${arm(embargoed, refuse)}${arm(
     indefinite,
