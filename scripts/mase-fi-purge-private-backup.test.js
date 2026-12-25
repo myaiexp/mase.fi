@@ -2,9 +2,9 @@
 // cannot be made: that copy is the only recovery from a wrong private list.
 import process from 'node:process';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeTempDir, cleanup, writeJson, runScript } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, runScript, lockDir } from './test-helpers.js';
 
 /** @type {string} */
 let dir;
@@ -14,8 +14,6 @@ let file;
 let archive;
 /** @type {string} */
 let backup;
-/** @type {string[]} */
-const locked = [];
 
 beforeEach(() => {
   dir = makeTempDir();
@@ -31,10 +29,7 @@ beforeEach(() => {
   });
   writeJson(archive, { entries: [{ date: '2026-01-01', category: 'log', project: 'acme', text: 'old secret' }] });
 });
-afterEach(() => {
-  for (const d of locked.splice(0)) chmodSync(d, 0o755);
-  cleanup(dir);
-});
+afterEach(() => cleanup(dir));
 
 // Runs a purge of `acme` and asserts it failed before either live file changed.
 /** @param {Record<string, string | undefined>} env */
@@ -62,8 +57,7 @@ describe('mase-fi-purge-private without a pre-purge copy', () => {
   it('writes nothing when the backup directory cannot be created', () => {
     const ro = join(dir, 'ro');
     mkdirSync(ro);
-    chmodSync(ro, 0o555);
-    locked.push(ro);
+    lockDir(ro);
     backup = join(ro, 'backups');
     expectNothingWritten({});
     expect(existsSync(backup)).toBe(false);

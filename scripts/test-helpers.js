@@ -28,8 +28,29 @@ export function makeTempDir() {
   return mkdtempSync(join(tmpdir(), 'mase-fi-scripts-'));
 }
 
+/** @type {string[]} */
+const lockedDirs = [];
+
+// Make a directory unwritable until cleanup, which could not remove its files otherwise.
+/** @param {string} dir */
+export function lockDir(dir) {
+  chmodSync(dir, 0o555);
+  lockedDirs.push(dir);
+}
+
+// A file no writer can replace: replace_file's sibling rename needs a writable dir, and
+// its in-place cp a writable file.
+/** @param {string} file */
+export function lockFile(file) {
+  chmodSync(file, 0o444);
+  lockDir(dirname(file));
+}
+
 /** @param {string} dir */
 export function cleanup(dir) {
+  for (const locked of lockedDirs.splice(0)) {
+    if (existsSync(locked)) chmodSync(locked, 0o755);
+  }
   rmSync(dir, { recursive: true, force: true });
 }
 
@@ -218,19 +239,20 @@ export function readClaudeArgv(dir) {
 // that accepted the call and never answered); every other project is clear (exit 0).
 // `embargoedLater` and `unknownLater` name projects that are clear on the first call and
 // answer like their namesake from the second one on.
-// `helm project repo-public <project>` answers from two lists of its own: `notPublic` gets
-// exit 3 and `repoUnknown` exit 1; every other project's repo is public (exit 0).
+// `helm project repo-public <project>` answers from lists of its own: `notPublic` gets
+// exit 3, `repoUnknown` exit 1 and `repoHanging` the 30s sleep; every other project's
+// repo is public (exit 0).
 // Each call's argv is appended to `<stub>.calls`, read back with readHelmCalls.
 /**
  * @param {string} dir
- * @param {{ notPublic?: string[], repoUnknown?: string[], embargoed?: string[], indefinite?: string[], unknown?: string[], hanging?: string[], embargoedLater?: string[], unknownLater?: string[], name?: string }} [opts]
+ * @param {{ notPublic?: string[], repoUnknown?: string[], repoHanging?: string[], embargoed?: string[], indefinite?: string[], unknown?: string[], hanging?: string[], embargoedLater?: string[], unknownLater?: string[], name?: string }} [opts]
  * @returns {string}
  */
 export function writeHelmStub(
   dir,
   {
     embargoed = [], indefinite = [], unknown = [], hanging = [],
-    notPublic = [], repoUnknown = [],
+    notPublic = [], repoUnknown = [], repoHanging = [],
     embargoedLater = [], unknownLater = [],
     name = 'helm-stub',
   } = {},
@@ -245,7 +267,7 @@ export function writeHelmStub(
 printf '%s\\n' "$*" >> ${calls}
 if [[ "\${2:-}" == repo-public ]]; then
 case "\${3:-}" in
-${arm(notPublic, 'exit 3')}${arm(repoUnknown, 'exit 1')}esac
+${arm(notPublic, 'exit 3')}${arm(repoUnknown, 'exit 1')}${arm(repoHanging, 'sleep 30; exit 0')}esac
 exit 0
 fi
 case "\${3:-}" in

@@ -6,7 +6,7 @@ import {
   chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync, statSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
+import { makeTempDir, cleanup, lockDir, SCRIPTS_DIR } from './test-helpers.js';
 import { runBash } from './test-spawn.js';
 
 /** @type {string} */
@@ -15,12 +15,7 @@ let dir;
 beforeEach(() => {
   dir = makeTempDir();
 });
-afterEach(() => {
-  // Re-open any dir we made non-writable so cleanup can rmdir.
-  try { chmodSync(dir, 0o755); } catch { /* gone */ }
-  try { chmodSync(join(dir, 'ro'), 0o755); } catch { /* n/a */ }
-  cleanup(dir);
-});
+afterEach(() => cleanup(dir));
 
 // source updates-write.sh and call write_updates_json <cand> <target>
 /**
@@ -130,7 +125,7 @@ describe('write_updates_json — in-place cp fallback (dir not writable)', () =>
     const cand = join(dir, 'cand.json'); // candidate lives outside ro dir
     writeFileSync(target, JSON.stringify({ entries: [{ text: 'old' }], projects: [] }));
     writeFileSync(cand, JSON.stringify({ entries: [{ text: 'from-inplace' }], projects: [] }));
-    chmodSync(ro, 0o555); // directory not writable → no sibling mktemp/rename
+    lockDir(ro); // directory not writable → no sibling mktemp/rename
     expect(statSync(ro).mode & 0o200).toBe(0); // not owner-writable
 
     const r = writeViaShell(cand, target);

@@ -1,8 +1,10 @@
 // Tests for mase-fi-withhold-commits: which commit text leaves the feed, and the counts left
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, writeHelmStub, BAD_ARCHIVES } from './test-helpers.js';
+import {
+  makeTempDir, cleanup, writeJson, readJson, runScript, writeHelmStub, readHelmCalls, lockFile, BAD_ARCHIVES,
+} from './test-helpers.js';
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -29,9 +31,9 @@ const log = (project, date, text) => ({ date, project, text, category: 'log' });
 const counted = (project, date, count) => ({
   date, project, text: `${count} commit${count === 1 ? '' : 's'}`, category: 'log', count,
 });
-/** @param {Parameters<typeof writeHelmStub>[1]} helm */
-const run = (helm) => runScript('mase-fi-withhold-commits', [], {
-  UPDATES_FILE: file, TODAY: '2026-10-11', HELM_BIN: writeHelmStub(dir, helm),
+/** @param {Parameters<typeof writeHelmStub>[1]} helm @param {Record<string, string>} [env] */
+const run = (helm, env = {}) => runScript('mase-fi-withhold-commits', [], {
+  UPDATES_FILE: file, TODAY: '2026-10-11', HELM_BIN: writeHelmStub(dir, helm), ...env,
 });
 
 describe('mase-fi-withhold-commits', () => {
@@ -98,5 +100,72 @@ describe('mase-fi-withhold-commits', () => {
     expect(readFileSync(file, 'utf8')).toBe(before);
     expect(readFileSync(store, 'utf8')).toBe(content);
     expect(existsSync(archive)).toBe(false);
+  });
+
+  it.each(BAD_ARCHIVES)('writes nothing when the archive is %s', (_label, content) => {
+    writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'a')] });
+    const before = readFileSync(file, 'utf8');
+    writeFileSync(archive, content);
+    const r = run({ notPublic: ['closed'] });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`${archive} is not a valid archive — nothing written`);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    expect(readFileSync(archive, 'utf8')).toBe(content);
+    expect(existsSync(store)).toBe(false);
+  });
+
+  // The store holds the only copy of a subject once its feed row is a count.
+  it('leaves the text in both feed files when the commit store cannot be written', () => {
+    const ro = join(dir, 'ro');
+    mkdirSync(ro);
+    const lockedStore = join(ro, 'commits.json');
+    writeJson(lockedStore, { entries: [] });
+    lockFile(lockedStore);
+    writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'a')] });
+    writeJson(archive, { entries: [log('closed', '2025-01-01', 'old')] });
+    const before = [file, archive].map((f) => readFileSync(f, 'utf8'));
+    const r = run({ notPublic: ['closed'] }, { COMMITS_FILE: lockedStore });
+    expect(r.status).not.toBe(0);
+    // The install failed, not the readiness check before it.
+    expect(r.stderr).toContain('cp: ');
+    expect([file, archive].map((f) => readFileSync(f, 'utf8'))).toEqual(before);
+    expect(readJson(lockedStore).entries).toEqual([]);
+  });
+
+  it('keeps the text and exits 1 when helm does not answer within HELM_TIMEOUT', () => {
+    writeJson(file, { projects: [], entries: [log('slow', '2026-10-10', 'kept')] });
+    const started = Date.now();
+    const r = run({ repoHanging: ['slow'] }, { HELM_TIMEOUT: '1' });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('could not check the repo of 1 project(s)');
+    expect(readJson(file).entries[0].text).toBe('kept');
+  });
+
+  // helm calls a name it has never heard of public, so it must be asked about the slug.
+  describe('a row stamped with a channel alias', () => {
+    /** @type {string} */
+    let extra;
+    beforeEach(() => {
+      extra = join(dir, 'extra.json');
+      writeJson(file, { projects: [], entries: [log('solver', '2026-10-10', 'secret')] });
+    });
+
+    it('is withheld when the project behind the alias is not public', () => {
+      writeJson(extra, [{ slug: 'my-solver', channel: 'solver' }]);
+      expect(run({ notPublic: ['my-solver'] }, { SHOWCASE_EXTRA: extra }).status).toBe(0);
+      expect(readHelmCalls(join(dir, 'helm-stub'))).toEqual(['project repo-public my-solver']);
+      expect(readJson(file).entries).toEqual([counted('solver', '2026-10-10', 1)]);
+      expect(readJson(store).entries.map((e) => e.text)).toEqual(['secret']);
+    });
+
+    it('keeps its text and exits 1 when the alias list cannot be read', () => {
+      writeFileSync(extra, 'not json');
+      const r = run({ notPublic: ['my-solver'] }, { SHOWCASE_EXTRA: extra });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('could not check the repo of 1 project(s)');
+      expect(readHelmCalls(join(dir, 'helm-stub'))).toEqual([]);
+      expect(readJson(file).entries).toEqual([log('solver', '2026-10-10', 'secret')]);
+    });
   });
 });

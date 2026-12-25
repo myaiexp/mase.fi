@@ -2,9 +2,9 @@
 // files, nothing is written when the private list is unusable, a backup exists
 // only after a real removal, and old backups expire on every run.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeTempDir, cleanup, writeJson, readJson, runScript } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, lockDir, lockFile } from './test-helpers.js';
 
 /** @type {string} */
 let dir;
@@ -16,8 +16,6 @@ let archive;
 let apiFile;
 /** @type {string} */
 let backup;
-/** @type {string[]} */
-const locked = [];
 
 beforeEach(() => {
   dir = makeTempDir();
@@ -26,12 +24,7 @@ beforeEach(() => {
   apiFile = join(dir, 'private.json');
   backup = join(dir, 'backups');
 });
-afterEach(() => {
-  for (const d of locked.splice(0)) {
-    try { chmodSync(d, 0o755); } catch { /* gone */ }
-  }
-  cleanup(dir);
-});
+afterEach(() => cleanup(dir));
 
 /** @param {unknown} value */
 const setApi = (value) => {
@@ -47,16 +40,6 @@ const run = (env = {}) => runScript('mase-fi-purge-private', [], {
   LOG_HOT_DAYS: '90',
   ...env,
 });
-
-// A file (and its parent) the test user cannot write: write_updates_json's
-// sibling rename needs a writable dir, and its in-place cp needs a writable file.
-/** @param {string} path */
-function readOnly(path) {
-  const parent = join(path, '..');
-  chmodSync(path, 0o444);
-  chmodSync(parent, 0o555);
-  locked.push(parent);
-}
 
 // A pre-purge copy whose mtime says it was written `days` ago.
 /**
@@ -207,8 +190,7 @@ describe('mase-fi-purge-private', () => {
     it('warns and carries on when a copy cannot be removed', () => {
       writeJson(file, { projects: [BETA_PROJECT], entries: [KEPT_LOG] });
       const oldHot = agedCopy(OLD_HOT, 32);
-      chmodSync(backup, 0o555);
-      locked.push(backup);
+      lockDir(backup);
       const r = run({ PRIVATE_API: setApi({ private: [] }) });
       expect(r.status).toBe(0);
       expect(r.stderr).toMatch(/could not expire/);
@@ -239,7 +221,7 @@ describe('mase-fi-purge-private', () => {
     mkdirSync(archDir);
     const archRo = join(archDir, 'updates-archive.json');
     renameSync(archive, archRo);
-    readOnly(archRo);
+    lockFile(archRo);
     const r = run({
       ARCHIVE_FILE: archRo,
       PRIVATE_API: setApi({ private: [{ name: 'acme' }] }),
@@ -270,7 +252,7 @@ describe('mase-fi-purge-private', () => {
     const hotRo = join(hotDir, 'updates.json');
     renameSync(file, hotRo);
     file = hotRo;
-    readOnly(hotRo);
+    lockFile(hotRo);
     const r = run({ PRIVATE_API: setApi({ private: [{ name: 'acme' }] }) });
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/still in the hot file/);

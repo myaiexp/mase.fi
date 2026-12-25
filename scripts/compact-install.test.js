@@ -3,34 +3,16 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, SCRIPTS_DIR } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, lockFile, SCRIPTS_DIR } from './test-helpers.js';
 import { runBash } from './test-spawn.js';
 
 /** @type {string} */
 let dir;
-/** @type {string[]} */
-const lockedDirs = [];
 
 beforeEach(() => {
   dir = makeTempDir();
 });
-afterEach(() => {
-  // Re-open any dir a test made read-only so cleanup can remove it.
-  for (const d of lockedDirs.splice(0)) {
-    try { chmodSync(d, 0o755); } catch { /* gone */ }
-  }
-  cleanup(dir);
-});
-
-// A dir (and file in it) the test user cannot write: write_updates_json has no
-// sibling rename there and its in-place cp fails, so the install is refused.
-/** @param {string} file */
-function readOnly(file) {
-  chmodSync(file, 0o444);
-  const parent = join(file, '..');
-  chmodSync(parent, 0o555);
-  lockedDirs.push(parent);
-}
+afterEach(() => cleanup(dir));
 
 const CUTOFF = '2026-06-01';
 const FIXTURE = {
@@ -85,7 +67,7 @@ describe('compact_and_install — archive path', () => {
     writeJson(arch, { entries: [{ date: '2025-01-01', category: 'log', project: 'old', text: 'kept' }] });
     const hotBefore = readFileSync(hot, 'utf8');
     const archBefore = readFileSync(arch, 'utf8');
-    readOnly(arch);
+    lockFile(arch);
 
     const r = compactInstall(hot, arch);
     expect(r.status).not.toBe(0);
@@ -101,7 +83,7 @@ describe('compact_and_install — archive path', () => {
     const arch = join(dir, 'updates-archive.json');
     writeJson(hot, FIXTURE);
     const hotBefore = readFileSync(hot, 'utf8');
-    readOnly(hot);
+    lockFile(hot);
 
     const r = compactInstall(hot, arch);
     expect(r.status).not.toBe(0);
