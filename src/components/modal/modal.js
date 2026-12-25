@@ -6,7 +6,7 @@ import { claimEscape, isTopOfItsClass, pushOverlay, removeOverlay } from '../sha
 import { modalStyles, modalTemplate } from './modal-styles.js';
 import { inOtherLayer } from './other-layer.js';
 import { isNowhere, returnFocus } from './return-focus.js';
-import { deepActiveElement, firstStop, nextStop, tabOrder } from './tab-stops.js';
+import { deepActiveElement, entriesAhead, firstCandidate, focusFirst, holdsStops, isArea, tabOrder } from './tab-stops.js';
 
 /** @typedef {import('./tab-stops.js').TabEntry} TabEntry */
 
@@ -60,6 +60,12 @@ class BaseModal extends HTMLElement {
         // A nested modal's content is not a place here; the control that opened it is.
         if (!inside.some((node) => node instanceof BaseModal)) this.#lastFocusPath = inside;
       }, { capture: true });
+    }
+
+    // focusin and not focus: it comes after the listener above has recorded the edge as
+    // the last place, so the place that gets focus here is recorded over it.
+    for (const edge of root.querySelectorAll('[data-focus-edge]')) {
+      edge.addEventListener('focusin', (e) => this.#leaveEdge(/** @type {FocusEvent} */ (e)));
     }
   }
 
@@ -158,9 +164,10 @@ class BaseModal extends HTMLElement {
     if (e.key === 'Tab') this.#wrapTab(e);
   }
 
-  // Wrap when no stop is left in the direction of travel; otherwise the browser
-  // moves focus. Going by the focused element's place, not by whether it is the
-  // first or last stop, also holds focus that sits on something Tab skips.
+  // Wrap when nothing the browser could stop on is left in the direction of travel;
+  // otherwise the browser moves focus, and the dialog's edges catch it if it finds no
+  // stop. Going by the focused element's place, not by whether it is the first or last
+  // stop, also holds focus that sits on something Tab skips.
   /** @param {KeyboardEvent} e */
   #wrapTab(e) {
     // A later modal takes focus back itself, unless this one has used the key first.
@@ -172,11 +179,22 @@ class BaseModal extends HTMLElement {
       this.#resumeTab(e, order, active);
       return;
     }
-    if (nextStop(order, at, e.shiftKey)) return;
-    const target = firstStop(order, e.shiftKey);
-    if (!target) return;
-    target.focus();
-    e.preventDefault();
+    const next = firstCandidate(entriesAhead(order, at, e.shiftKey), e.shiftKey);
+    if (holdsStops(active) || (next && !isArea(next.el) && !isArea(active))) return;
+    this.#moveOn(e, order, at);
+  }
+
+  // Move focus to what follows index `from`, or round to the other end after the last.
+  // Leaves the key alone when nothing takes focus: a native showModal() dialog over this
+  // one makes it inert, and cancelling the key would leave Tab dead in that dialog.
+  /**
+   * @param {KeyboardEvent} e
+   * @param {TabEntry[]} order
+   * @param {number} from -1 for no place in the dialog
+   */
+  #moveOn(e, order, from) {
+    const ahead = from === -1 ? [] : entriesAhead(order, from, e.shiftKey);
+    if (focusFirst(ahead, e.shiftKey) || focusFirst(order, e.shiftKey)) e.preventDefault();
   }
 
   // Focus can be on nothing in the dialog: a press on plain text, or hiding the
@@ -189,14 +207,22 @@ class BaseModal extends HTMLElement {
    */
   #resumeTab(e, order, active) {
     if (e.defaultPrevented || inOtherLayer(active, this)) return;
-    const from = this.#resumeIndex(order);
-    const target = (from !== -1 && nextStop(order, from, e.shiftKey)) || firstStop(order, e.shiftKey);
-    if (!target) return;
-    target.focus();
-    // A native showModal() dialog over this one makes it inert, and focus() does
-    // nothing. Cancelling the key then would leave Tab dead in that dialog.
-    if (deepActiveElement() === active) return;
-    e.preventDefault();
+    this.#moveOn(e, order, this.#resumeIndex(order));
+  }
+
+  // The browser carried focus to an edge of the dialog: out of an iframe or a player,
+  // where no key press reaches #wrapTab, or past an element it turned out to skip. Send
+  // it round to the other end, or to the first stop when it came from outside. Firefox
+  // names no relatedTarget for focus that leaves an iframe, so a leading one counts as
+  // where it came from; sending focus to the first stop would put it back in there.
+  /** @param {FocusEvent} e */
+  #leaveEdge(e) {
+    if (!isTopOfItsClass(this)) return;
+    const atStart = /** @type {HTMLElement} */ (e.target).dataset.focusEdge === 'start';
+    const order = tabOrder(this);
+    const fromInside = composedContains(this, /** @type {Node | null} */ (e.relatedTarget))
+      || (isNowhere(/** @type {Element | null} */ (e.relatedTarget)) && holdsStops(firstCandidate(order, false)?.el ?? null));
+    focusFirst(order, atStart && fromInside);
   }
 
   // Index of the innermost element of #lastFocusPath still in the dialog, or -1.

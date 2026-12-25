@@ -1,5 +1,7 @@
 // The elements a dialog renders, in Tab order, and which of them Tab stops on
 
+import { composedContains } from '../shared/composed-tree.js';
+
 const EDITABLE = ':is([contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i])';
 const RADIO = 'input[type="radio" i]';
 const CONTROLS = [
@@ -12,7 +14,12 @@ const CONTROLS = [
   '[tabindex]',
 ].join(', ');
 
-/** @typedef {{ el: HTMLElement, stop: boolean }} TabEntry */
+// Tab moves among the buttons of a player, and the document of an iframe, while the
+// element itself stays document.activeElement.
+const HOLDS_STOPS = 'iframe, audio[controls], video[controls]';
+
+// `unsure`: not counted as a stop, but the browser may stop on it by rules of its own.
+/** @typedef {{ el: HTMLElement, stop: boolean, unsure: boolean }} TabEntry */
 
 // The browser skips every negative tabindex on Tab, not only "-1".
 /** @param {Element} el */
@@ -72,6 +79,38 @@ function isStop(el) {
   return !el.matches(RADIO) || isStopOfItsGroup(/** @type {HTMLInputElement} */ (el));
 }
 
+/** @param {Element} el */
+function isOverflowing(el) {
+  const { overflowX, overflowY } = getComputedStyle(el);
+  const scrolls = (/** @type {string} */ overflow) => overflow === 'auto' || overflow === 'scroll';
+  return (scrolls(overflowY) && el.scrollHeight > el.clientHeight)
+    || (scrolls(overflowX) && el.scrollWidth > el.clientWidth);
+}
+
+// Whether the browser may stop on `el` though isStop says no. Chrome, for one, skips a
+// scroller that has a stop inside, and an area counts only on a rendered image.
+/** @param {Element} el */
+function isUnsure(el) {
+  if (hasNegativeTabindex(el)) return false;
+  if (isArea(el)) return true; // before isVisible: an area is never rendered itself
+  if (!isVisible(el)) return false;
+  return el.matches(HOLDS_STOPS) || el.matches('details:not(:has(> summary))') || isOverflowing(el);
+}
+
+/**
+ * Whether `el` is a link of an image map. Firefox 154 does not move focus at all when Tab
+ * goes to or from one that is slotted, so the trap has to move it.
+ * @param {Element | null} el
+ */
+export function isArea(el) {
+  return el?.matches('area[href]') ?? false;
+}
+
+/** Whether Tab can move inside `el` while it stays the focused element. @param {Element | null} el */
+export function holdsStops(el) {
+  return el?.matches(HOLDS_STOPS) ?? false;
+}
+
 // What `el` renders as its children: its shadow tree if it has one, and for a slot
 // the assigned nodes, or its own fallback content when nothing is assigned.
 /** @param {Element} el */
@@ -86,7 +125,8 @@ function renderedChildren(el) {
  * Every element under `root` in the order Tab visits them. Elements that are not
  * stops are listed too: focus can sit on one (a menu item with tabindex="-1", even
  * one whose menu has just closed), and its place decides which stops come next.
- * A nested <base-modal> is left out, because it traps Tab itself.
+ * A nested <base-modal> is left out, because it traps Tab itself, and so are the
+ * edges of the dialog, which only pass focus on.
  * @param {Element} root
  * @returns {TabEntry[]}
  */
@@ -99,11 +139,12 @@ export function tabOrder(root) {
    */
   const walk = (parent, reachable) => {
     for (const child of renderedChildren(parent)) {
-      if (child.localName === 'base-modal') continue;
+      if (child.localName === 'base-modal' || child.matches('[data-focus-edge]')) continue;
       const el = /** @type {HTMLElement} */ (child);
       const shown = reachable && !el.hidden && !el.hasAttribute('inert')
-        && getComputedStyle(el).display !== 'none';
-      order.push({ el, stop: shown && isStop(el) });
+        && (el.localName === 'area' || getComputedStyle(el).display !== 'none');
+      const stop = shown && isStop(el);
+      order.push({ el, stop, unsure: shown && !stop && isUnsure(el) });
       // A negative tabindex on a shadow host takes everything inside it out too.
       walk(el, shown && !(el.shadowRoot && hasNegativeTabindex(el)));
     }
@@ -113,14 +154,14 @@ export function tabOrder(root) {
 }
 
 /**
- * The Tab stop that follows index `from` in the direction of travel, without wrapping.
+ * The entries Tab has yet to pass from index `from` in the direction of travel.
  * @param {TabEntry[]} order
  * @param {number} from
  * @param {boolean} backwards
- * @returns {HTMLElement | undefined}
+ * @returns {TabEntry[]}
  */
-export function nextStop(order, from, backwards) {
-  return firstStop(backwards ? order.slice(0, from) : order.slice(from + 1), backwards);
+export function entriesAhead(order, from, backwards) {
+  return backwards ? order.slice(0, from) : order.slice(from + 1);
 }
 
 /**
@@ -143,4 +184,36 @@ export function deepActiveElement() {
   let el = document.activeElement;
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
   return el;
+}
+
+/** @param {TabEntry[]} order @param {boolean} backwards */
+function candidates(order, backwards) {
+  const found = order.filter(({ stop, unsure }) => stop || unsure);
+  return backwards ? found.reverse() : found;
+}
+
+/**
+ * The entry that travel through `order` meets first where the browser may stop.
+ * @param {TabEntry[]} order
+ * @param {boolean} backwards
+ * @returns {TabEntry | undefined}
+ */
+export function firstCandidate(order, backwards) {
+  return candidates(order, backwards)[0];
+}
+
+/**
+ * Focus the entry that travel through `order` meets first, trying the unsure ones too:
+ * the browser refuses focus to one it does not stop on. Returns whether any took it.
+ * @param {TabEntry[]} order
+ * @param {boolean} backwards
+ * @returns {boolean}
+ */
+export function focusFirst(order, backwards) {
+  return candidates(order, backwards).some(({ el, stop }) => {
+    el.focus();
+    const active = deepActiveElement();
+    // A stop may pass focus on to a part of itself. An unsure one may merely contain it.
+    return active === el || (stop && composedContains(el, active));
+  });
 }
