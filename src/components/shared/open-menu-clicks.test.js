@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // Clicks between components: an open menu closes on a click in a modal body or on another
 // menu's trigger, and a menu nested in a foreign shadow root survives its own trigger click.
+// A drag from inside an open menu to the page leaves it open.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createDropdown, getTrigger as dropdownTrigger } from '../dropdown/dropdown-test-helpers.js';
 import { createSelect, getTrigger as selectTrigger } from '../select/select-test-helpers.js';
 import { createModal } from '../modal/modal-test-helpers.js';
-import { nextTask } from '../../dom-test-helpers.js';
+import { $shadow, nextTask } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('../modal/modal.js');
@@ -67,6 +68,20 @@ describe('one open menu at a time', () => {
 
     expect(first.isOpen).toBe(false);
     expect(second.isOpen).toBe(true);
+  });
+});
+
+describe('a drag that starts in an open menu', () => {
+  it.each(MENUS)('and ends outside leaves the %s open', async (_name, create) => {
+    const menu = create();
+    menu.open();
+    await nextTask();
+
+    const part = $shadow('[part="menu"]', menu);
+    part.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+    expect(menu.isOpen).toBe(true);
   });
 });
 

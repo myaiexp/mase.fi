@@ -4,13 +4,14 @@ import { claimEscape, pushOverlay, removeOverlay } from './overlay-stack.js';
 
 // Attaches the document-level listeners that an open overlay needs:
 //   - a `click` listener that calls `component.close()` when `onClickOutside(e)` is truthy
+//     and the press behind the click was outside too, which a `pointerdown` listener records
 //   - a `keydown` listener that calls `component.close()` on Escape, when the
 //     component is the overlay opened last (overlay-stack.js)
 //   - any `extraListeners` the caller passes (e.g. scroll/blur on window)
 //
 // `onClickOutside(event) => boolean` is a predicate the caller supplies: return
-// true when the click should close the overlay. It is supplied (not baked in)
-// because "outside" is measured from a different node: dropdown and select count
+// true when the event is outside the overlay. It is asked about each pointerdown as
+// well as each click. It is supplied (not baked in) because "outside" is measured from a different node: dropdown and select count
 // their trigger as inside, the context menu only its menu. All three use
 // `clickedOutside` below.
 //
@@ -53,9 +54,17 @@ export function clickedOutside(e, node) {
  */
 export function addOverlayListeners(component, onClickOutside, extraListeners = []) {
   removeOverlayListeners(component);
+  // A drag's click goes to the nearest common ancestor of press and release, so one
+  // that selects text in the overlay and ends outside looks like an outside click.
+  // False until a press is seen: the one that opened the overlay came before this.
+  let pressedInside = false;
+  /** @type {EventListener} */
+  const onDocPointerDown = (e) => { pressedInside = !onClickOutside(e); };
   /** @type {EventListener} */
   const onDocClick = (e) => {
-    if (onClickOutside(e)) component.close();
+    // `detail` is 0 for a click made by a key or a script, which has no press of its own.
+    const dragged = pressedInside && /** @type {MouseEvent} */ (e).detail > 0;
+    if (!dragged && onClickOutside(e)) component.close();
   };
   /** @type {EventListener} */
   const onDocKeydown = (e) => {
@@ -74,6 +83,7 @@ export function addOverlayListeners(component, onClickOutside, extraListeners = 
   // around the menu, ours or the host page's, sees the key already cancelled.
   /** @type {OverlayListener[]} */
   const registered = [
+    { target: document, type: 'pointerdown', handler: onDocPointerDown, options: { capture: true } },
     { target: document, type: 'click', handler: onDocClick, deferred: true },
     { target: document, type: 'keydown', handler: onDocKeydown, options: { capture: true } },
     ...extraListeners,

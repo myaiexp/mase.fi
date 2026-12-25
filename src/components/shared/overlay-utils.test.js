@@ -48,14 +48,14 @@ function keydown(key) {
 describe('overlay-utils', () => {
   // --- Registration ---
 
-  it('registers click + keydown on document and stores the descriptors', () => {
+  it('registers pointerdown + click + keydown on document and stores the descriptors', () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => false);
 
     expect(Array.isArray(c._overlayListeners)).toBe(true);
     const docListeners = (c._overlayListeners ?? []).filter((l) => l.target === document);
     const types = docListeners.map((l) => l.type);
-    expect(types).toEqual(['click', 'keydown']);
+    expect(types).toEqual(['pointerdown', 'click', 'keydown']);
   });
 
   // --- onClickOutside predicate drives close() ---
@@ -126,6 +126,55 @@ describe('overlay-utils', () => {
 
     clickOn(document.body);
     expect(c.close).not.toHaveBeenCalled();
+  });
+
+  // --- A drag's click lands on the nearest common ancestor of press and release ---
+
+  describe('a press inside the overlay', () => {
+    /** @returns {Promise<{ c: FakeOverlay, inside: HTMLElement }>} */
+    async function openOverlay() {
+      const inside = makeHost();
+      const c = track(makeComponent());
+      addOverlayListeners(c, (e) => !e.composedPath().includes(inside));
+      await nextTask();
+      return { c, inside };
+    }
+
+    /** @param {EventTarget} target */
+    const pressOn = (target) => target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    /** A click the pointer made: `detail` counts the presses. @param {EventTarget} target */
+    const release = (target) => target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+    it('released outside does not close', async () => {
+      const { c, inside } = await openOverlay();
+      pressOn(inside);
+      release(document.body);
+      expect(c.close).not.toHaveBeenCalled();
+    });
+
+    it('is seen even when its target stops the pointerdown', async () => {
+      const { c, inside } = await openOverlay();
+      inside.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pressOn(inside);
+      release(document.body);
+      expect(c.close).not.toHaveBeenCalled();
+    });
+
+    it('does not shield the next press, which is outside', async () => {
+      const { c, inside } = await openOverlay();
+      pressOn(inside);
+      release(document.body);
+      pressOn(document.body);
+      release(document.body);
+      expect(c.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('that made no click does not shield a later keyboard or script click', async () => {
+      const { c, inside } = await openOverlay();
+      pressOn(inside); // a right-button press, or a drag out of the window
+      clickOn(document.body); // detail 0
+      expect(c.close).toHaveBeenCalledTimes(1);
+    });
   });
 
   // --- Escape routes through the same lifecycle ---
