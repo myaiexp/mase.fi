@@ -1,4 +1,5 @@
-// Feed-row animations must not hold their end state, or they override search dimming.
+// Feed-row animations must not hold their end state, or they override search dimming,
+// and must not make a row taller.
 //
 // An animation filling forwards keeps applying its last keyframe after it ends, and
 // animated values beat normal declarations — so `.feed-row.search-dim { opacity }`
@@ -19,6 +20,14 @@ describe('feed.css row animations', () => {
       .filter(([, body]) => /animation\s*:[^;]*\b(forwards|both)\b/.test(body))
       .map(([sel]) => sel);
     expect(offenders).toEqual([]);
+  });
+
+  // .msg holds display:block lines, so content generated after them starts a new line.
+  it('draws the jitter cursor at the end of a line, not after the lines', () => {
+    const cursors = rules(css)
+      .filter(([sel, body]) => /\.jitter\b/.test(sel) && /content\s*:/.test(body))
+      .map(([sel]) => sel);
+    expect(cursors).toEqual(['.feed-row.jitter .line:last-child::after']);
   });
 
   it('still animates arriving rows', () => {

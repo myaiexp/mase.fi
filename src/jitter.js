@@ -14,8 +14,29 @@ export function clearJitter() {
   timers = [];
 }
 
+// Scramble the text inside `msg` and leave its elements alone: the row keeps its lines,
+// so its height, and the feed stays scrolled to its end. `seen` maps each text node to
+// its real text and to what the last frame wrote there. A node holding anything else was
+// rewritten since (a resize relayout, a search mark), so its text now is the real one.
+/**
+ * @param {HTMLElement} msg
+ * @param {number} p
+ * @param {WeakMap<Text, { real: string, written: string }>} seen
+ */
+function scrambleMsg(msg, p, seen) {
+  const walker = document.createTreeWalker(msg, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = /** @type {Text} */ (walker.currentNode);
+    const last = seen.get(node);
+    const real = last && last.written === node.data ? last.real : node.data;
+    const written = scramble(real, p);
+    seen.set(node, { real, written });
+    node.data = written;
+  }
+}
+
 /** Play jitter on a list of { row } pairs from buildRows. Each row gets 2–3 scrambled frames before settling.
- *  The frames overwrite .msg in place, and `settle(row)` rebuilds it when the row's
+ *  The frames overwrite the text in .msg, and `settle(row)` rebuilds it when the row's
  *  animation ends. It is rebuilt rather than restored from a copy taken here: a
  *  copy would undo a resize relayout or a search highlight that reached the row
  *  mid-animation. */
@@ -25,10 +46,11 @@ export function clearJitter() {
  */
 export function playJitter(rowEntries, settle) {
   if (prefersReducedMotion()) return;
+  /** @type {WeakMap<Text, { real: string, written: string }>} */
+  const seen = new WeakMap();
   rowEntries.forEach(({ row }, i) => {
     const msgEl = /** @type {HTMLElement} */ (row.querySelector('.msg'));
     const nickEl = /** @type {HTMLElement} */ (row.querySelector('.nick'));
-    const originalText = /** @type {string} */ (msgEl.textContent);
     const originalNick = /** @type {string} */ (nickEl.textContent);
     row.classList.add('jitter');
     row.classList.add('arriving');
@@ -38,7 +60,7 @@ export function playJitter(rowEntries, settle) {
     for (let f = 0; f < frames; f++) {
       const at = start + f * (JITTER_MS / (frames + 1));
       timers.push(setTimeout(() => {
-        msgEl.textContent = scramble(originalText, 0.55 - f * 0.18);
+        scrambleMsg(msgEl, 0.55 - f * 0.18, seen);
         nickEl.textContent = scramble(originalNick, 0.4 - f * 0.15);
       }, at));
     }

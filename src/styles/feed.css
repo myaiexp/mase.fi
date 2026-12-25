@@ -126,7 +126,8 @@
   color: var(--muted) !important;
   filter: contrast(0.85) brightness(0.85);
 }
-.feed-row.jitter .msg::after {
+/* On the last line, not on .msg: the lines are blocks, so there it would add one. */
+.feed-row.jitter .line:last-child::after {
   content: "▌";
   color: var(--ch-accent);
   opacity: 0.6;
