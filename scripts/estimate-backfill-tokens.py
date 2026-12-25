@@ -31,11 +31,12 @@ import urllib.request
 UPDATES = os.environ.get("UPDATES_FILE", "/var/lib/mase-fi/updates.json")  # UPDATES_FILE_DEFAULT in updates-write.sh
 CLAUDE_BIN = os.environ.get("CLAUDE_BIN", "/home/mase/.local/bin/claude")
 CREDS = os.path.expanduser("~/.claude/.credentials.json")
-MODEL = "claude-sonnet-5"           # what `--model sonnet` resolves to (for count_tokens)
+# What `--model sonnet` resolves to (for count_tokens): modelUsage in a real reply, 2026-12-25.
+MODEL = "claude-sonnet-5-6"
 MAX_LINES = 3
-# Sonnet 5 per-1M-token prices (USD): standard, and intro through 2026-08-31.
-PRICE = {"in": 3.00, "out": 15.00, "cache_read": 0.30, "cache_write_1h": 6.00}
-PRICE_INTRO = {"in": 2.00, "out": 10.00, "cache_read": 0.20, "cache_write_1h": 4.00}
+# Its input price, USD per 1M tokens (platform.claude.com pricing page, 2026-12-25). The
+# paid sample needs no price table: claude reports each call's cost.
+PRICE_IN = 2.00
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 ARCHIVE = os.environ.get(
@@ -132,17 +133,21 @@ def stratified(days, per_bucket):
 
 
 def run_claude(commits):
+    """One paid call's usage, or None when it failed or timed out."""
     prompt = build_prompt(commits)
     with tempfile.TemporaryDirectory() as neutral:
-        p = subprocess.run(
-            [CLAUDE_BIN, "-p", prompt, "--system-prompt", system_prompt(),
-             *CLAUDE_FLAGS, "--output-format", "json"],
-            cwd=neutral,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=180,
-        )
+        try:
+            p = subprocess.run(
+                [CLAUDE_BIN, "-p", prompt, "--system-prompt", system_prompt(),
+                 *CLAUDE_FLAGS, "--output-format", "json"],
+                cwd=neutral,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+        except subprocess.TimeoutExpired:
+            return None
     if p.returncode != 0:
         return None
     try:
@@ -216,8 +221,7 @@ def print_content(estimate, n):
     print(f"  fixed preamble: {preamble} tokens/call  ({preamble * n:,} total)")
     print(f"  calibrated ratio: {estimate['ratio']:.3f} tok/char over {estimate['sampled']} sampled prompts")
     print(f"  total input tokens (prompt content): {total_in:,}")
-    print(f"  → raw-API input cost @ ${PRICE['in']}/1M: ${total_in / 1e6 * PRICE['in']:.2f} "
-          f"(intro ${total_in / 1e6 * PRICE_INTRO['in']:.2f})\n")
+    print(f"  → raw-API input cost @ ${PRICE_IN:.2f}/1M: ${total_in / 1e6 * PRICE_IN:.2f}\n")
 
 
 def print_sample(date, project, commit_count, usage):

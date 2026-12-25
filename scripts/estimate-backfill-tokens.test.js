@@ -111,6 +111,16 @@ print(json.dumps([e["preamble"], e["ratio"], e["sampled"], e["total_in"] == 2 * 
     expect(JSON.parse(r.stdout)).toEqual([100, 0.5, 1, true]);
   });
 
+  it('prints one input cost, at the price of the model it names', () => {
+    const r = withModule(`
+m.print_content({"preamble": 100, "ratio": 0.5, "sampled": 1, "total_in": 3_000_000}, 2)
+print(m.MODEL)
+`);
+    expect(r.stderr).toBe('');
+    expect(r.stdout).toContain('raw-API input cost @ $2.00/1M: $6.00\n');
+    expect(r.stdout).toContain('claude-sonnet-5-6');
+  });
+
   it('reports missing credentials as a skipped estimate', () => {
     seed(day('alpha', 2));
     const r = run(['--no-empirical']);
@@ -202,6 +212,26 @@ print(json.dumps(m.extrapolate(days, per_bucket)))
     const json = estimator.indexOf('--output-format');
     expect(estimator.splice(json, 2)).toEqual(['--output-format', 'json']);
     expect(estimator).toEqual(readClaudeArgv(dir));
+  });
+
+  it('skips a call that times out and keeps the samples already paid for', () => {
+    const r = withModule(`
+import subprocess
+real = subprocess.run
+calls = []
+def run(argv, **kw):
+    calls.append(argv)
+    if len(calls) == 2:
+        raise subprocess.TimeoutExpired(argv, kw["timeout"])
+    return subprocess.CompletedProcess(argv, 0, stdout=json.dumps([{"type": "result", "usage": {"input_tokens": 7}, "total_cost_usd": 0.5}]))
+m.subprocess.run = run
+days = [("2026-01-01", p, ["c"] * n) for p, n in (("alpha", 2), ("beta", 5), ("gamma", 10))]
+per_bucket = m.sample_calls(days, 1)
+print("kept", [len(per_bucket[i]) for i in range(3)])
+`);
+    expect(r.stderr).toBe('');
+    expect(r.stdout).toMatch(/beta .*\(call failed — skipped\)/);
+    expect(r.stdout).toContain('kept [1, 0, 1]');
   });
 
   it('says it cannot extrapolate when every call fails', () => {
