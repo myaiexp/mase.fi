@@ -131,4 +131,12 @@ describe('mase-fi-daily-summary — claude retry', () => {
     expect(r.stdout).toMatch(/Degraded run: 1\/1/);
     expect(claudeCalls()).toBe(2);
   });
+
+  // At its usage limit claude says so on stdout and exits non-zero.
+  it('never posts what a failed call printed', () => {
+    seed([log('beta', 'c1'), log('beta', 'c2')]);
+    const r = run({ CLAUDE_BIN: writeClaudeStub(dir, { output: "You've hit your weekly limit", exitCode: 1 }) });
+    expect(dailies()).toEqual([]);
+    expect(r.stdout).toMatch(/Degraded run: 1\/1/);
+  });
 });

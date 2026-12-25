@@ -116,14 +116,14 @@ class BaseDropdown extends HTMLElement {
     return [.../** @type {NodeListOf<BaseDropdownItem>} */ (this.querySelectorAll('base-dropdown-item'))];
   }
 
+  // Closes before `select`, so a handler finds focus on the trigger. One that opens a
+  // native dialog would otherwise have it give focus back to the hidden item.
   /** @param {BaseDropdownItem} item */
   #selectItem(item) {
     if (item.disabled) return;
-    this.dispatchEvent(new CustomEvent('select', {
-      bubbles: true,
-      detail: { value: item.value },
-    }));
+    const { value } = item;
     this.close();
+    this.dispatchEvent(new CustomEvent('select', { bubbles: true, detail: { value } }));
   }
 
   /**
@@ -175,7 +175,7 @@ class BaseDropdown extends HTMLElement {
   }
 
   // Hiding the focused item would drop focus to <body>, so the trigger takes it. Focus
-  // that is already elsewhere (an outside click, a `select` handler) stays there.
+  // that is already elsewhere (as after an outside click) stays there.
   close() {
     const hadFocus = this.#menuHasFocus();
     this.#hideMenu();

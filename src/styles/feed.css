@@ -126,7 +126,8 @@
   color: var(--muted) !important;
   filter: contrast(0.85) brightness(0.85);
 }
-.feed-row.jitter .msg::after {
+/* On the last line, not on .msg: the lines are blocks, so there it would add one. */
+.feed-row.jitter .line:last-child::after {
   content: "▌";
   color: var(--ch-accent);
   opacity: 0.6;
@@ -147,8 +148,8 @@
   100% { opacity: 1; transform: none; }
 }
 
-/* IRC-style server-notice lines: slash-command output and index.html's loading
-   line (.sys-notice, which /clear removes) and load failures (.load-notice). Deliberately NOT .feed-row:
+/* IRC-style server-notice lines: slash-command output and the loading
+   lines (.sys-notice, which /clear removes) and load failures (.load-notice). Deliberately NOT .feed-row:
    layoutAllRows and search both query .feed-row, so these are skipped by both;
    the next channel render wipes them. */
 .sys-notice, .load-notice {

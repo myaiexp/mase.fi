@@ -11,6 +11,8 @@ import { deepActiveElement, firstStop, nextStop, tabOrder } from './tab-stops.js
 /** @typedef {import('./tab-stops.js').TabEntry} TabEntry */
 
 class BaseModal extends HTMLElement {
+  static observedAttributes = ['label'];
+
   // Member convention (library-wide — see docs/base-components.md): `#member` is
   // hard-private internal state; `_member` is deliberately reachable by a friend
   // module or test. `_getFocusableElements` is read directly by the modal test
@@ -58,6 +60,20 @@ class BaseModal extends HTMLElement {
         // A nested modal's content is not a place here; the control that opened it is.
         if (!inside.some((node) => node instanceof BaseModal)) this.#lastFocusPath = inside;
       }, { capture: true });
+    }
+  }
+
+  // The dialog's name for a screen reader: `label`, else what is in the header slot.
+  // Only one of the two is set, because aria-labelledby wins over aria-label.
+  attributeChangedCallback() {
+    const dialog = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.shadowRoot).querySelector('[data-content]'));
+    const label = this.getAttribute('label')?.trim();
+    if (label) {
+      dialog.setAttribute('aria-label', label);
+      dialog.removeAttribute('aria-labelledby');
+    } else {
+      dialog.removeAttribute('aria-label');
+      dialog.setAttribute('aria-labelledby', 'title');
     }
   }
 

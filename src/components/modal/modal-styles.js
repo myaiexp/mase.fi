@@ -80,9 +80,9 @@ export const modalStyles = shadowStyles(`
 export const modalTemplate = document.createElement('template');
 modalTemplate.innerHTML = `
 <div data-backdrop>
-  <div data-content>
+  <div data-content role="dialog" aria-modal="true" aria-labelledby="title">
     <div data-header>
-      <slot name="header"></slot>
+      <slot name="header" id="title"></slot>
       <button data-close aria-label="Close">[x]</button>
     </div>
     <div data-body>

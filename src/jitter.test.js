@@ -124,7 +124,7 @@ describe('playJitter — motion allowed', () => {
 
     playJitter([{ row }], layout);
     vi.advanceTimersByTime(40);
-    expect(msg.querySelector('.line')).toBeNull(); // a scramble frame replaced the lines
+    expect(msg.textContent).not.toBe('hello world');
     lines = 2; // the feed narrowed mid-animation
     expect(layout).not.toHaveBeenCalled();
 
@@ -132,6 +132,52 @@ describe('playJitter — motion allowed', () => {
     expect(layout).toHaveBeenCalledTimes(1);
     expect(layout).toHaveBeenCalledWith(row);
     expect([...msg.querySelectorAll('.line')].map((l) => l.textContent)).toEqual(['hello', 'world']);
+  });
+
+  // The feed is scrolled to its end before the animation. A frame that changed how many
+  // lines a row takes would move that end away from the reader.
+  it('scrambles inside the laid-out lines, so a frame cannot change the row height', () => {
+    stubReducedMotion(false);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { row, msg } = makeRow('', 'mase');
+    msg.innerHTML = '<span class="line"><span class="proj-pill">#helm</span>first</span><span class="line">second</span>';
+    const pill = msg.querySelector('.proj-pill');
+
+    playJitter([{ row }], settle);
+    vi.advanceTimersByTime(40);
+    const lines = [...msg.children];
+    expect(lines.map((l) => l.className)).toEqual(['line', 'line']);
+    expect(lines.map((l) => l.textContent?.length)).toEqual(['#helmfirst'.length, 'second'.length]);
+    expect(lines.map((l) => l.textContent)).not.toContain('second');
+    expect(msg.querySelector('.proj-pill')).toBe(pill);
+  });
+
+  /** A frame that scrambles every letter, then one that scrambles none. */
+  function scrambledThenClean() {
+    stubReducedMotion(false);
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const made = makeRow('hello world', 'mase');
+    playJitter([{ row: made.row }], settle);
+    vi.advanceTimersByTime(40);
+    expect(made.msg.textContent).not.toBe('hello world');
+    random.mockReturnValue(0.99);
+    return { ...made, nextFrame: () => vi.advanceTimersByTime(110) };
+  }
+
+  it('each frame scrambles the real text, not the previous frame', () => {
+    const { msg, nextFrame } = scrambledThenClean();
+    nextFrame();
+    expect(msg.textContent).toBe('hello world');
+  });
+
+  it.each([
+    ['replaced by a resize relayout', (/** @type {HTMLElement} */ msg) => { msg.textContent = 'hello'; }],
+    ['cut by a search mark', (/** @type {HTMLElement} */ msg) => { /** @type {Text} */ (msg.firstChild).data = 'hello'; }],
+  ])('a frame does not bring back text that was %s', (_how, edit) => {
+    const { msg, nextFrame } = scrambledThenClean();
+    edit(msg);
+    nextFrame();
+    expect(msg.textContent).toBe('hello');
   });
 
   it('settles each row once, in stagger order', () => {

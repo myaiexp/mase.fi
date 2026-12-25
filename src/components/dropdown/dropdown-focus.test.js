@@ -93,6 +93,26 @@ describe('base-dropdown closing with focus elsewhere', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  // A native showModal() records the focused element to refocus when its dialog closes:
+  // that has to be the trigger, not an item about to be hidden.
+  it.each(['click', 'Enter'])('a select handler finds the menu closed and focus on the trigger (%s)', (way) => {
+    const { el, item, trigger } = openDropdown();
+    /** @type {unknown[]} */
+    const seen = [];
+    el.addEventListener('select', () => seen.push(el.isOpen, document.activeElement));
+    if (way === 'click') item.click();
+    else press(item, 'Enter');
+    expect(seen).toEqual([false, trigger]);
+  });
+
+  it('a select handler can open the menu again', () => {
+    const { el, item } = openDropdown();
+    el.addEventListener('select', () => el.open(), { once: true });
+    press(item, 'Enter');
+    expect(el.isOpen).toBe(true);
+    expect(document.activeElement).toBe(item);
+  });
+
   it('close() on a menu that is not open leaves focus alone', () => {
     const el = createDropdown({ items: [{ value: 'a' }] });
     const input = pageInput();

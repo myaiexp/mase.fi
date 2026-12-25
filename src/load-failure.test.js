@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // A failed /updates.json or /updates-archive.json load becomes one sentence in
 // the pane, and the home card stops calling the log live — so a stranger can
-// tell a failure from an empty day. Until the load settles, index.html's own
-// notice says it is under way.
+// tell a failure from an empty day. Until a load settles, a notice says it is under
+// way: index.html's own for the hot file, one from feed.js for the archive.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -86,6 +86,71 @@ describe('hot file failure', () => {
     expect(right()).not.toMatch(/live/);
     renderPinned('home', appData({ loadFailed: false }));
     expect(right()).toMatch(/live/);
+  });
+});
+
+describe('archive still loading', () => {
+  /** @type {HTMLElement} */
+  let feed;
+  const loading = () => [...feed.querySelectorAll('.sys-notice')].map((el) => el.textContent);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    feed = /** @type {HTMLElement} */ (document.getElementById('feed'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** Open #activity and scroll up into an archive that answers after `ms`. */
+  /** @param {number} ms @param {'ok' | 'fails'} [how] */
+  function openSlowArchive(ms, how = 'ok') {
+    const old = { category: 'log', project: 'helm', date: '2026-01-01T10:00', description: 'archived' };
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve, reject) => {
+      setTimeout(() => (how === 'ok' ? resolve(new Response(JSON.stringify({ entries: [old] }))) : reject(new Error('down'))), ms);
+    })));
+    render('activity', archiveData(50));
+    ioInstances.at(-1)?.fire();
+  }
+
+  it('says so above the oldest row once it takes a moment', async () => {
+    openSlowArchive(5000);
+    expect(loading()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(loading()).toHaveLength(1);
+    expect(loading()[0]).toMatch(/^-!-.*loading older/);
+    expect(feed.firstElementChild?.className).toBe('sys-notice');
+  });
+
+  it('says nothing when the archive arrives quickly', async () => {
+    openSlowArchive(100);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(rows()).toHaveLength(51);
+    expect(loading()).toEqual([]);
+  });
+
+  it.each(/** @type {const} */ (['ok', 'fails']))('the line goes when the load settles (%s)', async (how) => {
+    openSlowArchive(5000, how);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(loading()).toEqual([]);
+    expect(rows()).toHaveLength(how === 'ok' ? 51 : 50);
+    expect(notices()).toHaveLength(how === 'ok' ? 0 : 1);
+  });
+
+  it('does not reach a channel opened meanwhile', async () => {
+    openSlowArchive(5000);
+    render('home', appData());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(loading()).toEqual([]);
+  });
+
+  it('keeps the rows in view where they are as it comes and goes', async () => {
+    Object.defineProperty(feed, 'clientHeight', { value: 100 });
+    Object.defineProperty(feed, 'scrollHeight', { get: () => feed.querySelectorAll('.feed-row, .sys-notice, .load-notice').length * 20 });
+    openSlowArchive(5000, 'fails');
+    feed.scrollTop = 40;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(feed.scrollTop).toBe(60);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(feed.scrollTop).toBe(60); // one notice replaced by the other
   });
 });
 
