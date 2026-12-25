@@ -72,19 +72,21 @@ export function addOverlayListeners(component, onClickOutside, extraListeners = 
   };
 
   // The document 'click' listener is attached in the next TASK, not now. When
-  // open()/show() is called from another element's click handler, that opening
-  // click is still bubbling toward document, and a listener already attached
-  // there would close the overlay the moment it opened. A microtask is too early:
-  // for a click the user makes, the browser runs microtasks between listeners,
-  // before the click reaches document. The keydown/extra listeners attach
+  // open()/show() is called from a click handler that itself runs on document in the
+  // capture phase, that opening click would reach a listener attached now, and close
+  // the overlay the moment it opened. A microtask is too early: for a click the user
+  // makes, the browser runs microtasks between listeners. The keydown/extra listeners attach
   // synchronously, since only an opening *click* can self-close.
+  //
+  // The click is taken in the capture phase, so one that its target stops (a context
+  // menu item, a host page's panel) still closes the menu.
   //
   // Escape is taken in the capture phase, so a bubble-phase listener of a dialog
   // around the menu, ours or the host page's, sees the key already cancelled.
   /** @type {OverlayListener[]} */
   const registered = [
     { target: document, type: 'pointerdown', handler: onDocPointerDown, options: { capture: true } },
-    { target: document, type: 'click', handler: onDocClick, deferred: true },
+    { target: document, type: 'click', handler: onDocClick, options: { capture: true }, deferred: true },
     { target: document, type: 'keydown', handler: onDocKeydown, options: { capture: true } },
     ...extraListeners,
   ];
