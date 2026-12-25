@@ -41,8 +41,8 @@ describe('renderPinned — activity after loadArchive', () => {
     const data = hotWindow(500);
     await loadArchive(data);
     renderPinned('activity', data);
-    // 1 daily + (500 archived + 1 hot log), not the 2 rows in memory.
-    expect(pinnedHtml()).toContain('502 entries');
+    // 500 archived + 1 hot log, not the one log in memory.
+    expect(pinnedHtml()).toContain('501 commits \xb7 1 updates');
   });
 
   it('counts the merged rows, not archivedLogs on top of them, once a load succeeds', async () => {
@@ -50,6 +50,6 @@ describe('renderPinned — activity after loadArchive', () => {
     const data = hotWindow(1);
     await loadArchive(data);
     renderPinned('activity', data);
-    expect(pinnedHtml()).toContain('3 entries');
+    expect(pinnedHtml()).toContain('2 commits \xb7 1 updates');
   });
 });

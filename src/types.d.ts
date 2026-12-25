@@ -57,7 +57,8 @@ export interface Project {
   lastActivity: number;
 }
 
-/** Writer-side aggregates from updates.json `stats` (normalizeStats in data.js). */
+/** Writer-side aggregates from updates.json `stats` (normalizeStats in data.js).
+ *  Every figure for logs, archivedLogs included, counts commits, not rows. */
 export interface Stats {
   totalCommits?: number;
   totalEntries?: number;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Unit tests for playJitter(rowEntries) — the modem-decode arrival animation.
+// Unit tests for playJitter(rows, settle) — the modem-decode arrival animation.
 // Pins the accessibility guard: when prefers-reduced-motion is set, playJitter()
 // early-exits with zero side effects (no classes, no animationDelay, no DOM
 // mutation, no timers). The contrasting motion-allowed case proves the animated
@@ -51,7 +51,7 @@ describe('playJitter — prefers-reduced-motion early-exit', () => {
     stubReducedMotion(true);
     const { row, msg, nick } = makeRow('hello world', 'mase');
 
-    playJitter([{ row }], settle);
+    playJitter([row], settle);
 
     // The guard returned before touching the row at all.
     expect(row.classList.contains('jitter')).toBe(false);
@@ -69,7 +69,7 @@ describe('playJitter — motion allowed', () => {
     stubReducedMotion(false);
     const { row } = makeRow('hello world', 'mase');
 
-    playJitter([{ row }], settle);
+    playJitter([row], settle);
 
     // Synchronous side effects of the animated path.
     expect(row.classList.contains('jitter')).toBe(true);
@@ -86,7 +86,7 @@ describe('playJitter — motion allowed', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const { row, msg, nick } = makeRow('hello world', 'mase');
 
-    playJitter([{ row }], settle);
+    playJitter([row], settle);
 
     // First scramble frame fires at i*STAGGER_MS + 40 = 40ms (i === 0).
     vi.advanceTimersByTime(40);
@@ -122,7 +122,7 @@ describe('playJitter — motion allowed', () => {
     layout.mockClear();
     expect(msg.querySelectorAll('.line')).toHaveLength(1);
 
-    playJitter([{ row }], layout);
+    playJitter([row], layout);
     vi.advanceTimersByTime(40);
     expect(msg.textContent).not.toBe('hello world');
     lines = 2; // the feed narrowed mid-animation
@@ -143,7 +143,7 @@ describe('playJitter — motion allowed', () => {
     msg.innerHTML = '<span class="line"><span class="proj-pill">#helm</span>first</span><span class="line">second</span>';
     const pill = msg.querySelector('.proj-pill');
 
-    playJitter([{ row }], settle);
+    playJitter([row], settle);
     vi.advanceTimersByTime(40);
     const lines = [...msg.children];
     expect(lines.map((l) => l.className)).toEqual(['line', 'line']);
@@ -157,7 +157,7 @@ describe('playJitter — motion allowed', () => {
     stubReducedMotion(false);
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     const made = makeRow('hello world', 'mase');
-    playJitter([{ row: made.row }], settle);
+    playJitter([made.row], settle);
     vi.advanceTimersByTime(40);
     expect(made.msg.textContent).not.toBe('hello world');
     random.mockReturnValue(0.99);
@@ -185,7 +185,7 @@ describe('playJitter — motion allowed', () => {
     const made = [makeRow('one', 'a'), makeRow('two', 'b'), makeRow('three', 'c')];
     /** @type {(string | undefined)[]} */
     const settled = [];
-    playJitter(made.map(({ row }) => ({ row })), (row) => { settled.push(row.dataset.raw); settle(row); });
+    playJitter(made.map(({ row }) => row), (row) => { settled.push(row.dataset.raw); settle(row); });
     vi.advanceTimersByTime(2000);
     expect(settled).toEqual(['one', 'two', 'three']);
     expect(made.map(({ msg }) => msg.textContent)).toEqual(['one', 'two', 'three']);
@@ -197,7 +197,7 @@ describe('playJitter — motion allowed', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const { row, msg, nick } = makeRow('hello world', 'mase');
 
-    playJitter([{ row }], settle);
+    playJitter([row], settle);
     expect(vi.getTimerCount()).toBeGreaterThan(0);
     const msgAtCancel = msg.textContent;
     const nickAtCancel = nick.textContent;

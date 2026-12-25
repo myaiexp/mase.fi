@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Unit tests for pinned.js's renderPinned — activity card: entry count, log date
+// Unit tests for pinned.js's renderPinned — activity card: commit and update totals, log date
 // range, and the recent (last-28d) commit rate. See pinned.test.js for the
 // shared cardHead/home coverage and jsdom harness note.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -25,7 +25,7 @@ afterEach(() => {
 const pinnedEl = () => $('#pinned');
 
 describe('renderPinned — activity', () => {
-  it('renders the activity card with the total entry count and a log date range', () => {
+  it('renders the activity card with its commit and update totals and a log date range', () => {
     const data = {
       stats: {},
       projects: [],
@@ -37,7 +37,7 @@ describe('renderPinned — activity', () => {
     };
     renderPinned('activity', appData(data));
     const html = pinnedEl().innerHTML;
-    expect(html).toContain('3 entries');               // data.entries.length (incl. daily)
+    expect(html).toContain('2 commits \xb7 1 updates');
     expect(html).toContain('2026-01-01 → 2026-03-15'); // first → last log entry
   });
 
@@ -62,16 +62,30 @@ describe('renderPinned — activity', () => {
     };
     renderPinned('activity', appData(data));
     const html = pinnedEl().innerHTML;
-    // 1 non-log in memory + (11735 archived + 1 hot log) = 11737
-    expect(html).toContain('11737 entries');
+    // 11735 archived + 1 hot log; the daily is the one update
+    expect(html).toContain('11736 commits \xb7 1 updates');
     expect(html).toContain('2026-03-05 → 2026-09-02');
     expect(html).not.toContain('2026-08-01 → 2026-08-01');
+  });
+
+  // One row can stand for a day's commits, so the card must not call the sum entries.
+  it('counts a count row as its commits, apart from the updates', () => {
+    renderPinned('activity', appData({
+      entries: [
+        entry('log', 'activity', { date: '2026-06-27', text: '12 commits', count: 12 }),
+        entry('log', 'activity', { date: '2026-06-27' }),
+        entry('daily', 'home', { date: '2026-06-27' }),
+        entry('feature', 'explorer', { date: '2026-06-27' }),
+      ],
+    }));
+    const total = [...pinnedEl().querySelectorAll('dt')].find((dt) => dt.textContent === 'total');
+    expect(total?.nextElementSibling?.textContent).toBe('13 commits \xb7 2 updates');
   });
 
   it('shows an em-dash range when there are no log entries', () => {
     renderPinned('activity', appData({ projects: [], entries: [], stats: {} }));
     const html = pinnedEl().innerHTML;
-    expect(html).toContain('0 entries');
+    expect(html).toContain('0 commits \xb7 0 updates');
     expect(html).toContain('<dt>range</dt><dd>—</dd>');
   });
 
@@ -121,7 +135,7 @@ describe('renderPinned — activity stream art (finding #11019)', () => {
   // The art's numbers, top to bottom: log, feature, daily.
   const artCounts = () => [...$('pre.ascii', pinnedEl()).textContent.matchAll(/(\d+)\s+│/g)].map((m) => Number(m[1]));
 
-  it('counts logs by the archive-cut rule, so log + feature + daily equals the total row', () => {
+  it('counts logs by the archive-cut rule, so log and feature + daily match the total row', () => {
     const data = {
       projects: [],
       entries: [
@@ -134,7 +148,7 @@ describe('renderPinned — activity stream art (finding #11019)', () => {
     };
     renderPinned('activity', appData(data));
     expect(artCounts()).toEqual([11737, 1, 1]);
-    expect(pinnedEl().innerHTML).toContain('11739 entries');
+    expect(pinnedEl().innerHTML).toContain('11737 commits \xb7 2 updates');
   });
 
   it('keeps the box borders aligned however wide the counts grow', () => {

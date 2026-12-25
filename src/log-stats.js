@@ -1,16 +1,18 @@
-// All-history entry and commit aggregates behind the pinned cards
+// All-history commit and update aggregates behind the pinned cards
 /** @import { AppData, Entry, Project } from './types.js' */
 import { dayOf, entryNow, parseEntryDate, utcDayStart } from './dates.js';
 import { buildRefToChannel, projectRefKey, rowWeight } from './data-normalize.js';
 import { compareEntries } from './entry-order.js';
 
 /**
- * Single-pass aggregate for the pinned cards. Walks data.entries once:
- *   - counts:       entries per category. Non-log rows are never archived, so
- *                   the in-memory count is all of them; `log` is totalCommits
- *   - totalCommits: all-history `log` count (allHistoryLogs below)
- *   - totalEntries: the sum of counts
- *   - buckets:      last-`days` per-day log counts, oldest first (finite,
+ * Single-pass aggregate for the pinned cards. A log row can stand for many
+ * commits (rowWeight), so log figures here are commits, never rows; the topic
+ * bar's "msgs" is the row count. Walks data.entries once:
+ *   - counts:       rows per non-log category; `log` is totalCommits
+ *   - totalCommits: all-history commit count (allHistoryCommits below)
+ *   - totalUpdates: non-log rows (daily, feature). They are never archived, so
+ *                   the in-memory count is all of them
+ *   - buckets:      last-`days` per-day commit counts, oldest first (finite,
  *                   in-range dates only) — the #home heatstrip and the #activity rate
  *   - first / last: oldest / newest in-memory `log` entry by compareEntries (the
  *                   feed's order, so last is the #activity bottom row), or null
@@ -30,7 +32,7 @@ export function logStats(data, days = 28) {
   const today = utcDayStart(new Date(entryNow()));
   /** @type {Record<string, number>} */
   const counts = {};
-  let inMemoryLogs = 0;
+  let inMemoryCommits = 0;
   /** @type {Entry | null} */
   let first = null;
   /** @type {Entry | null} */
@@ -41,7 +43,7 @@ export function logStats(data, days = 28) {
       counts[cat] = (counts[cat] || 0) + 1;
       continue;
     }
-    inMemoryLogs += rowWeight(e);
+    inMemoryCommits += rowWeight(e);
     const d = parseEntryDate(e.date);
     if (Number.isFinite(d.getTime())) {
       // Whole days between the entry and today; the index counts back from the
@@ -53,24 +55,24 @@ export function logStats(data, days = 28) {
     if (!first || compareEntries(e, first) < 0) first = e;
     if (!last || compareEntries(e, last) > 0) last = e;
   }
-  const totalCommits = allHistoryLogs(data, inMemoryLogs);
+  const totalUpdates = Object.values(counts).reduce((a, b) => a + b, 0);
+  const totalCommits = allHistoryCommits(data, inMemoryCommits);
   counts.log = totalCommits;
-  const totalEntries = Object.values(counts).reduce((a, b) => a + b, 0);
-  return { counts, totalCommits, totalEntries, buckets, first, last, logRange: logRange(data, first, last) };
+  return { counts, totalCommits, totalUpdates, buckets, first, last, logRange: logRange(data, first, last) };
 }
 
-// All-history log count.
-//   - archive merged: every log row is in memory, so inMemoryLogs is the total
-//   - archivedLogs present: the compact's archived count plus the hot rows, which
-//     stays live while deploys prepend logs between nightly compacts
+// All-history commit count.
+//   - archive merged: every log row is in memory, so inMemoryCommits is the total
+//   - archivedLogs present: the compact's count of archived commits plus those of the
+//     hot rows, which stays live while deploys prepend logs between nightly compacts
 //   - neither: a compact from before archivedLogs existed, so its totalCommits
-//     snapshot; else inMemoryLogs (an uncompacted file holds every row)
-/** @param {AppData} data @param {number} inMemoryLogs @returns {number} */
-function allHistoryLogs(data, inMemoryLogs) {
-  if (data.archiveLoaded) return inMemoryLogs;
-  if (Number.isFinite(data.stats.archivedLogs)) return /** @type {number} */ (data.stats.archivedLogs) + inMemoryLogs;
+//     snapshot; else inMemoryCommits (an uncompacted file holds every row)
+/** @param {AppData} data @param {number} inMemoryCommits @returns {number} */
+function allHistoryCommits(data, inMemoryCommits) {
+  if (data.archiveLoaded) return inMemoryCommits;
+  if (Number.isFinite(data.stats.archivedLogs)) return /** @type {number} */ (data.stats.archivedLogs) + inMemoryCommits;
   if (Number.isFinite(data.stats.totalCommits)) return /** @type {number} */ (data.stats.totalCommits);
-  return inMemoryLogs;
+  return inMemoryCommits;
 }
 
 /** A present, non-empty day string (the truthiness filter logRange keeps).
@@ -94,14 +96,14 @@ function logRange(data, first, last) {
 
 /**
  * All-history commit count for one project channel, by the same cut rule as
- * allHistoryLogs: the channel's log rows in memory, plus archivedByProject's
- * compact-time count of archived rows when the archive is not merged. A compact
- * from before archivedByProject existed falls back to its commitsByProject
- * snapshot of all logs. Both maps are keyed by raw entry.project refs, so a key
- * counts for the project it resolves to through buildRefToChannel — the
- * routing normalizeEntry gives the same rows once they load — and every key
- * that resolves here is summed (a slug-stamped and an alias-stamped key are
- * distinct rows).
+ * allHistoryCommits: the commits of the channel's log rows in memory, plus
+ * archivedByProject's compact-time count of archived commits when the archive is
+ * not merged. A compact from before archivedByProject existed falls back to its
+ * commitsByProject snapshot of all commits. Both maps are keyed by raw
+ * entry.project refs, so a key counts for the project it resolves to through
+ * buildRefToChannel — the routing normalizeEntry gives the same rows once they
+ * load — and every key that resolves here is summed (a slug-stamped and an
+ * alias-stamped key are distinct rows).
  * @param {Project} project
  * @param {AppData} data
  * @returns {number}

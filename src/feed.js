@@ -59,7 +59,7 @@ export function renderFeed(id, data, { navigate } = {}) {
 
   // Render only the newest WINDOW_SIZE entries; older ones lazy-load on scroll-up.
   const shown = Math.min(WINDOW_SIZE, entries.length);
-  const { frag, rowEntries } = buildRows(entries.slice(entries.length - shown), id);
+  const { frag, rows } = buildRows(entries.slice(entries.length - shown), id);
 
   // The top sentinel precedes the rows and is watched by the IntersectionObserver
   // to materialize the next older batch. It exists only when older entries remain.
@@ -86,12 +86,11 @@ export function renderFeed(id, data, { navigate } = {}) {
   if (shown < entries.length || needsArchive) observeTopSentinel($feed, state, sentinel);
   else sentinel.remove();
 
-  const tail = rowEntries.slice(-MAX_JITTER);
   // playJitter applies the reduced-motion policy itself.
   // Each row is laid out again from dataset.raw at the width it has when its
   // scramble ends, then announced like any other relayout so an active search
   // (command.js) re-marks it.
-  playJitter(tail, (row) => {
+  playJitter(rows.slice(-MAX_JITTER), (row) => {
     layoutRowOrFallback(row);
     announceRelayout($feed);
   });
@@ -137,7 +136,7 @@ function revealOlder($feed, state, sentinel) {
   const seamDay = shown > 0 ? dayOf(entries[entries.length - shown].date) : null;
   const seamHeader = $feed.querySelector('.feed-day');
 
-  const { frag, rowEntries } = buildRows(older, channelId);
+  const { frag, rows } = buildRows(older, channelId);
 
   keepFromBottom($feed, () => {
     $feed.insertBefore(frag, sentinel.nextSibling);
@@ -146,7 +145,7 @@ function revealOlder($feed, state, sentinel) {
     if (seamDay !== null && dayOf(older[older.length - 1].date) === seamDay) seamHeader?.remove();
     // populateRow leaves .msg empty and wrapping grows the rows, so they are laid
     // out in here: the anchoring would under-shoot if it measured them empty.
-    layoutMeasurableRows(rowEntries.map(({ row }) => row));
+    layoutMeasurableRows(rows);
   });
   announceRelayout($feed);
 

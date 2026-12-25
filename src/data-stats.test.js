@@ -91,9 +91,9 @@ describe('logStats totalCommits', () => {
   });
 });
 
-// ---- logStats.totalEntries -----------------------------------------------
+// ---- logStats.totalUpdates -----------------------------------------------
 
-describe('logStats totalEntries', () => {
+describe('logStats totalUpdates', () => {
   const rows = () => [
     entry('log', 'activity'),
     entry('log', 'activity'),
@@ -101,27 +101,16 @@ describe('logStats totalEntries', () => {
     entry('feature', 'explorer'),
   ];
 
-  it('is the row count for an uncompacted file', () => {
-    expect(logStats(dataWith(rows())).totalEntries).toBe(4);
-  });
-
-  it('is the non-log rows plus the all-history log total after a retention cut', () => {
-    // 2 non-log rows + (100 archived + 2 hot logs); same figure the #home card
-    // shows as its commit total, so the two cards cannot disagree.
-    const data = appData({ entries: rows(), stats: { archivedLogs: 100 }, archiveLoaded: false });
-    const { totalEntries, totalCommits } = logStats(data);
-    expect(totalCommits).toBe(102);
-    expect(totalEntries).toBe(104);
-  });
-
-  it('is the in-memory row count once the archive is merged', () => {
-    const data = appData({ entries: rows(), stats: { archivedLogs: 100 }, archiveLoaded: true });
-    expect(logStats(data).totalEntries).toBe(4);
-  });
-
-  it('adds the non-log rows to a snapshot totalCommits', () => {
-    const data = appData({ entries: rows(), stats: { totalCommits: 50 } });
-    expect(logStats(data).totalEntries).toBe(52);
+  // The compact archives only logs, so no archive state or stat changes it.
+  it.each([
+    ['an uncompacted file', {}, 2],
+    ['an unmerged archive', { stats: { archivedLogs: 100 } }, 102],
+    ['a merged archive', { stats: { archivedLogs: 100 }, archiveLoaded: true }, 2],
+    ['a snapshot-only compact', { stats: { totalCommits: 50 } }, 50],
+  ])('is the non-log rows, apart from the commits, with %s', (_state, init, commits) => {
+    const { totalUpdates, totalCommits } = logStats(appData({ entries: rows(), ...init }));
+    expect(totalUpdates).toBe(2);
+    expect(totalCommits).toBe(commits);
   });
 });
 
@@ -227,7 +216,7 @@ describe('logStats counts', () => {
     });
     const s = logStats(data);
     expect(s.counts).toEqual({ log: 41, feature: 1, daily: 2 });
-    expect(s.totalEntries).toBe(44);
+    expect(s.totalUpdates).toBe(3);
   });
 });
 

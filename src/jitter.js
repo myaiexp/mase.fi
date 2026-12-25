@@ -35,20 +35,20 @@ function scrambleMsg(msg, p, seen) {
   }
 }
 
-/** Play jitter on a list of { row } pairs from buildRows. Each row gets 2–3 scrambled frames before settling.
+/** Play jitter on feed rows from buildRows. Each row gets 2–3 scrambled frames before settling.
  *  The frames overwrite the text in .msg, and `settle(row)` rebuilds it when the row's
  *  animation ends. It is rebuilt rather than restored from a copy taken here: a
  *  copy would undo a resize relayout or a search highlight that reached the row
  *  mid-animation. */
 /**
- * @param {{ row: HTMLElement }[]} rowEntries
+ * @param {HTMLElement[]} rows
  * @param {(row: HTMLElement) => void} settle
  */
-export function playJitter(rowEntries, settle) {
+export function playJitter(rows, settle) {
   if (prefersReducedMotion()) return;
   /** @type {WeakMap<Text, { real: string, written: string }>} */
   const seen = new WeakMap();
-  rowEntries.forEach(({ row }, i) => {
+  rows.forEach((row, i) => {
     const msgEl = /** @type {HTMLElement} */ (row.querySelector('.msg'));
     const nickEl = /** @type {HTMLElement} */ (row.querySelector('.nick'));
     const originalNick = /** @type {string} */ (nickEl.textContent);

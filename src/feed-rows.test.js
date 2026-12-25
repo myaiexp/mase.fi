@@ -31,13 +31,11 @@ describe('buildRows', () => {
     expect($$('.nick', frag).map((n) => n.style.getPropertyValue('--nick-color'))).toEqual(['#fbbf24', '#e8a308']);
   });
 
-  it('tags each row with its category and raw text, and pairs it with its entry', () => {
-    const { frag, rowEntries } = buildRows([older, newer], 'home');
-    const rows = $$('.feed-row', frag);
+  it('tags each row with its category and raw text, and returns the rows in feed order', () => {
+    const { frag, rows } = buildRows([older, newer], 'home');
+    expect(rows).toEqual($$('.feed-row', frag));
     expect(rows.map((r) => r.className)).toEqual(['feed-row cat-daily', 'feed-row cat-feature']);
     expect(rows.map((r) => r.dataset.raw)).toEqual(['older text', 'newer text']);
-    expect(rowEntries.map(({ row }) => row)).toEqual(rows);
-    expect(rowEntries.map((p) => p.entry)).toEqual([older, newer]);
   });
 
   it('puts a labelled day header above the first row of each day only', () => {

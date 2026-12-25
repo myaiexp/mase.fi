@@ -39,7 +39,7 @@ function withPendingDemos(data, demoFields) {
  *  - entry.category → category
  *  - entry.project → projectRef (lowercased) → projectChannel / channel via buildRefToChannel
  *  - entry.text || entry.summary → text
- *  - project.heat is computed from last-30d entry count, normalized 0..1
+ *  - project.heat is computed from last-30d commits + feature entries, normalized 0..1
  *  - project.links is synthesized from the raw project.url (http(s) or same-origin only)
  *  - demos: channel slugs with a published demo (from /demos/manifest.json via fetchDemos),
  *    always present (possibly []), so no consumer guards against its absence.

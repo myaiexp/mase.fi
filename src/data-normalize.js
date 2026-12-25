@@ -25,12 +25,9 @@ export function isRawProject(p) {
  * @returns {string}
  */
 export function projectSlug(p) {
-  // A truthy non-string slug (1, true) must not win `||`: the typeof check
-  // would then return '' and buildRefToChannel would drop the project, so
-  // its entries miss the channel and fall through to the category route.
+  // slug is untyped JSON: a non-string one is ignored.
   const slug = typeof p.slug === 'string' ? p.slug : '';
-  const raw = slug || p.channel;
-  return typeof raw === 'string' ? raw.toLowerCase() : '';
+  return (slug || p.channel).toLowerCase();
 }
 
 /**
@@ -49,18 +46,17 @@ export function projectRefKey(project) {
  *  Each project's slug (projectSlug) is its primary key. When channel differs, it is a second key,
  *  unless some project's slug already owns that string — the slug owner wins
  *  and the alias is skipped rather than stealing the other channel.
- *  @param {Pick<RawProject, 'slug' | 'channel'>[] | null | undefined} projects
+ *  @param {Pick<RawProject, 'slug' | 'channel'>[]} projects
  *  @returns {Map<string, string>} */
 export function buildRefToChannel(projects) {
   /** @type {Map<string, string>} */
   const refToChannel = new Map();
-  const list = projects || [];
-  for (const p of list) {
+  for (const p of projects) {
     const slug = projectSlug(p);
     if (slug) refToChannel.set(slug, p.channel);
   }
-  for (const p of list) {
-    const channelKey = typeof p.channel === 'string' ? p.channel.toLowerCase() : '';
+  for (const p of projects) {
+    const channelKey = p.channel.toLowerCase();
     if (channelKey && !refToChannel.has(channelKey)) {
       refToChannel.set(channelKey, p.channel);
     }
@@ -69,8 +65,9 @@ export function buildRefToChannel(projects) {
 }
 
 /**
- * How many entries a row counts as in totals, heat and sparklines: a count row
- * stands for that many commits, every other row for one.
+ * How many commits a log row stands for in totals, heat and sparklines: its
+ * `count` on a count row, else 1. Any other row weighs 1 too, so heat can add
+ * feature rows to commits.
  * @param {Pick<Entry, 'count'>} e
  * @returns {number}
  */

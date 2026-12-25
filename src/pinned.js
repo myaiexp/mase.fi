@@ -139,8 +139,9 @@ function pinnedProject(p, data) {
   });
 }
 
-// The #activity stream art: one row per category, bars decorative, the box
-// widened to the widest count so the right border stays aligned.
+// The #activity stream art: one row per category (log in commits, the others in
+// rows), bars decorative, the box widened to the widest count so the right border
+// stays aligned.
 /** @param {Record<string, number>} counts */
 function streamArt(counts) {
   const rows = [['log', '▇▇▇▇▇▇▇▇▇'], ['feature', '▇▇▇'], ['daily', '▇▇▇▇▇']]
@@ -156,9 +157,9 @@ function streamArt(counts) {
 
 /** @param {AppData} data */
 function pinnedActivity(data) {
-  const { counts, totalEntries, buckets: recent, logRange } = logStats(data, 28);
+  const { counts, totalCommits, totalUpdates, buckets: recent, logRange } = logStats(data, 28);
   const range = logRange ? escapeHtml(logRange.from) + ' → ' + escapeHtml(logRange.to) : '—';
-  // Real recent commit rate: average log entries per ACTIVE day over the last 28
+  // Real recent commit rate: average commits per ACTIVE day over the last 28
   // days (idle days excluded so the figure reflects "when I push, ~N/day" rather
   // than a calendar average diluted to near-zero). Recomputed every render — no
   // stale hardcoded constant. '—' when there's been no recent activity.
@@ -172,7 +173,7 @@ function pinnedActivity(data) {
     art: streamArt(counts),
     tagline: 'every deploy logs its commits here: one line per commit for projects with a public repo, one line per day for the rest.',
     rows: [
-      ['total', totalEntries + ' entries', 'accent'],
+      ['total', totalCommits + ' commits \xb7 ' + totalUpdates + ' updates', 'accent'],
       ['range', range],
       ['source', 'deploy → updates.json'],
     ],
