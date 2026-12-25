@@ -163,6 +163,8 @@ class BaseModal extends HTMLElement {
   // first or last stop, also holds focus that sits on something Tab skips.
   /** @param {KeyboardEvent} e */
   #wrapTab(e) {
+    // A later modal takes focus back itself, unless this one has used the key first.
+    if (!isTopOfItsClass(this)) return;
     const active = deepActiveElement();
     const order = tabOrder(this);
     const at = order.findIndex(({ el }) => el === active);
@@ -186,7 +188,7 @@ class BaseModal extends HTMLElement {
    * @param {Element | null} active
    */
   #resumeTab(e, order, active) {
-    if (e.defaultPrevented || !isTopOfItsClass(this) || inOtherLayer(active, this)) return;
+    if (e.defaultPrevented || inOtherLayer(active, this)) return;
     const from = this.#resumeIndex(order);
     const target = (from !== -1 && nextStop(order, from, e.shiftKey)) || firstStop(order, e.shiftKey);
     if (!target) return;

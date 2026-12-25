@@ -164,6 +164,14 @@ describe('base-modal Tab with focus outside the dialog', () => {
     expect(focused()).toBe($('#b', outer));
   });
 
+  it.each([false, true])('takes focus back from the end stop of a modal behind it (shiftKey=%s)', (shiftKey) => {
+    const { modal: rear, closeBtn: rearClose } = openModal(FIELDS);
+    const { modal: front, closeBtn: frontClose } = openModal('<button id="c">c</button>');
+    (shiftKey ? rearClose : $('#b', rear)).focus();
+    expect(pressTab({ shiftKey })).toBe(true);
+    expect(focused()).toBe(shiftKey ? $('#c', front) : frontClose);
+  });
+
   it('goes on from the control that opened a nested modal, once that has closed', () => {
     const { modal } = openModal('<button id="a">a</button><base-modal>text</base-modal><button id="b">b</button>');
     const inner = /** @type {ModalEl} */ ($('base-modal', modal));
