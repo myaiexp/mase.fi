@@ -55,6 +55,6 @@ Apps requiring login support `?demo` query param (per-app, not centrally).
 
 - **build-lock:** package.json's `build` and `build:components` scripts already wrap vite in `build-lock`. Do **not** double-prefix (e.g. `build-lock pnpm run build`) — invoke as plain `pnpm run build`.
 - **Local / worktree:** `pnpm install` then `pnpm dev`. Without a gitignored `public/updates.json` fixture the shell renders empty with a load-failure notice; fixture shapes: `docs/development.md` § Local data
-- **Gates:** `pnpm typecheck` (also run by `deploy` on the landed tree), `pnpm lint`, `pnpm test`, and `pnpm test:coverage`, which fails below the floor in `vitest.config.js`.
+- **Gates:** `pnpm typecheck` (also run by `deploy` on the landed tree), `pnpm lint`, `pnpm test`, and `pnpm test:coverage`, which fails below the floors in `vitest.config.js`; a new `src/` module needs its own entry there.
 - **Types:** plain JS checked as strict TypeScript through JSDoc, tests included. No `@ts-ignore` / `@ts-expect-error`. Conventions: `docs/development.md` § Types
 - **Test helpers:** data fixtures live only in `src/data-test-helpers.js`, DOM lookups and stubs only in `src/dom-test-helpers.js`; a suite helper file never redefines one. Details: `docs/development.md` § Test helpers

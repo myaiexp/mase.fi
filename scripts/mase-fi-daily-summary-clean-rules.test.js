@@ -33,9 +33,11 @@ describe('clean_lines drops', () => {
     ['preamble: changes', 'Changes: parser rewrite'],
     ['preamble: note', 'Note: the parser was rewritten'],
     ['a character count', '42 characters'],
+    ['a character count with a remark', '42 characters, under the limit'],
     ['a trailing-colon lead-in', 'the highlights:'],
     ['a line count, spelled out', 'two lines, as asked'],
     ['a line count, in digits', '3 lines'],
+    ['a line count with a remark', "1 line — this is a single project's work"],
     ['commits as the subject', 'the commits show parser work'],
     ["today's log", "today's git log covers the parser"],
     ["today's commits", "today's commits cover the parser"],
@@ -89,6 +91,8 @@ describe('clean_lines keeps', () => {
     'release check: no committed secrets in the bundle',
     'no workarounds left in the audio bus',
     "today's workout opens from the home screen",
+    '12 characters rebalanced for the arena',
+    '40 lines of dead css removed',
   ])('%s', (line) => {
     expect(clean(`${line}\n`)).toBe(`${line}\n`);
   });

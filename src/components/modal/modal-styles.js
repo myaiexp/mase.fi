@@ -38,6 +38,12 @@ export const modalStyles = shadowStyles(`
     overflow: hidden;
   }
 
+  /* Focus only passes through an edge, so it takes no space and shows no ring. */
+  [data-focus-edge] {
+    position: absolute;
+    outline: none;
+  }
+
   [data-header] {
     padding: 12px 16px;
     border-bottom: 1px solid ${token.borderColor};
@@ -81,6 +87,7 @@ export const modalTemplate = document.createElement('template');
 modalTemplate.innerHTML = `
 <div data-backdrop>
   <div data-content role="dialog" aria-modal="true" aria-labelledby="title">
+    <span data-focus-edge="start" tabindex="0"></span>
     <div data-header>
       <slot name="header" id="title"></slot>
       <button data-close aria-label="Close">[x]</button>
@@ -91,6 +98,7 @@ modalTemplate.innerHTML = `
     <div data-footer>
       <slot name="footer"></slot>
     </div>
+    <span data-focus-edge="end" tabindex="0"></span>
   </div>
 </div>
 `;

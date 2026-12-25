@@ -14,9 +14,8 @@ export default defineConfig({
       // Fail-on-drop floor: `pnpm test:coverage` exits non-zero below these.
       // Set a few points under the measured totals so noise doesn't trip it but
       // a real regression does — raise it as coverage grows, never lower it to pass.
-      // The global floor alone lets one file rot while the aggregate holds, so the
-      // redirect/link-safety, markup-building, routing, data-adapter, page-reveal,
-      // feed-layout and published-component modules carry their own floors.
+      // The global floor alone lets one file rot while the aggregate holds, so every
+      // module carries its own; src/coverage-floors.test.js fails when one has none.
       // One key per file: a glob key is checked against its matches' aggregate (vitest
       // ignores perFile inside a glob entry), which would reopen the same hole. A floor
       // sees unexecuted code only: removing a test whose lines other tests still run
@@ -63,6 +62,16 @@ export default defineConfig({
         'src/font-load.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/feed-wiring.js': { lines: 98, functions: 100, statements: 98, branches: 90 },
         'src/scroll-anchor.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        // Effects, notices and the small state helpers around them.
+        'src/ascii.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/beam.js': { lines: 100, functions: 100, statements: 100, branches: 90 },
+        'src/empty-data.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/jitter.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/motion.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/sys-notice.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/tickers.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/transition.js': { lines: 100, functions: 100, statements: 100, branches: 85 },
+        'src/uptime.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         // The base-components library: other apps load it unversioned, so every
         // push reaches them with no redeploy on their side.
         'src/components/badge/badge.js': { lines: 99, functions: 100, statements: 99, branches: 98 },
@@ -91,6 +100,13 @@ export default defineConfig({
         'src/components/shared/overlay-utils.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/shared/upgrade-properties.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/shared/shadow-styles.js': { lines: 98, functions: 100, statements: 98, branches: 80 },
+        'src/components/shared/menu-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/shared/token-fallbacks.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/context-menu/context-menu-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/modal/modal-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/select/select-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/tabs/tabs-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/index.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
       },
     },
   },

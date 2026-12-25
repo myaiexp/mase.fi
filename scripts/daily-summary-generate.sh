@@ -21,14 +21,16 @@ clean_lines() {
         if (line == "") next
         low = tolower(line)
         if (low ~ /^(here (are|is)|these |output:|summary:|changes:|note:)/) next  # preamble
-        if (line ~ /^[0-9]+ characters/) next          # self-check meta
+        # self-check meta: a count that stands alone or before punctuation. One that
+        # goes on with a word is a change ("12 characters rebalanced").
+        if (low ~ /^[0-9]+ (characters|lines?)[[:space:]]*([^[:alnum:][:space:]]|$)/) next
         if (line ~ /:[[:space:]]*$/) next              # trailing-colon lead-in
         # drop narration about the commits, the day, or the model itself, which
         # Sonnet occasionally prepends (two-lines-one-per-project, commits-are-
         # all-from-one-day, let-me-write-the-changelog) — the real changelog
         # lines that follow it survive.
         # Word edges use gawk \< \> — NOT \b (gawk \b is the backspace char).
-        if (low ~ /^(one|two|three|four|five|six|seven|eight|nine|ten|[0-9]+) lines?\>/) next
+        if (low ~ /^(one|two|three|four|five|six|seven|eight|nine|ten) lines?\>/) next
         if (low ~ /\<(all |the )?commits (are|were|show|span|look|appear)\>/) next
         if (low ~ /^today.?s (git )?(logs?|commits|work)\>/) next
         if (low ~ /^let me\>/) next
