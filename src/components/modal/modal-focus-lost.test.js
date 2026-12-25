@@ -116,7 +116,7 @@ describe('base-modal Tab after focus dropped to <body>', () => {
     // A native showModal() over the dialog makes it inert, where focus() does nothing.
     const { modal, closeBtn } = openModal('text');
     closeBtn.focus = () => {};
-    expect(modal._getFocusableElements()).toEqual([closeBtn]);
+    expect(modal._tabStops()).toEqual([closeBtn]);
     expect(pressTab()).toBe(false);
   });
 });

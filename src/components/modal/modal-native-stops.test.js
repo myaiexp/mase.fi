@@ -25,7 +25,7 @@ function openModal(trailing) {
 /** Ids of the stops the page put in the dialog, after #before. @param {string} trailing */
 function stopsOf(trailing) {
   const { modal, closeBtn } = openModal(trailing);
-  const stops = modal._getFocusableElements();
+  const stops = modal._tabStops();
   expect(stops.slice(0, 2)).toEqual([closeBtn, $('#before', modal)]);
   return stops.slice(2).map((el) => el.id);
 }
@@ -133,6 +133,6 @@ describe('base-modal Tab stops', () => {
     // jsdom has no checkVisibility, so the test supplies the browser's answer.
     const { modal } = openModal(radio('a') + radio('b', 'checked'));
     $('#b', modal).checkVisibility = () => false;
-    expect(modal._getFocusableElements()).toContain($('#a', modal));
+    expect(modal._tabStops()).toContain($('#a', modal));
   });
 });

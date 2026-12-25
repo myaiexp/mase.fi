@@ -48,7 +48,7 @@ function isEditable(el) {
 // in a non-editable part of the editor, but it is not counted either: a stop the
 // browser skips lets focus out of the dialog, while a missing one is only passed over.
 /** @param {Element} el */
-function isFocusable(el) {
+function isTabStopKind(el) {
   if (el.matches('a[href]') && el.parentElement?.closest(EDITABLE)) return false;
   return el.matches(CONTROLS) || (el.matches(EDITABLE) && !isEditable(el.parentElement));
 }
@@ -69,7 +69,7 @@ function isStopOfItsGroup(el) {
 // Whether `el` itself is a Tab stop, given that its ancestors are rendered.
 /** @param {HTMLElement} el */
 function isStop(el) {
-  if (!isFocusable(el)) return false;
+  if (!isTabStopKind(el)) return false;
   // :disabled and not el.disabled, which is false for a control in a disabled fieldset.
   if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true') return false;
   if (hasNegativeTabindex(el)) return false;

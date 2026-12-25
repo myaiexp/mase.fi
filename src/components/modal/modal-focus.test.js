@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // <base-modal> focus handling: the initial focus on open() and the Tab trap's
-// focusable list (what counts as a Tab stop) and wrap boundaries.
+// stop list (what counts as a Tab stop) and wrap boundaries.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
-import { createModal, appendButton } from './modal-test-helpers.js';
-import { $shadow, press, shadow } from '../../dom-test-helpers.js';
+import { createModal, appendButton, focused, pressTab } from './modal-test-helpers.js';
+import { $, $shadow, press, shadow } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./modal.js');
@@ -16,7 +16,7 @@ afterEach(() => {
 describe('base-modal focus', () => {
   it('open() focuses the first light-DOM field, not the close button', async () => {
     // Initial focus must land on the first user-meaningful slotted control, not
-    // the shadow close button (which leads the focusable list for Tab-order).
+    // the shadow close button (which comes first in Tab order).
     const modal = createModal();
     const field = appendButton(modal, 'First field');
     appendButton(modal, 'Second field');
@@ -29,7 +29,7 @@ describe('base-modal focus', () => {
     expect(closeSpy).not.toHaveBeenCalled();
   });
 
-  it('open() falls back to the close button when no light-DOM focusable exists', async () => {
+  it('open() falls back to the close button when there is no light-DOM stop', async () => {
     const modal = createModal();
     const closeBtn = $shadow('[data-close]', modal);
     const closeSpy = vi.spyOn(closeBtn, 'focus');
@@ -47,10 +47,10 @@ describe('base-modal focus', () => {
     appendButton(modal, 'B2');
     modal.open();
 
-    const focusable = modal._getFocusableElements();
+    const stops = modal._tabStops();
     const closeBtn = $shadow('[data-close]', modal);
-    expect(focusable[0]).toBe(closeBtn); // close button leads the Tab order
-    const last = focusable[focusable.length - 1];
+    expect(stops[0]).toBe(closeBtn); // close button leads the Tab order
+    const last = stops[stops.length - 1];
 
     closeBtn.focus();
     expect(shadow(modal).activeElement).toBe(closeBtn);
@@ -60,19 +60,19 @@ describe('base-modal focus', () => {
     expect(lastFocusSpy).toHaveBeenCalled();
   });
 
-  it('focus trap excludes disabled focusables', () => {
+  it('focus trap excludes disabled controls', () => {
     const modal = createModal();
     const b1 = appendButton(modal, 'B1');
     const disabled = appendButton(modal, 'B2', { disabled: true });
     const b3 = appendButton(modal, 'B3');
 
-    const focusable = modal._getFocusableElements();
-    expect(focusable).toContain(b1);
-    expect(focusable).toContain(b3);
-    expect(focusable).not.toContain(disabled);
+    const stops = modal._tabStops();
+    expect(stops).toContain(b1);
+    expect(stops).toContain(b3);
+    expect(stops).not.toContain(disabled);
   });
 
-  it('focus trap excludes hidden focusables (#1789)', () => {
+  it('focus trap excludes hidden controls (#1789)', () => {
     // The trap must skip controls the user can't see: the hidden attribute,
     // display:none, and visibility:hidden all disqualify an element.
     const modal = createModal();
@@ -84,11 +84,11 @@ describe('base-modal focus', () => {
     const invisible = appendButton(modal, 'I');
     invisible.style.visibility = 'hidden';
 
-    const focusable = modal._getFocusableElements();
-    expect(focusable).toContain(visible);
-    expect(focusable).not.toContain(hidden);
-    expect(focusable).not.toContain(displayNone);
-    expect(focusable).not.toContain(invisible);
+    const stops = modal._tabStops();
+    expect(stops).toContain(visible);
+    expect(stops).not.toContain(hidden);
+    expect(stops).not.toContain(displayNone);
+    expect(stops).not.toContain(invisible);
   });
 
   it('focus trap excludes a disabled control that carries a tabindex (#1789)', () => {
@@ -98,9 +98,9 @@ describe('base-modal focus', () => {
     const sneaky = appendButton(modal, 'SNEAKY', { disabled: true });
     sneaky.setAttribute('tabindex', '0');
 
-    const focusable = modal._getFocusableElements();
-    expect(focusable).toContain(ok);
-    expect(focusable).not.toContain(sneaky);
+    const stops = modal._tabStops();
+    expect(stops).toContain(ok);
+    expect(stops).not.toContain(sneaky);
   });
 
   it('focus trap excludes controls with a negative tabindex', () => {
@@ -118,12 +118,12 @@ describe('base-modal focus', () => {
     zero.setAttribute('tabindex', '0');
     modal.append(input, div, zero);
 
-    const focusable = modal._getFocusableElements();
-    expect(focusable).toContain(ok);
-    expect(focusable).toContain(zero);
-    expect(focusable).not.toContain(skipped);
-    expect(focusable).not.toContain(input);
-    expect(focusable).not.toContain(div);
+    const stops = modal._tabStops();
+    expect(stops).toContain(ok);
+    expect(stops).toContain(zero);
+    expect(stops).not.toContain(skipped);
+    expect(stops).not.toContain(input);
+    expect(stops).not.toContain(div);
   });
 
   it('Tab from the last real stop wraps even when a tabindex=-1 control follows it', () => {
@@ -142,6 +142,20 @@ describe('base-modal focus', () => {
 
     expect(press(document, 'Tab').defaultPrevented).toBe(true);
     expect(wrapSpy).toHaveBeenCalled();
+  });
+
+  it.each([
+    { stop: 'last', shiftKey: false, html: '<button>B</button><textarea></textarea>' },
+    { stop: 'first', shiftKey: true, html: '<textarea slot="header"></textarea><button>B</button>' },
+  ])('keeps focus on the $stop stop when it used the key itself (shiftKey=$shiftKey)', ({ shiftKey, html }) => {
+    // An editor that indents on Tab and outdents on Shift+Tab.
+    const modal = createModal(html);
+    const editor = $('textarea', modal);
+    editor.addEventListener('keydown', (e) => e.preventDefault());
+    modal.open();
+    editor.focus();
+    pressTab({ shiftKey });
+    expect(focused()).toBe(editor);
   });
 
   it('open() skips a leading tabindex=-1 field for the initial focus', async () => {

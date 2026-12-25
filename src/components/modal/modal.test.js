@@ -102,15 +102,15 @@ describe('base-modal', () => {
     `);
     modal.open();
 
-    // Verify _getFocusableElements returns multiple elements (trap is meaningful)
-    const focusable = modal._getFocusableElements();
-    expect(focusable.length).toBeGreaterThan(1);
+    // Verify _tabStops returns multiple elements (trap is meaningful)
+    const stops = modal._tabStops();
+    expect(stops.length).toBeGreaterThan(1);
 
     // Spy on focus() for the first and last elements to verify wrapping behavior
-    const firstFocusSpy = vi.spyOn(focusable[0], 'focus');
-    const lastFocusSpy = vi.spyOn(focusable[focusable.length - 1], 'focus');
+    const firstFocusSpy = vi.spyOn(stops[0], 'focus');
+    const lastFocusSpy = vi.spyOn(stops[stops.length - 1], 'focus');
 
-    focusable[focusable.length - 1].focus();
+    stops[stops.length - 1].focus();
     expect(press(document, 'Tab').defaultPrevented).toBe(true);
     expect(firstFocusSpy).toHaveBeenCalledOnce();
 

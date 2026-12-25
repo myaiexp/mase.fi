@@ -157,7 +157,7 @@ describe('base-modal Shift+Tab from the first stop', () => {
 describe('base-modal edges', () => {
   it('are not among the dialog\'s stops', () => {
     const { modal, closeBtn } = openModal('text');
-    expect(modal._getFocusableElements()).toEqual([closeBtn]);
+    expect(modal._tabStops()).toEqual([closeBtn]);
   });
 
   it('send focus that leaves at the end to the first stop', () => {

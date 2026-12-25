@@ -69,8 +69,8 @@ describe('base-modal Tab trap with a <base-select>', () => {
     const select = $('base-select', modal);
     // jsdom does not expose ShadowRoot.delegatesFocus.
     Object.defineProperty(shadow(select), 'delegatesFocus', { value: true });
-    expect(modal._getFocusableElements()).not.toContain(select);
-    expect(modal._getFocusableElements()).toContain($shadow('button', select));
+    expect(modal._tabStops()).not.toContain(select);
+    expect(modal._tabStops()).toContain($shadow('button', select));
   });
 });
 
@@ -102,8 +102,8 @@ describe('base-modal Tab trap with hidden ancestors', () => {
 
   it('skips a control inside a hidden wrapper', () => {
     const { modal } = openModal('<button id="a">a</button><div hidden><p><button id="b">b</button></p></div>');
-    expect(modal._getFocusableElements()).toContain($('#a', modal));
-    expect(modal._getFocusableElements()).not.toContain($('#b', modal));
+    expect(modal._tabStops()).toContain($('#a', modal));
+    expect(modal._tabStops()).not.toContain($('#b', modal));
   });
 
   it('skips a control the browser reports as not visible', () => {
@@ -111,14 +111,14 @@ describe('base-modal Tab trap with hidden ancestors', () => {
     // jsdom has no checkVisibility, so the test supplies the browser's answer.
     const { modal } = openModal('<details><button>b</button></details>');
     const btn = $('button', modal);
-    expect(modal._getFocusableElements()).toContain(btn);
+    expect(modal._tabStops()).toContain(btn);
     btn.checkVisibility = () => false;
-    expect(modal._getFocusableElements()).not.toContain(btn);
+    expect(modal._tabStops()).not.toContain(btn);
   });
 
   it('skips light children that no slot renders', () => {
     const { modal } = openModal('<button slot="nope">b</button>');
-    expect(modal._getFocusableElements()).not.toContain($('button', modal));
+    expect(modal._tabStops()).not.toContain($('button', modal));
   });
 });
 
@@ -127,7 +127,7 @@ describe('base-modal Tab trap order', () => {
     const { modal, closeBtn } = openModal(
       '<button slot="footer" id="f">f</button><button id="b">b</button><button slot="header" id="h">h</button>',
     );
-    expect(modal._getFocusableElements()).toEqual([$('#h', modal), closeBtn, $('#b', modal), $('#f', modal)]);
+    expect(modal._tabStops()).toEqual([$('#h', modal), closeBtn, $('#b', modal), $('#f', modal)]);
   });
 
   it('Tab on an item of a trailing <base-dropdown> stays in the dialog', () => {
@@ -152,8 +152,8 @@ describe('base-modal Tab trap order', () => {
       root.append(slot);
       return btn;
     });
-    expect(modal._getFocusableElements()).toContain(empty);
-    expect(modal._getFocusableElements()).not.toContain(filled);
+    expect(modal._tabStops()).toContain(empty);
+    expect(modal._tabStops()).not.toContain(filled);
   });
 
   it('leaves Tab in a nested open modal to that modal', () => {

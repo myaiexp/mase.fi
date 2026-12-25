@@ -15,8 +15,8 @@ class BaseModal extends HTMLElement {
 
   // Member convention (library-wide — see docs/base-components.md): `#member` is
   // hard-private internal state; `_member` is deliberately reachable by a friend
-  // module or test. `_getFocusableElements` is read directly by the modal test
-  // suites, so it stays `_`. Everything else is #private.
+  // module or test. `_tabStops` is read directly by the modal test suites, so it
+  // stays `_`. Everything else is #private.
   #open = false;
   #pressedBackdrop = false;
   /** @type {((e: KeyboardEvent) => void) | null} */
@@ -105,7 +105,7 @@ class BaseModal extends HTMLElement {
       if (!this.#open) return;
       // A menu whose item opened the dialog has closed since and focused its trigger.
       this.#noteOpener();
-      const stops = this._getFocusableElements();
+      const stops = this._tabStops();
       const target = stops.find((el) => el.getRootNode() !== this.shadowRoot) ?? stops[0];
       target?.focus();
     });
@@ -151,17 +151,13 @@ class BaseModal extends HTMLElement {
 
   /** @param {KeyboardEvent} e */
   #handleKeyDown(e) {
-    if (!this.#open) return;
-
     // Already cancelled means something inside the dialog used the key: an open
-    // menu, or a widget of the host page. This listener is in the bubble phase so
-    // that such a widget gets its turn first.
-    if (!e.defaultPrevented && claimEscape(e, this)) {
-      this.close();
-      return;
-    }
+    // menu, or a widget of the host page, such as an editor that indents on Tab.
+    // This listener is in the bubble phase so that such a widget gets its turn first.
+    if (!this.#open || e.defaultPrevented) return;
 
-    if (e.key === 'Tab') this.#wrapTab(e);
+    if (claimEscape(e, this)) this.close();
+    else if (e.key === 'Tab') this.#wrapTab(e);
   }
 
   // Wrap when nothing the browser could stop on is left in the direction of travel;
@@ -206,7 +202,7 @@ class BaseModal extends HTMLElement {
    * @param {Element | null} active
    */
   #resumeTab(e, order, active) {
-    if (e.defaultPrevented || inOtherLayer(active, this)) return;
+    if (inOtherLayer(active, this)) return;
     this.#moveOn(e, order, this.#resumeIndex(order));
   }
 
@@ -237,7 +233,7 @@ class BaseModal extends HTMLElement {
   }
 
   /** @returns {HTMLElement[]} the dialog's Tab stops, in Tab order */
-  _getFocusableElements() {
+  _tabStops() {
     return tabOrder(this).filter(({ stop }) => stop).map(({ el }) => el);
   }
 

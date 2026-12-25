@@ -6,7 +6,7 @@ import { press } from '../../dom-test-helpers.js';
  *   readonly isOpen: boolean,
  *   open: () => void,
  *   close: () => void,
- *   _getFocusableElements: () => HTMLElement[],
+ *   _tabStops: () => HTMLElement[],
  * }} ModalEl
  */
 
