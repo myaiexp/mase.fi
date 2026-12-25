@@ -41,6 +41,14 @@ describe('renderPinned — activity', () => {
     expect(html).toContain('2026-01-01 → 2026-03-15'); // first → last log entry
   });
 
+  // deploy and helm's VPS-copy timer write the log rows; no git hook does.
+  it('names deploys, not git hooks, as the source of the feed', () => {
+    renderPinned('activity', appData({ entries: [entry('log', 'activity', { date: '2026-01-01T08:00' })] }));
+    const text = pinnedEl().textContent;
+    expect(text).toContain('deploy → updates.json');
+    expect(text).not.toMatch(/post-receive|hook/);
+  });
+
   it('uses precomputed stats for total and range when the hot file is a window', () => {
     // After compact, data.entries is the recent slice; the card must still
     // show all-history figures from stats (finding #8804).
