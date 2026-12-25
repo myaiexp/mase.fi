@@ -20,6 +20,9 @@ const WINDOW_SIZE = 200;
 // One sentence per failure, so a stranger can tell it from an empty day.
 const HOT_FAILED = "couldn't load the log (/updates.json failed), so this pane is empty because of that, not a quiet day. reload to retry.";
 const ARCHIVE_FAILED = "older history didn't load (/updates-archive.json failed); the log goes back further than this. reopen #activity to retry.";
+const ARCHIVE_LOADING = 'loading older history…';
+// Long enough that a fast load adds and removes no line.
+const LOADING_NOTICE_MS = 400;
 
 // Per-feed windowing state: the full ascending entry list for the current
 // channel, how many newest rows are materialized (always the last `shown` of
@@ -175,7 +178,9 @@ function loadArchiveOrRetireSentinel($feed, state, sentinel) {
   // fetch was still in flight. loadArchive never rejects: a failure leaves
   // data.archiveLoaded false and the entry list unchanged, so the sentinel
   // drops here — never a fetch per intersection. A later render may retry.
+  const stopWaiting = noticeWhileWaiting($feed, state);
   loadArchive(data).then(() => {
+    stopWaiting();
     if (windowState.get($feed) !== state) return;
     state.loadingArchive = false;
     state.archiveSettled = true;
@@ -198,14 +203,36 @@ function loadArchiveOrRetireSentinel($feed, state, sentinel) {
   });
 }
 
+// Say that the archive is on its way if it takes a moment, until the returned function
+// is called. Another render replaces the feed's content, this notice with it.
+/**
+ * @param {HTMLElement} $feed
+ * @param {WindowState} state
+ * @returns {() => void}
+ */
+function noticeWhileWaiting($feed, state) {
+  /** @type {HTMLElement | undefined} */
+  let notice;
+  const timer = setTimeout(() => {
+    if (windowState.get($feed) === state) notice = prependNotice($feed, ARCHIVE_LOADING, 'sys-notice');
+  }, LOADING_NOTICE_MS);
+  return () => {
+    clearTimeout(timer);
+    if (notice?.isConnected) keepFromBottom($feed, () => notice?.remove());
+  };
+}
+
 // A notice above the oldest row — where the history stops — with the scroll
 // anchored so the rows in view do not move down under the reader.
 /**
  * @param {HTMLElement} $feed
  * @param {string} text
+ * @param {string} [className]
  */
-function prependNotice($feed, text) {
-  keepFromBottom($feed, () => $feed.prepend(noticeLine(text, 'load-notice')));
+function prependNotice($feed, text, className = 'load-notice') {
+  const notice = noticeLine(text, className);
+  keepFromBottom($feed, () => $feed.prepend(notice));
+  return notice;
 }
 
 // Whether the newest `shown` rows of two ascending lists are the same objects.
