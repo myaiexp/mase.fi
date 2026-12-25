@@ -5,7 +5,7 @@
 // failure paths: feed-archive-failure.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { entry, stubFetch } from './data-test-helpers.js';
-import { mountIds, nextTask, stubReducedMotion } from './dom-test-helpers.js';
+import { mountIds, nextTask } from './dom-test-helpers.js';
 import { installFeedDom, removeFeedStubs, archiveData, lastIo, rows, sentinel, dayHeaders, distinctDays } from './feed-test-helpers.js';
 
 /** @import { AppData } from './types.js' */
@@ -22,7 +22,7 @@ beforeEach(async () => {
 afterEach(removeFeedStubs);
 
 /** @param {AppData} data */
-const render = (data) => renderFeed('activity', data, { immediate: true, navigate: () => {} });
+const render = (data) => renderFeed('activity', data, { navigate: () => {} });
 
 // A fetch that stays in flight until the test settles it.
 function holdFetch() {
@@ -74,7 +74,6 @@ describe('renderFeed archive lazy-load', () => {
   // land later, on the feed, which must not import the router — channels hears
   // feed:archive and recomputes the count. Finding #12603.
   it('updates the topic count when archived rows appear', async () => {
-    stubReducedMotion(true);
     stubFetch({ entries: [{ category: 'log', project: 'helm', date: '2026-01-01T10:00', text: 'archived-old' }] });
     mountIds(['pane', 'topic-hash', 'topic-text', 'topic-meta', 'hero-line', 'pinned']);
     const data = archiveData(250);
@@ -143,7 +142,7 @@ describe('renderFeed archive lazy-load', () => {
     render(data);
     lastIo().fire();
     expect(held.fetchMock).toHaveBeenCalledOnce();
-    renderFeed('home', data, { immediate: true, navigate: () => {} });
+    renderFeed('home', data, { navigate: () => {} });
     held[settle]();
     await vi.waitFor(() => expect(data[settledFlag]).toBe(true));
     await nextTask(); // let the feed's own .then run

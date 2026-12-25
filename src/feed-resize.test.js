@@ -76,7 +76,7 @@ afterEach(() => {
 // Renders at the current rowWidth and returns a counter of later relayout events;
 // the render's own layoutAllRows + event are cleared so only resize effects count.
 function renderAndWatch() {
-  renderFeed('activity', makeData(20), { immediate: true, navigate: () => {} });
+  renderFeed('activity', makeData(20), { navigate: () => {} });
   layoutAllRows.mockClear();
   const events = vi.fn();
   feed.addEventListener('feed:relayout', events);
@@ -85,8 +85,8 @@ function renderAndWatch() {
 
 describe('renderFeed resize relayout', () => {
   it('observes the feed element once, across re-renders', () => {
-    renderFeed('activity', makeData(20), { immediate: true, navigate: () => {} });
-    renderFeed('activity', makeData(20), { immediate: true, navigate: () => {} });
+    renderFeed('activity', makeData(20), { navigate: () => {} });
+    renderFeed('activity', makeData(20), { navigate: () => {} });
     expect(observers).toHaveLength(1);
     expect(observers[0]?.targets).toEqual([feed]);
   });
@@ -189,7 +189,7 @@ describe('renderFeed resize scroll position', () => {
     let clientHeight = 700;
     Object.defineProperty(feed, 'clientHeight', { get: () => clientHeight });
     Object.defineProperty(feed, 'scrollHeight', { value: 5000 });
-    renderFeed('activity', makeData(0), { immediate: true, navigate: () => {} });
+    renderFeed('activity', makeData(0), { navigate: () => {} });
     clientHeight = 300;
     feed.scrollTop = 4300;
     resizeTo(300);

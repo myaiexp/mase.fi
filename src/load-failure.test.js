@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appData, stubFetch } from './data-test-helpers.js';
-import { mountIds, stubReducedMotion } from './dom-test-helpers.js';
+import { mountIds } from './dom-test-helpers.js';
 import { archiveData, ioInstances, installFeedDom, later, removeFeedStubs, rows } from './feed-test-helpers.js';
 
 /** @import { AppData } from './types.js' */
@@ -24,7 +24,6 @@ let renderPinned;
 beforeEach(async () => {
   vi.resetModules();
   installFeedDom();
-  stubReducedMotion(true);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   ({ renderFeed } = await import('./feed.js'));
   ({ fetchData, loadArchive } = await import('./data.js'));
@@ -35,7 +34,7 @@ afterEach(removeFeedStubs);
 
 const notices = () => [...document.querySelectorAll('#feed .load-notice')].map(el => el.textContent);
 /** @param {string} id @param {AppData} data */
-const render = (id, data) => renderFeed(id, data, { immediate: true, navigate: () => {} });
+const render = (id, data) => renderFeed(id, data, { navigate: () => {} });
 
 describe('hot file still loading', () => {
   const loading = () => document.querySelectorAll('#feed .sys-notice');

@@ -46,9 +46,9 @@ const windowState = new WeakMap();
  * Render the feed for the given channel. Replaces #feed content.
  * @param {string} id
  * @param {AppData} data
- * @param {{ immediate?: boolean, navigate?: (id: string) => void }} [opts]
+ * @param {{ navigate?: (id: string) => void }} [opts]
  */
-export function renderFeed(id, data, { immediate = false, navigate } = {}) {
+export function renderFeed(id, data, { navigate } = {}) {
   clearJitter();
   const entries = entriesFor(id, data);
   const $feed = /** @type {HTMLElement} */ (document.getElementById('feed'));
@@ -86,9 +86,8 @@ export function renderFeed(id, data, { immediate = false, navigate } = {}) {
   if (shown < entries.length || needsArchive) observeTopSentinel($feed, state, sentinel);
   else sentinel.remove();
 
-  // playJitter applies the reduced-motion policy itself.
-  if (immediate) return;
   const tail = rowEntries.slice(-MAX_JITTER);
+  // playJitter applies the reduced-motion policy itself.
   // Each row is laid out again from dataset.raw at the width it has when its
   // scramble ends, then announced like any other relayout so an active search
   // (command.js) re-marks it.

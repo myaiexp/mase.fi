@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// renderFeed switch-time jitter: only the newest rows scramble, a search typed
-// mid-jitter survives settling, and reduced-motion or an immediate render skips it.
+// renderFeed arrival jitter: only the newest rows scramble, a search typed
+// mid-jitter survives settling, and reduced motion skips it.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installFeedDom, removeFeedStubs, makeData, rows } from './feed-test-helpers.js';
 import { stubReducedMotion } from './dom-test-helpers.js';
@@ -16,10 +16,10 @@ beforeEach(async () => {
 
 afterEach(removeFeedStubs);
 
-// A channel switch (immediate: false) animates only the newest MAX_JITTER rows.
+// Every render, the first or a channel switch, animates only the newest MAX_JITTER rows.
 // playJitter owns the reduced-motion check, so this runs the real jitter.js and
 // reads the `.jitter` class it tags each animating row with.
-describe('renderFeed switch-time jitter', () => {
+describe('renderFeed arrival jitter', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
     vi.clearAllTimers();
@@ -66,12 +66,6 @@ describe('renderFeed switch-time jitter', () => {
     stubReducedMotion(true);
     renderFeed('activity', makeData(30), { navigate: () => {} });
     expect(rows().length).toBe(30);
-    expect(jittering()).toEqual([]);
-  });
-
-  it('jitters nothing on an immediate render', () => {
-    stubReducedMotion(false);
-    renderFeed('activity', makeData(30), { immediate: true, navigate: () => {} });
     expect(jittering()).toEqual([]);
   });
 });

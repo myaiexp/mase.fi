@@ -58,9 +58,9 @@ describe('overlay-utils', () => {
     expect(types).toEqual(['pointerdown', 'click', 'keydown']);
   });
 
-  // --- onClickOutside predicate drives close() ---
+  // --- isOutside decides whether a click closes ---
 
-  it('calls component.close() on document click when onClickOutside returns true', async () => {
+  it('calls component.close() on document click when isOutside returns true', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => true);
     await nextTask();
@@ -69,7 +69,7 @@ describe('overlay-utils', () => {
     expect(c.close).toHaveBeenCalledTimes(1);
   });
 
-  it('does NOT call component.close() on document click when onClickOutside returns false', async () => {
+  it('does NOT call component.close() on document click when isOutside returns false', async () => {
     const c = track(makeComponent());
     addOverlayListeners(c, () => false);
     await nextTask();
@@ -96,7 +96,7 @@ describe('overlay-utils', () => {
     expect(c.close).toHaveBeenCalledTimes(1);
   });
 
-  it('passes the click event to the onClickOutside predicate', async () => {
+  it('asks isOutside about the click event', async () => {
     const c = track(makeComponent());
     const predicate = vi.fn(/** @type {(e: Event) => boolean} */ (() => false));
     addOverlayListeners(c, predicate);

@@ -129,7 +129,7 @@ describe('navigate', () => {
     capture(data);
     channels.navigate('explorer'); // prevId === null → direct render branch
     expect(transition.playSwitchTransition).not.toHaveBeenCalled();
-    expectRendered('explorer', data, { immediate: false, navigate: channels.navigate });
+    expectRendered('explorer', data, { navigate: channels.navigate });
   });
 
   it('a subsequent switch renders the new channel through playSwitchTransition', () => {

@@ -35,7 +35,7 @@ beforeEach(async () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
     .mockImplementation(() => /** @type {DOMRect} */ ({ width: 200 })); // the only field the code reads
   const { renderFeed } = await import('./feed.js');
-  renderFeed('activity', data, { immediate: true, navigate: () => {} });
+  renderFeed('activity', data, { navigate: () => {} });
 });
 
 afterEach(() => {

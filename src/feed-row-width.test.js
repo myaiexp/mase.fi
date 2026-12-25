@@ -82,14 +82,14 @@ describe('feed rows wrap to their own .msg width', () => {
     ['a longer nick after a shorter one', [SHORT, LONG]],
     ['a shorter nick after a longer one', [LONG, SHORT]],
   ])('on render: %s', (_label, nicks) => {
-    renderFeed('home', homeData(nicks), { immediate: true });
+    renderFeed('home', homeData(nicks));
     expect(wrapped(msgWidthFor(SHORT))).not.toEqual(wrapped(msgWidthFor(LONG)));
     expectOwnWidths(rows(), nicks);
   });
 
   it('in an older batch revealed on scroll-up', () => {
     const nicks = Array.from({ length: 210 }, (_, i) => (i % 2 ? SHORT : LONG));
-    renderFeed('home', homeData(nicks), { immediate: true });
+    renderFeed('home', homeData(nicks));
     lastIo().fire();
     expect(rows()).toHaveLength(210);
     expectOwnWidths(rows(), nicks);
@@ -115,7 +115,7 @@ describe('feed rows wrap to their own .msg width', () => {
 
   it('after a resize', () => {
     const nicks = [SHORT, LONG];
-    renderFeed('home', homeData(nicks), { immediate: true });
+    renderFeed('home', homeData(nicks));
     feedWidth = 320;
     fireResize?.();
     expectOwnWidths(rows(), nicks);
@@ -124,9 +124,9 @@ describe('feed rows wrap to their own .msg width', () => {
   // The feed grew by exactly what the new first row's longer nick takes, so that
   // row's .msg is as wide as the previous channel's first .msg was.
   it('after a resize that leaves the first .msg as wide as the last channel\'s', () => {
-    renderFeed('home', homeData([SHORT]), { immediate: true });
+    renderFeed('home', homeData([SHORT]));
     const nicks = [LONG, SHORT];
-    renderFeed('home', homeData(nicks), { immediate: true });
+    renderFeed('home', homeData(nicks));
     feedWidth += CHAR * (LONG.length - SHORT.length);
     fireResize?.();
     expectOwnWidths(rows(), nicks);

@@ -2,7 +2,7 @@
 import { vi } from 'vitest';
 import { dayOf } from './dates.js';
 import { appData, entry, project } from './data-test-helpers.js';
-import { mountIds } from './dom-test-helpers.js';
+import { mountIds, stubReducedMotion } from './dom-test-helpers.js';
 
 /** @import { AppData, Entry } from './types.js' */
 
@@ -88,16 +88,21 @@ export const dayHeaders = () => [...document.querySelectorAll('#feed .feed-day')
 /** @returns {HTMLElement | null} */
 export const sentinel = () => document.querySelector('#feed .feed-top-sentinel');
 
-/** Install the observer stubs and a fresh #feed element; returns the element. */
+/**
+ * Install the observer stubs and a fresh #feed element; returns the element. Motion is
+ * reduced, so rows render without the arrival jitter: a suite that tests the jitter calls
+ * stubReducedMotion(false) afterwards.
+ */
 export function installFeedDom() {
   ioInstances.length = 0;
   globalThis.IntersectionObserver = /** @type {typeof IntersectionObserver} */ (/** @type {unknown} */ (FakeIntersectionObserver));
   globalThis.ResizeObserver = /** @type {typeof ResizeObserver} */ (/** @type {unknown} */ (NoopResizeObserver));
+  stubReducedMotion(true);
   document.body.replaceChildren();
   return mountIds(['feed'])[0];
 }
 
-/** Undo installFeedDom plus any stubbed globals (fetch) and spies (console). */
+/** Undo installFeedDom plus any stubbed globals (matchMedia, fetch) and spies (console). */
 export function removeFeedStubs() {
   Reflect.deleteProperty(globalThis, 'IntersectionObserver');
   Reflect.deleteProperty(globalThis, 'ResizeObserver');

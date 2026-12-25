@@ -3,17 +3,15 @@
 import { claimEscape, pushOverlay, removeOverlay } from './overlay-stack.js';
 
 // Attaches the document-level listeners that an open overlay needs:
-//   - a `click` listener that calls `component.close()` when `onClickOutside(e)` is truthy
-//     and the press behind the click was outside too, which a `pointerdown` listener records
+//   - a `click` listener that calls `component.close()` when `isOutside(e)` is true for
+//     the click and for the press behind it, which a `pointerdown` listener records
 //   - a `keydown` listener that calls `component.close()` on Escape, when the
 //     component is the overlay opened last (overlay-stack.js)
 //   - any `extraListeners` the caller passes (e.g. scroll/blur on window)
 //
-// `onClickOutside(event) => boolean` is a predicate the caller supplies: return
-// true when the event is outside the overlay. It is asked about each pointerdown as
-// well as each click. It is supplied (not baked in) because "outside" is measured from a different node: dropdown and select count
-// their trigger as inside, the context menu only its menu. All three use
-// `clickedOutside` below.
+// The caller supplies `isOutside` because each overlay measures from a different node:
+// dropdown and select count their trigger as inside, the context menu only its menu.
+// All three use `clickedOutside` below.
 //
 // `extraListeners` is an array of { target, type, handler, options } descriptors.
 //
@@ -35,7 +33,7 @@ function slot(component) {
 }
 
 /**
- * True when the click did not pass through `node`. Reads the composed path, not
+ * True when the click or press did not pass through `node`. Reads the composed path, not
  * `node.contains(e.target)`: on document, `e.target` is retargeted to the outermost
  * shadow host, so an overlay used inside another component's shadow root would take
  * its own trigger click for an outside one.
@@ -49,22 +47,22 @@ export function clickedOutside(e, node) {
 
 /**
  * @param {{ close: () => void }} component
- * @param {(e: Event) => boolean} onClickOutside
+ * @param {(e: Event) => boolean} isOutside
  * @param {OverlayListener[]} [extraListeners]
  */
-export function addOverlayListeners(component, onClickOutside, extraListeners = []) {
+export function addOverlayListeners(component, isOutside, extraListeners = []) {
   removeOverlayListeners(component);
   // A drag's click goes to the nearest common ancestor of press and release, so one
   // that selects text in the overlay and ends outside looks like an outside click.
   // False until a press is seen: the one that opened the overlay came before this.
   let pressedInside = false;
   /** @type {EventListener} */
-  const onDocPointerDown = (e) => { pressedInside = !onClickOutside(e); };
+  const onDocPointerDown = (e) => { pressedInside = !isOutside(e); };
   /** @type {EventListener} */
   const onDocClick = (e) => {
     // `detail` is 0 for a click made by a key or a script, which has no press of its own.
     const dragged = pressedInside && /** @type {MouseEvent} */ (e).detail > 0;
-    if (!dragged && onClickOutside(e)) component.close();
+    if (!dragged && isOutside(e)) component.close();
   };
   /** @type {EventListener} */
   const onDocKeydown = (e) => {

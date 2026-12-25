@@ -72,17 +72,13 @@ export function navigate(id, { fromHash = false } = {}) {
 
   // navigate is injected into renderFeed (rather than imported by feed.js) so
   // the feed's chip-click navigation doesn't create a feed → channels back-edge.
-  if (prevId == null) {
+  const render = () => {
     renderHeroLine(id, appData);
     renderPinned(id, appData);
-    renderFeed(id, appData, { immediate: false, navigate });
-  } else {
-    playSwitchTransition(() => {
-      renderHeroLine(id, appData);
-      renderPinned(id, appData);
-      renderFeed(id, appData, { navigate });
-    });
-  }
+    renderFeed(id, appData, { navigate });
+  };
+  if (prevId == null) render();
+  else playSwitchTransition(render);
 }
 
 function parseHash() {

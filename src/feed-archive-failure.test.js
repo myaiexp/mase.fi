@@ -19,7 +19,7 @@ beforeEach(async () => {
 afterEach(removeFeedStubs);
 
 /** @param {AppData} data */
-const render = (data) => renderFeed('activity', data, { immediate: true, navigate: () => {} });
+const render = (data) => renderFeed('activity', data, { navigate: () => {} });
 
 // The failure path: loadArchive resolves with archiveLoaded still false. The
 // render must drop the sentinel rather than re-fetch on every intersection.
