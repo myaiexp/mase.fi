@@ -163,6 +163,18 @@ describe('start() — the matching ladder', () => {
     expect(hrefWrites).toEqual([]);
   });
 
+  // The host is mase.fi, so buildRoutes keeps the row; its path alone is a scheme-relative url.
+  it('a mase.fi url whose path is //host links home and never redirects', async () => {
+    loc.pathname = '/evil.com';
+    serve({ projects: [project('evil', 'https://mase.fi//evil.com/x')] });
+    await start();
+    expect($('.bu', bigLink()).textContent).toBe('/evil.com');
+    expect(bigLink().getAttribute('href')).toBe('/');
+    runOut();
+    expect(replace).not.toHaveBeenCalled();
+    expect(hrefWrites).toEqual([]);
+  });
+
   it('close candidates render a pick-list and never auto-redirect', async () => {
     loc.pathname = '/game';
     serve({ projects: [GAMES, project('gems', 'https://mase.fi/gems')] });

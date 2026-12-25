@@ -188,8 +188,8 @@ describe('playSwitchTransition — rapid re-switch cancels the previous run\'s t
   });
 });
 
-describe('playSwitchTransition — animationend + safety timer do not double-fire', () => {
-  it('calls onMid exactly once even when the safety window also elapses', () => {
+describe('playSwitchTransition — animationend cancels the safety timer', () => {
+  it('leaves no timer pending and onMid called exactly once', () => {
     stubReducedMotion(false);
     const overlay = mountOverlay();
     const onMid = vi.fn();
@@ -197,14 +197,13 @@ describe('playSwitchTransition — animationend + safety timer do not double-fir
     playSwitchTransition(onMid);
     vi.advanceTimersByTime(MID_SWEEP_MS);
 
-    // animationend runs done(), which cancels the pending safety timer.
+    // The mid-sweep timer has fired, so only the safety timer is pending.
+    expect(vi.getTimerCount()).toBe(1);
     const scan = /** @type {HTMLElement} */ (overlay.querySelector('.scan'));
     scan.dispatchEvent(new Event('animationend'));
 
-    // Advance well past the safety window: the cancelled timer must not re-run,
-    // so onMid (which the cleanup path never calls anyway) stays at one.
-    vi.advanceTimersByTime(SAFETY_MS);
-
+    // Checked by count: a second done() on an empty overlay would change nothing visible.
+    expect(vi.getTimerCount()).toBe(0);
     expect(onMid).toHaveBeenCalledTimes(1);
     expect(overlay.children.length).toBe(0);
   });

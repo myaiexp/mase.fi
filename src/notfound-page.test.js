@@ -215,6 +215,22 @@ describe('startCountdown', () => {
     expect(byId('countbox').hidden).toBe(true);
   });
 
+  it('reduced-motion: #gobtn still goes to the suggestion', () => {
+    stubReducedMotion(true);
+    startCountdown(PLAN, null);
+    byId('gobtn').click();
+    expect(replace).toHaveBeenCalledOnce();
+    expect(replace).toHaveBeenCalledWith('/explorer');
+  });
+
+  it('the cancelled note links home when the target is unsafe', () => {
+    vi.useFakeTimers();
+    startCountdown({ target: '//evil.com/x', targetLabel: '/evil.com' }, null);
+    press(document, 'Escape');
+    const hrefs = [...byId('cancelnote').querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/', '/']);
+  });
+
   it('refuses to replace() an off-origin target when the timer expires', () => {
     vi.useFakeTimers();
     startCountdown({ target: 'javascript:alert(1)', targetLabel: 'x' }, null);

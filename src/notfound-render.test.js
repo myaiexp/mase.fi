@@ -44,6 +44,13 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     expect(hrefWrites).toEqual([]);
   });
 
+  it('a candidate with an unsafe target links home, by click and by number key', () => {
+    renderFuzzy('/evil', [candidate('//evil.com', 'evil', 1)]);
+    expect($('#sugg .cand').getAttribute('href')).toBe('/');
+    press(document, '1');
+    expect(hrefWrites).toEqual(['/']);
+  });
+
   it('Enter on the none-state goes home', () => {
     renderNone(3);
     press(document, 'Enter');

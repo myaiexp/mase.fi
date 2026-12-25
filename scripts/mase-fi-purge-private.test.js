@@ -2,7 +2,7 @@
 // files, nothing is written when the private list is unusable, a backup exists
 // only after a real removal, and old backups expire on every run.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, lockDir, lockFile } from './test-helpers.js';
 
@@ -118,8 +118,10 @@ describe('mase-fi-purge-private', () => {
     expect(existsSync(backup)).toBe(false);
   });
 
-  it('backs up both files mode 0600 and keeps the newest 20 pre-purge copies', () => {
+  it('backs up both files unfiltered, mode 0600, and keeps the newest 20 pre-purge copies', () => {
     seedFull();
+    const hotBefore = readFileSync(file, 'utf8');
+    const archBefore = readFileSync(archive, 'utf8');
     mkdirSync(backup);
     for (let i = 0; i < 21; i++) {
       const stamp = `20200101T${String(i).padStart(6, '0')}Z`;
@@ -132,11 +134,15 @@ describe('mase-fi-purge-private', () => {
     expect(hotCopies.some((n) => n.includes('20200101T000000Z'))).toBe(false);
     expect(hotCopies.some((n) => n.includes('20200101T000001Z'))).toBe(false);
     expect(hotCopies.some((n) => n.includes('20200101T000002Z'))).toBe(true);
-    expect(statSync(join(backup, /** @type {string} */ (hotCopies.at(-1)))).mode & 0o777).toBe(0o600);
+    const newestHot = join(backup, /** @type {string} */ (hotCopies.at(-1)));
+    expect(statSync(newestHot).mode & 0o777).toBe(0o600);
+    expect(readFileSync(newestHot, 'utf8')).toBe(hotBefore);
     expect(statSync(backup).mode & 0o777).toBe(0o700);
     const archCopies = readdirSync(backup).filter((n) => n.startsWith('updates-archive.json.pre-purge.'));
     expect(archCopies).toHaveLength(1);
-    expect(statSync(join(backup, archCopies[0])).mode & 0o777).toBe(0o600);
+    const archCopy = join(backup, archCopies[0]);
+    expect(statSync(archCopy).mode & 0o777).toBe(0o600);
+    expect(readFileSync(archCopy, 'utf8')).toBe(archBefore);
   });
 
   describe('pre-purge copy expiry', () => {
