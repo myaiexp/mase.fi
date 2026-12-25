@@ -99,6 +99,38 @@ describe('applySearch on laid-out feed rows', () => {
     expect(shape(body)).toEqual(['fixed the ', '[helm]', ' tabs']);
   });
 
+  it.each([
+    ['helm', ['#', '[helm]']],
+    ['#helm', ['[#helm]']],
+  ])('%j matches a row by its project chip when the text does not contain it', (needle, pillShape) => {
+    const hit = addRow({ raw: 'fix tabs', project: 'helm', lines: [[frag(0, '#helm'), frag(1, 'fix tabs')]] });
+    const miss = addRow({ raw: 'fix tabs', project: 'demos', lines: [[frag(0, '#demos'), frag(1, 'fix tabs')]] });
+    expect(applySearch(feed, needle)).toBe(1);
+    expect(dimmed(hit)).toBe(false);
+    expect(shape($('.proj-pill', hit))).toEqual(pillShape);
+    expect(dimmed(miss)).toBe(true);
+    expect(miss.querySelector('mark')).toBeNull();
+  });
+
+  it('matches a chip whose project ref has capitals', () => {
+    const row = addRow({ raw: 'fix tabs', project: 'Helm', lines: [[frag(0, '#Helm'), frag(1, 'fix tabs')]] });
+    expect(applySearch(feed, '#helm')).toBe(1);
+    expect(shape($('.proj-pill', row))).toEqual(['[#Helm]']);
+  });
+
+  // The chip and the text are separate elements: "helmfix" is on screen nowhere.
+  it.each(['helmfix', 'helm fix'])('%j does not match across the chip and the text', (needle) => {
+    const row = addRow({ raw: 'fix tabs', project: 'helm', lines: [[frag(0, '#helm'), frag(1, 'fix tabs')]] });
+    expect(applySearch(feed, needle)).toBe(0);
+    expect(dimmed(row)).toBe(true);
+  });
+
+  it('"#" does not match a row without a chip', () => {
+    const row = addRow({ raw: 'fix tabs', lines: [[frag(0, 'fix tabs')]] });
+    expect(applySearch(feed, '#')).toBe(0);
+    expect(dimmed(row)).toBe(true);
+  });
+
   it('leaves a match that straddles a line break unmarked but the row undimmed', () => {
     const row = addRow({ raw: 'deploy pipeline', lines: [[frag(0, 'deploy ')], [frag(0, 'pipeline')]] });
     applySearch(feed, 'y p');

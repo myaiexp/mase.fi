@@ -33,7 +33,7 @@ How the homepage (`index.html`, entry `src/main.js`) boots, routes, renders chan
 
 `src/command.js` owns the input and picks a mode from its first character. Escape clears the input and leaves it.
 
-- **Plain text** searches the open channel (`applySearch` in `src/command-search.js`): a case-insensitive substring match, not fuzzy. Matches are marked and other rows dimmed. Only rows already in the DOM are searched; the search is re-applied when older rows are revealed or the feed is laid out again (`feed:relayout`).
+- **Plain text** searches the open channel (`applySearch` in `src/command-search.js`): a case-insensitive substring match, not fuzzy, on a row's text or its `#project` chip. Matches are marked and other rows dimmed. Only rows already in the DOM are searched; the search is re-applied when older rows are revealed or the feed is laid out again (`feed:relayout`).
 - **`/`** opens the popup (`src/command-complete.js`): at most 8 matches, picked with the arrows, completed with Tab, opened with Enter. Channels match fuzzily on name or id.
 - **Slash commands** are easter eggs: `/help`, `/whoami`, `/uptime`, `/date`, `/clear` (`src/slash-commands.js`). They match on a name prefix only and are not listed for a bare `/`. Output is IRC server-notice lines in the feed, which the next channel render removes.
 - **`?`** shows help in the same popup.

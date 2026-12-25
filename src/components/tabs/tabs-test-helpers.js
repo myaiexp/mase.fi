@@ -3,7 +3,7 @@ import { $$shadow } from '../../dom-test-helpers.js';
 
 /**
  * @typedef {HTMLElement & {
- *   readonly activeIndex: number,
+ *   activeIndex: number,
  *   selectTab: (index: number) => void,
  *   _updateTabs: () => void,
  * }} TabsEl

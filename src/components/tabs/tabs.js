@@ -45,10 +45,8 @@ class BaseTabs extends HTMLElement {
 
     this.#tablist.addEventListener('keydown', (e) => this.#onKeydown(/** @type {KeyboardEvent} */ (e)));
 
-    const slot = root.querySelector('slot');
-    if (slot) {
-      slot.addEventListener('slotchange', () => this._updateTabs());
-    }
+    const slot = /** @type {HTMLSlotElement} */ (root.querySelector('slot'));
+    slot.addEventListener('slotchange', () => this._updateTabs());
   }
 
   connectedCallback() {
@@ -71,7 +69,7 @@ class BaseTabs extends HTMLElement {
     if (this.#syncingActiveAttr) return;
 
     const children = /** @type {HTMLElement[]} */ (Array.from(this.children)).filter(
-      (el) => el.tagName && el.tagName.toLowerCase() === 'base-tab'
+      (el) => el.tagName.toLowerCase() === 'base-tab'
     );
     this.#tabs = children;
 
@@ -159,10 +157,12 @@ class BaseTabs extends HTMLElement {
 
   /** @param {number} index */
   selectTab(index) {
-    if (index < 0 || index >= this.#tabs.length) return;
+    // The public activeIndex setter passes on whatever a host assigns. '1' would find
+    // a tab here and then equal no index below, so only an integer is looked up.
+    if (!Number.isInteger(index)) return;
     const tabEls = this.#tabs;
     const tabEl = tabEls[index];
-    if (tabEl && tabEl.hasAttribute('disabled')) return;
+    if (!tabEl || tabEl.hasAttribute('disabled')) return;
 
     // Persist the selection onto the light DOM by moving the `active` attribute
     // to the chosen tab. _updateTabs reruns on every slotchange and on any

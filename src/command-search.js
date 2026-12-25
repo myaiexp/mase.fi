@@ -1,4 +1,5 @@
 // Feed search highlighting — dim non-matching rows, wrap matched substrings in <mark>.
+import { chipLabel } from './feed-rows.js';
 
 // Walk text nodes inside an element and wrap substring matches with <mark>.
 // Operates per text node so we never touch element boundaries (pretext line
@@ -45,6 +46,16 @@ function clearMarks(root) {
   root.normalize();
 }
 
+// Whether the row's text or its project chip contains the needle. Tested one by one:
+// they are separate elements, so a match across the two could not be marked.
+/**
+ * @param {HTMLElement} row
+ * @param {string} needle
+ */
+function rowMatches(row, needle) {
+  return [row.dataset.raw || '', chipLabel(row)].some((text) => text.toLowerCase().includes(needle));
+}
+
 /** Highlight `needle` (already lowercased) across the feed's rows; dim non-matches.
  *  Empty needle clears all marks and un-dims every row. Returns how many rows
  *  contained the needle, 0 when the needle is empty.
@@ -63,8 +74,7 @@ export function applySearch(feedEl, needle) {
       row.classList.remove('search-dim');
       return;
     }
-    const raw = (row.dataset.raw || '').toLowerCase();
-    if (raw.includes(needle)) {
+    if (rowMatches(row, needle)) {
       matches += 1;
       highlightTextNodes(msg, needle);
       row.classList.remove('search-dim');

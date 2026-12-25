@@ -26,6 +26,15 @@ export function dayLabel(date) {
   return d;
 }
 
+/** The text of a row's project chip, '' for a row without one. Layout renders it and
+ *  search matches it, so the two agree on what the row shows.
+ *  @param {HTMLElement} row
+ *  @returns {string}
+ */
+export function chipLabel(row) {
+  return row.dataset.projectRef ? '#' + row.dataset.projectRef : '';
+}
+
 /**
  * @param {HTMLElement} row
  * @param {Entry} e
