@@ -277,7 +277,7 @@ describe('base-context-menu interaction', () => {
 
     cm.show(100, 100, [{ label: 'A', action: () => {} }]);
     await nextTask(); // outside-click listener attaches in the next task
-    expect(listeners.live().sort()).toEqual(['click', 'contextmenu', 'keydown', 'keydown', 'keydown', 'pointerdown']);
+    expect(listeners.live().sort()).toEqual(['click', 'contextmenu', 'keydown', 'keydown', 'keydown', 'pointerdown', 'pointerdown']);
 
     cm.close();
     expect(listeners.live().sort()).toEqual(connected);

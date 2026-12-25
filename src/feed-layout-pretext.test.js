@@ -42,6 +42,27 @@ describe('layoutRowAtWidth with the real pretext', () => {
     expect(layout(row, 163).lines[0]).toBe('#explorershipped ');
   });
 
+  // '#explorer' and the gap take 76px, and 'shipped' 56px: 132px in all.
+  it.each([100, 131])('moves a first word that does not fit beside the chip to the next line (%ipx)', (width) => {
+    const { msg, lines } = layout({ raw: RAW, project: 'explorer' }, width);
+    expect(lines[0]).toBe('#explorer');
+    expect(lines[1]).toMatch(/^shipped /);
+    expect($('.line:first-child > .proj-pill', msg).textContent).toBe('#explorer');
+    expect(msg.textContent).toBe('#explorer' + RAW);
+  });
+
+  it('keeps a first word that just fits beside the chip', () => {
+    expect(layout({ raw: RAW, project: 'explorer' }, 132).lines[0]).toBe('#explorershipped ');
+    expect(layout({ raw: 'shipped', project: 'explorer' }, 132).lines).toEqual(['#explorershipped']);
+  });
+
+  it('starts a first word longer than a whole line on the line after the chip', () => {
+    const raw = 'internationalization done';
+    const { msg, lines } = layout({ raw, project: 'explorer' }, 100);
+    expect(lines).toEqual(['#explorer', 'internationa', 'lization ', 'done']);
+    expect(msg.textContent).toBe('#explorer' + raw);
+  });
+
   it('keeps a chip wider than the column whole, on a line of its own', () => {
     const { msg, lines } = layout({ raw: RAW, project: 'my-long-project' }, 100);
     expect($$('.proj-pill', msg).map((p) => p.textContent)).toEqual(['#my-long-project']);

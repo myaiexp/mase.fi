@@ -167,14 +167,14 @@ function pinnedActivity(data) {
     ? '~' + Math.round(recent.reduce((a, b) => a + b, 0) / activeDays) + '/day'
     : '—';
   return pinCard({
-    meta: [['modes', '+mn'], ['source', 'post-receive'], ['rate', rate]],
+    meta: [['modes', '+mn'], ['source', 'deploy'], ['rate', rate]],
     right: 'live tail',
     art: streamArt(counts),
-    tagline: 'the unfiltered tail. git hooks push here directly, one line per commit, every project.',
+    tagline: 'the unfiltered tail. every deploy logs its commits here, one line per commit, every project.',
     rows: [
       ['total', totalEntries + ' entries', 'accent'],
       ['range', range],
-      ['source', 'post-receive hook → updates.json'],
+      ['source', 'deploy → updates.json'],
     ],
   });
 }

@@ -30,7 +30,7 @@ clean_lines() {
         # Word edges use gawk \< \> — NOT \b (gawk \b is the backspace char).
         if (low ~ /^(one|two|three|four|five|six|seven|eight|nine|ten|[0-9]+) lines?\>/) next
         if (low ~ /\<(all |the )?commits (are|were|show|span|look|appear)\>/) next
-        if (low ~ /^today.?s (git )?(log|commits|work)/) next
+        if (low ~ /^today.?s (git )?(logs?|commits|work)\>/) next
         if (low ~ /^let me\>/) next
         if (low ~ /\<one per project\>/) next
         if (low ~ /\<from a single day\>/) next
@@ -46,7 +46,7 @@ clean_lines() {
         # drop conversational refusals / no-input replies: Claude Code sometimes
         # tries to read a repo instead of the provided commits and then bails.
         # The prompt makes these rare; this is the safety net.
-        if (low ~ /\<no (commit|work|git|changes|actual)/) next
+        if (low ~ /\<no (commits?|work|git|changes?|actual)\>/) next
         if (low ~ /\<(in|from) your message\>/) next
         if (low ~ /^i (don.?t|do not|only|need|can.?t|cannot|see|notice|am )/) next
         if (low ~ /(could|can) you (paste|provide|share|clarify)/) next

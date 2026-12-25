@@ -187,7 +187,7 @@ describe('base-select', () => {
     const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
     el.open();
     await nextTask(); // let the deferred outside-click listener attach
-    expect(listeners.live().sort()).toEqual(['click', 'keydown']);
+    expect(listeners.live().sort()).toEqual(['click', 'keydown', 'pointerdown']);
 
     el.remove();
     const live = listeners.live();

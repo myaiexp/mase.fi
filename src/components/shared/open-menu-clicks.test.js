@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 // Clicks between components: an open menu closes on a click in a modal body or on another
 // menu's trigger, and a menu nested in a foreign shadow root survives its own trigger click.
+// A drag from inside an open menu to the page leaves it open.
+// A click stopped before it reaches document still closes an open menu.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createDropdown, getTrigger as dropdownTrigger } from '../dropdown/dropdown-test-helpers.js';
 import { createSelect, getTrigger as selectTrigger } from '../select/select-test-helpers.js';
 import { createModal } from '../modal/modal-test-helpers.js';
-import { nextTask } from '../../dom-test-helpers.js';
+import { $shadow, nextTask } from '../../dom-test-helpers.js';
+/** @import { ContextMenuEl } from '../context-menu/context-menu-test-helpers.js' */
 
 beforeAll(async () => {
   await import('../modal/modal.js');
   await import('../dropdown/dropdown.js');
   await import('../select/select.js');
+  await import('../context-menu/context-menu.js');
 });
 
 afterEach(() => { document.body.innerHTML = ''; });
@@ -67,6 +71,54 @@ describe('one open menu at a time', () => {
 
     expect(first.isOpen).toBe(false);
     expect(second.isOpen).toBe(true);
+  });
+});
+
+describe('a click that never bubbles to document', () => {
+  it.each(MENUS)('closes an open %s when its target stops it', async (_name, create) => {
+    const menu = create();
+    const panel = document.createElement('div');
+    panel.addEventListener('click', (e) => e.stopPropagation());
+    document.body.appendChild(panel);
+    menu.open();
+    await nextTask();
+
+    panel.click();
+
+    expect(menu.isOpen).toBe(false);
+  });
+
+  it.each(MENUS)('on a context menu item closes an open %s, and stays hidden from the page', async (_name, create) => {
+    const menu = create();
+    const contextMenu = /** @type {ContextMenuEl} */ (document.createElement('base-context-menu'));
+    document.body.appendChild(contextMenu);
+    const action = vi.fn();
+    const onPageClick = vi.fn();
+    document.addEventListener('click', onPageClick);
+    menu.open();
+    contextMenu.show(0, 0, [{ label: 'Copy', action }]);
+    await nextTask();
+
+    $shadow('.item', contextMenu).click();
+    document.removeEventListener('click', onPageClick);
+
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(menu.isOpen).toBe(false);
+    expect(onPageClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('a drag that starts in an open menu', () => {
+  it.each(MENUS)('and ends outside leaves the %s open', async (_name, create) => {
+    const menu = create();
+    menu.open();
+    await nextTask();
+
+    const part = $shadow('[part="menu"]', menu);
+    part.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+    expect(menu.isOpen).toBe(true);
   });
 });
 

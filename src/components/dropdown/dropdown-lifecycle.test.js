@@ -91,7 +91,7 @@ describe('base-dropdown lifecycle', () => {
     document.body.appendChild(el);
     el.open();
     await nextTask(); // let the deferred outside-click listener attach
-    expect(listeners.live().sort()).toEqual(['click', 'keydown']);
+    expect(listeners.live().sort()).toEqual(['click', 'keydown', 'pointerdown']);
 
     el.remove();
     const live = listeners.live();

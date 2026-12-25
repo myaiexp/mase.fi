@@ -53,6 +53,7 @@ describe('clean_lines drops', () => {
     ['no work', 'no work to report'],
     ['no git', 'no git history found'],
     ['no changes', 'no changes worth listing'],
+    ['no commit, singular', 'no commit messages were given'],
     ['no actual', 'no actual content was given'],
     ['in your message', 'nothing usable in your message'],
     ['first-person refusal', 'I need the list first'],
@@ -72,7 +73,7 @@ describe('clean_lines drops', () => {
 });
 
 describe('clean_lines keeps', () => {
-  // Published dailies that contain a rule's words outside the shape it drops.
+  // Lines that contain a rule's words outside the shape it drops; published, but for the last ones.
   it.each([
     'docs: note that game modules live under games/',
     'cards snapshot/compare dev scripts for cross-gallery changes',
@@ -84,6 +85,10 @@ describe('clean_lines keeps', () => {
     'docs note that commit subjects reach the public feed',
     'collector now retries transient upstream failures within a single run',
     'for you feed reads nexus posts by whole thread instead of cutting mid-thread',
+    // Not published: longer words that only start like one a rule names.
+    'release check: no committed secrets in the bundle',
+    'no workarounds left in the audio bus',
+    "today's workout opens from the home screen",
   ])('%s', (line) => {
     expect(clean(`${line}\n`)).toBe(`${line}\n`);
   });
