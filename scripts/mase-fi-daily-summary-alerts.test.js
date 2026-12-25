@@ -76,16 +76,20 @@ beforeEach(() => {
 });
 afterEach(() => cleanup(dir));
 
-describe('mase-fi-daily-summary — private purge', () => {
-  it('alerts and still exits 0 when the purge fails', () => {
-    seedSkip();
+describe('mase-fi-daily-summary — private purge and commit withhold', () => {
+  it.each([
+    ['purge', 'PURGE_BIN'],
+    ['commit withhold', 'WITHHOLD_BIN'],
+  ])('alerts, still exits 0 and finishes the run when the %s fails', (step, bin) => {
+    seed([log('alpha', 'feat(alpha): only')]);
     const curl = fakeNotify();
-    const stub = join(dir, 'purge-stub');
+    const stub = join(dir, 'failing-step');
     writeFileSync(stub, '#!/usr/bin/env bash\nexit 1\n');
     chmodSync(stub, 0o755);
-    const r = run({ ...curl.env, PURGE_BIN: stub });
+    const r = run({ ...curl.env, [bin]: stub });
     expect(r.status).toBe(0);
-    expect(curl.pushes()).toMatch(/purge FAILED \(exit 1\)/);
+    expect(curl.pushes().match(/^Title: .*$/gm)).toEqual([`Title: mase.fi ${step} FAILED (exit 1)`]);
+    expect(dailies().map((e) => e.summary)).toEqual(['feat(alpha): only']);
   });
 });
 

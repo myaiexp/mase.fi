@@ -212,16 +212,19 @@ describe('mase-fi-daily-summary — fallback + skip paths', () => {
     expect(dailies()[0].commits).toBeUndefined();
   });
 
-  it('purges private rows once even when today is already summarized', () => {
+  it.each([
+    ['purges private rows', 'PURGE_BIN'],
+    ['withholds commit text', 'WITHHOLD_BIN'],
+  ])('%s once even when today is already summarized', (_label, bin) => {
     seed([
       { date: TODAY, project: 'beta', category: 'daily', summary: 'already summarized' },
       log('beta', 'c1'),
     ]);
-    const calls = join(dir, 'purge-calls');
-    const stub = join(dir, 'purge-stub');
+    const calls = join(dir, 'step-calls');
+    const stub = join(dir, 'recording-step');
     writeFileSync(stub, `#!/usr/bin/env bash\nprintf 'called\\n' >> ${JSON.stringify(calls)}\nexit 0\n`);
     chmodSync(stub, 0o755);
-    const r = run({ PURGE_BIN: stub });
+    const r = run({ [bin]: stub });
     expect(r.stdout).toMatch(/already exist/i);
     expect(readFileSync(calls, 'utf8')).toBe('called\n');
   });

@@ -134,6 +134,23 @@ describe('compact_updates_json — strip commits + archive old logs (finding #88
     expect(readOut(hotDst).stats?.totalCommits).toBe(3);
   });
 
+  // An interrupted run can leave a project-day's count row in both files with different
+  // totals. Both placements, so neither input order nor file decides which one stays.
+  it.each([
+    ['the hot file', 2, 3],
+    ['the archive', 3, 2],
+  ])('keeps the larger of two count rows for one project and day when it is in %s', (_label, archived, aged) => {
+    /** @param {number} count */
+    const row = (count) => ({ date: '2026-01-01', category: 'log', project: 'closed', text: `${count} commits`, count });
+    writeFileSync(hotSrc, JSON.stringify({ projects: [], entries: [row(aged)] }));
+    writeFileSync(archSrc, JSON.stringify({ entries: [row(archived)] }));
+    expect(compactViaShell(hotSrc, archSrc, hotDst, archDst, '2026-06-01').status).toBe(0);
+    expect(readOut(archDst).entries).toEqual([row(3)]);
+    expect(readOut(hotDst).stats).toMatchObject({
+      totalCommits: 3, archivedLogs: 3, commitsByProject: { closed: 3 }, archivedByProject: { closed: 3 },
+    });
+  });
+
   // An object key must be a string: one numeric project used to fail the whole compact,
   // and with it the purge, which left the private rows public.
   it('keeps rows whose project is not a string and counts them with the project-less ones', () => {
