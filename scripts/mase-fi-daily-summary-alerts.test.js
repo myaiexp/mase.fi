@@ -7,7 +7,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { chmodSync, existsSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, SCRIPTS_DIR, writeClaudeStub, writeHelmStub } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, SCRIPTS_DIR, writeHelmStub } from './test-helpers.js';
+import { writeClaudeStub } from './claude-stub.js';
 
 // Each run spawns the whole script (jq, curl, the compactor, the stubs): ~2s alone on
 // the VPS, and past vitest's 5s default once the other script suites run beside it.

@@ -2,7 +2,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeClaudeStub, readClaudeArgv } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki } from './test-helpers.js';
+import { writeClaudeStub, readClaudeArgv, readClaudeStdin } from './claude-stub.js';
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -27,9 +28,15 @@ function summarize(subjects, claude) {
 describe('mase-fi-daily-summary — withheld commits', () => {
   it('summarizes them from the private store, not from the count row', () => {
     expect(summarize(['feat: one', 'fix: two'], { output: 'reworked the import' })).toEqual(['reworked the import']);
-    const prompt = readClaudeArgv(dir)[1];
+    const prompt = readClaudeStdin(dir);
     expect(prompt).toContain('feat: one\nfix: two');
     expect(prompt).not.toContain('2 commits');
+  });
+
+  // Every account on the machine can read a process's arguments; the store is owner-only.
+  it('passes no subject on the claude command line', () => {
+    summarize(['feat: one', 'fix: two'], { output: 'reworked the import' });
+    expect(readClaudeArgv(dir).join('\n')).not.toMatch(/feat: one|fix: two/);
   });
 
   it('sends a single withheld commit to the summarizer instead of posting its subject', () => {
@@ -54,7 +61,7 @@ describe('mase-fi-daily-summary — withheld commits', () => {
     ] });
     const r = runScript('mase-fi-daily-summary', [], { UPDATES_FILE: file, CLAUDE_BIN: writeClaudeStub(dir, { output: 'reworked the import' }) });
     expect(r.status).toBe(0);
-    expect(readClaudeArgv(dir)[1]).toMatch(/^<commits>\s*feat: one\nfix: two\s*<\/commits>$/);
+    expect(readClaudeStdin(dir)).toMatch(/^<commits>\s*feat: one\nfix: two\s*<\/commits>$/);
     expect(readJson(file).entries.filter((e) => e.category === 'daily').map((e) => e.project)).toEqual(['closed']);
   });
 

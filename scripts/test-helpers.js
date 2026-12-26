@@ -196,42 +196,6 @@ export function todayHelsinki() {
   return r.stdout.trim();
 }
 
-// Write an executable stub standing in for `claude -p` (CLAUDE_BIN). `output` is
-// printed verbatim to stdout; a non-zero `exitCode` simulates a failed/timed-out
-// call so the daily-summary fallback path can be exercised.
-/**
- * @param {string} dir
- * @param {{ output?: string, exitCode?: number, prelude?: string }} [opts]
- * @returns {string}
- */
-export function writeClaudeStub(dir, { output = '', exitCode = 0, prelude = '' } = {}) {
-  const path = join(dir, 'claude-stub');
-  // Record argv (NUL-separated) so tests can assert flags like --tools ""; then
-  // emit canned output and exit. The live binary is never invoked.
-  // `prelude` runs first so a test can mutate updates.json mid-run (in-lock
-  // malformed-JSON / race-with-a-sibling-writer paths).
-  const argvFile = join(dir, 'claude-argv');
-  const body = `#!/usr/bin/env bash
-${prelude}
-printf '%s\\0' "$@" > ${JSON.stringify(argvFile)}
-cat <<'STUB_EOF'
-${output}
-STUB_EOF
-exit ${exitCode}
-`;
-  writeFileSync(path, body);
-  chmodSync(path, 0o755);
-  return path;
-}
-
-/**
- * @param {string} dir
- * @returns {string[]}
- */
-export function readClaudeArgv(dir) {
-  return readFileSync(join(dir, 'claude-argv'), 'utf8').split('\0');
-}
-
 // Write an executable stub standing in for the helm CLI (HELM_BIN), which the writers
 // call as `helm project embargo <project>`. Projects named in `embargoed` get exit 3 with
 // a dated refusal, in `indefinite` exit 3 with the no-valid-date refusal, in `unknown`

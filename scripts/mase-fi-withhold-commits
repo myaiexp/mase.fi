@@ -2,7 +2,9 @@
 # Replace non-public repos' commit text in the feed with daily counts
 #
 # The text moves to the private commit store (commit-store.sh); one count row per project
-# and day takes its place.
+# and day takes its place. A daily row that repeats such a subject word for word is removed:
+# the daily summary posts a public repo's only commit of the day verbatim. Without the row
+# the project counts as not summarized, so a rerun of that day can write a real summary.
 #
 # helm's log-commits-to-updates already writes new commits this way. This run covers
 # what it cannot: rows published before a repo turned private. Contract and row shape:
@@ -50,7 +52,7 @@ done < <(jq -nr '[inputs.entries[]? | select(.category == "log" and (.count | no
 # Under the lock. Every step is checked: run_under_updates_lock is called on the left of
 # `||`, where bash ignores errexit inside the function.
 withhold_locked() {
-  local arch="$ARCHIVE_FILE" store="$COMMITS_FILE" moved
+  local arch="$ARCHIVE_FILE" store="$COMMITS_FILE" moved repeats
   if [[ -f "$arch" ]]; then
     is_updates_json "$arch" || { echo "withhold: $arch is not a valid archive — nothing written" >&2; return 1; }
   else
@@ -70,12 +72,16 @@ withhold_locked() {
     | ($moved + $store[0].entries | unique_commits) as $all
     | ([$moved[] | {key: day_key, value: true}] | from_entries) as $touched
     | ($all | map(select($touched[day_key])) | day_counts) as $counts
+    # Checked against the whole store, because the log row may have moved on an earlier night,
+    # and without $kept: what is in the store stays withheld, whatever helm says of the repo now.
+    | ($all | subject_keys) as $subjects
+    | [$rows | to_entries[] | select(.value | repeats_subject($subjects)) | .key] as $repeats
     # One count row per touched project-day, where that day first appears; the rows it
     # stands for, and an older count row for the same day, go.
     | [$rows | to_entries[] | select(.value.category == "log" and $touched[.value | day_key])
         | {k: (.value | day_key), i: .key}] as $gone
     | ($gone | group_by(.k) | map({key: (map(.i) | min | tostring), value: .[0].k}) | from_entries) as $first
-    | ($gone | map({key: (.i | tostring), value: true}) | from_entries) as $drop
+    | ([$gone[].i, $repeats[]] | map({key: tostring, value: true}) | from_entries) as $drop
     | [$rows | to_entries[]
         | (.key | tostring) as $i
         | if $first[$i] then {i: .key, row: (.value | count_row($counts[$first[$i]]))}
@@ -83,13 +89,15 @@ withhold_locked() {
           else {i: .key, row: .value} end] as $out
     | {
         moved: ($moved | length),
+        repeats: ($repeats | length),
         hot: ($hot[0] | .entries = [$out[] | select(.i < $split) | .row]),
         archive: {entries: [$out[] | select(.i >= $split) | .row]},
         store: {entries: $all}
       }' > "$work/out.json" || return 1
 
   moved="$(jq '.moved' "$work/out.json")" || return 1
-  if [[ "$moved" -eq 0 ]]; then
+  repeats="$(jq '.repeats' "$work/out.json")" || return 1
+  if [[ "$moved" -eq 0 && "$repeats" -eq 0 ]]; then
     echo "no commit text to withhold"
     return 0
   fi
@@ -101,7 +109,7 @@ withhold_locked() {
   # and unique_commits absorbs the repeat. The other order could lose the text.
   write_updates_json "$work/store.json" "$store" || return 1
   install_compacted withhold "$work/hot-out.json" "$work/arch-out.json" "$UPDATES_FILE" "$ARCHIVE_FILE" || return 1
-  echo "withheld the text of ${moved} commit row(s)"
+  echo "withheld the text of ${moved} commit row(s), removed ${repeats} daily row(s) that repeated a withheld subject"
 }
 
 run_under_updates_lock "$UPDATES_FILE" "commit text not withheld" withhold_locked || exit $?

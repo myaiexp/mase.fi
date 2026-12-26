@@ -5,8 +5,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { mkdirSync, rmSync } from 'node:fs';
 import {
-  SCRIPTS_DIR, makeTempDir, cleanup, writeJson, scriptEnv, runScript, writeClaudeStub, readClaudeArgv,
+  SCRIPTS_DIR, makeTempDir, cleanup, writeJson, scriptEnv, runScript,
 } from './test-helpers.js';
+import { writeClaudeStub, readClaudeArgv, readClaudeStdin } from './claude-stub.js';
 import { spawnBounded } from './test-spawn.js';
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -200,11 +201,12 @@ print(json.dumps(m.extrapolate(days, per_bucket)))
 
   // The paid sample prices the pipeline's call only while both send the same one. The
   // prompts are compared too: each side fills MAX_LINES and joins the commits itself.
-  it('calls claude with exactly the arguments the daily summary uses, plus JSON output', () => {
+  it('calls claude with exactly the arguments and stdin the daily summary uses, plus JSON output', () => {
     seed(day('alpha', 2));
     const CLAUDE_BIN = writeClaudeStub(dir, { output: 'did the thing' });
     expect(run(['--sample', '1'], { CLAUDE_BIN }).status).toBe(0);
     const estimator = readClaudeArgv(dir);
+    const prompt = readClaudeStdin(dir);
     rmSync(join(dir, 'claude-argv')); // so a summary run that never calls claude fails the read
     const summary = runScript('mase-fi-daily-summary', [], { UPDATES_FILE: file, TODAY: '2026-01-01', CLAUDE_BIN });
     expect(summary.status).toBe(0);
@@ -212,6 +214,9 @@ print(json.dumps(m.extrapolate(days, per_bucket)))
     const json = estimator.indexOf('--output-format');
     expect(estimator.splice(json, 2)).toEqual(['--output-format', 'json']);
     expect(estimator).toEqual(readClaudeArgv(dir));
+    expect(prompt).toMatch(/^<commits>\n/);
+    expect(prompt).toBe(readClaudeStdin(dir));
+    expect(estimator.join('\n')).not.toContain('<commits>\n');
   });
 
   it('skips a call that times out and keeps the samples already paid for', () => {

@@ -6,7 +6,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeClaudeStub } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki } from './test-helpers.js';
+import { writeClaudeStub } from './claude-stub.js';
 
 // Each run spawns the whole script, which passes vitest's 5s default under a full run.
 vi.setConfig({ testTimeout: 20_000 });

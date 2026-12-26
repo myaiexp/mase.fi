@@ -140,10 +140,10 @@ def run_claude(commits):
     with tempfile.TemporaryDirectory() as neutral:
         try:
             p = subprocess.run(
-                [CLAUDE_BIN, "-p", prompt, "--system-prompt", system_prompt(),
+                [CLAUDE_BIN, "-p", "--system-prompt", system_prompt(),
                  *CLAUDE_FLAGS, "--output-format", "json"],
                 cwd=neutral,
-                stdin=subprocess.DEVNULL,
+                input=prompt,  # not an argument, which other accounts could read
                 capture_output=True,
                 text=True,
                 timeout=180,

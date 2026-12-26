@@ -3,7 +3,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { join } from 'node:path';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeClaudeStub, writeHelmStub, readHelmCalls } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeHelmStub, readHelmCalls } from './test-helpers.js';
+import { writeClaudeStub } from './claude-stub.js';
 
 // Each test spawns the whole script, some of them twice (see the main suite).
 vi.setConfig({ testTimeout: 30_000 });

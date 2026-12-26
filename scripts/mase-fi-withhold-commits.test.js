@@ -31,6 +31,8 @@ const log = (project, date, text) => ({ date, project, text, category: 'log' });
 const counted = (project, date, count) => ({
   date, project, text: `${count} commit${count === 1 ? '' : 's'}`, category: 'log', count,
 });
+/** @param {string} project @param {string} date @param {string} summary */
+const daily = (project, date, summary) => ({ date, project, summary, category: 'daily' });
 /** @param {Parameters<typeof writeHelmStub>[1]} helm @param {Record<string, string>} [env] */
 const run = (helm, env = {}) => runScript('mase-fi-withhold-commits', [], {
   UPDATES_FILE: file, TODAY: '2026-10-11', HELM_BIN: writeHelmStub(dir, helm), ...env,
@@ -76,6 +78,54 @@ describe('mase-fi-withhold-commits', () => {
     expect(readJson(store).entries).toHaveLength(1);
     expect(run({ notPublic: ['closed'] }).stdout).toContain('no commit text to withhold');
     expect(readFileSync(file, 'utf8')).toBe(after);
+  });
+
+  // The daily summary posts a public repo's only commit of the day word for word.
+  describe('a daily row that repeats a withheld subject', () => {
+    it('goes with the log row, and a written summary or a public project\'s row stays', () => {
+      const written = daily('closed', '2026-10-09', 'reworked the import');
+      const open = daily('open', '2026-10-10', 'feat: x');
+      writeJson(file, { projects: [], entries: [
+        daily('closed', '2026-10-10', 'feat: a'), open, written,
+        log('closed', '2026-10-10', 'feat: a'), log('open', '2026-10-10', 'feat: x'), log('closed', '2026-10-09', 'feat: b'),
+      ] });
+      expect(run({ notPublic: ['closed'] }).status).toBe(0);
+      expect(readJson(file).entries).toEqual([
+        open, written, counted('closed', '2026-10-10', 1), log('open', '2026-10-10', 'feat: x'), counted('closed', '2026-10-09', 1),
+      ]);
+    });
+
+    it('goes when an earlier run already moved the log row, in the hot file or the archive', () => {
+      writeJson(store, { entries: [log('closed', '2026-10-10', 'feat: a'), log('closed', '2025-01-01', 'feat: old')] });
+      writeJson(file, { projects: [], entries: [
+        daily('closed', '2026-10-10', 'feat: a'), daily('closed', '2025-01-01', 'feat: old'), counted('closed', '2026-10-10', 1),
+      ] });
+      writeJson(archive, { entries: [counted('closed', '2025-01-01', 1)] });
+      const r = run({ notPublic: ['closed'] });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('removed 2 daily row(s)');
+      expect(readJson(file).entries).toEqual([counted('closed', '2026-10-10', 1)]);
+      expect(readJson(file).stats).toMatchObject({ totalCommits: 2, totalEntries: 2 });
+      expect(readJson(archive).entries).toEqual([counted('closed', '2025-01-01', 1)]);
+    });
+
+    it('stays when the text is a subject of another day or project', () => {
+      writeJson(store, { entries: [log('closed', '2026-10-09', 'feat: a'), log('other', '2026-10-10', 'feat: a')] });
+      writeJson(file, { projects: [], entries: [daily('closed', '2026-10-10', 'feat: a')] });
+      const r = run({ notPublic: ['closed', 'other'] });
+      expect(r.stdout).toContain('no commit text to withhold');
+      expect(readJson(file).entries).toEqual([daily('closed', '2026-10-10', 'feat: a')]);
+    });
+
+    // Turning public again does not bring stored text back, and helm can be unable to tell
+    // for good (a checkout with unpushed commits), which must not alert every night.
+    it('goes without asking helm about the repo', () => {
+      writeJson(store, { entries: [log('again', '2026-10-10', 'feat: a'), log('odd', '2026-10-10', 'feat: b')] });
+      writeJson(file, { projects: [], entries: [daily('again', '2026-10-10', 'feat: a'), daily('odd', '2026-10-10', 'feat: b')] });
+      expect(run({ repoUnknown: ['odd'] }).status).toBe(0);
+      expect(readHelmCalls(join(dir, 'helm-stub'))).toEqual([]);
+      expect(readJson(file).entries).toEqual([]);
+    });
   });
 
   it('withholds rows whose project is missing, which no repo can vouch for', () => {

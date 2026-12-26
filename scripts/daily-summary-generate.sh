@@ -125,15 +125,17 @@ ${commits_text}
     # instructions, --effort low stops multi-thousand-token thinking on a 3-line
     # job. (--bare would strip more but refuses OAuth, the only auth here.) Run
     # from the neutral CLAUDE_CWD so no repo CLAUDE.md leaks in either.
-    # `</dev/null` skips claude's 3s "no stdin" wait. A failed or timed-out call
-    # counts as an empty reply whatever it printed: at its usage limit claude says so
-    # on stdout. The `||` also keeps `set -e` from aborting the whole run — this
-    # project gets no daily, the rest still get summarized.
+    # The prompt goes in on stdin: any account can read a process's arguments, and these
+    # subjects may come from the owner-only commit store. `< <(…)` and not a pipe, where
+    # pipefail would turn a printf that claude stopped reading into a failed call.
+    # A failed or timed-out call counts as an empty reply whatever it printed: at its
+    # usage limit claude says so on stdout. The `||` also keeps `set -e` from aborting
+    # the whole run — this project gets no daily, the rest still get summarized.
     local attempt response lines=""
     for attempt in 1 2; do
-        response=$(cd "$CLAUDE_CWD" && timeout -k 5 "$CLAUDE_TIMEOUT" "$CLAUDE_BIN" -p "$prompt" \
+        response=$(cd "$CLAUDE_CWD" && timeout -k 5 "$CLAUDE_TIMEOUT" "$CLAUDE_BIN" -p \
             --system-prompt "$system_prompt" --model "$CLAUDE_MODEL" --tools "" \
-            --setting-sources "" --strict-mcp-config --effort low </dev/null 2>/dev/null) || response=""
+            --setting-sources "" --strict-mcp-config --effort low < <(printf '%s' "$prompt") 2>/dev/null) || response=""
         lines=$(printf '%s' "$response" | clean_lines)
         [[ -n "$lines" ]] && break
         # Journal each failure, so a day that needed the retry is visible too.

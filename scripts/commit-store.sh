@@ -46,10 +46,14 @@ repo_is_public() {
 # unique_commits a day's repeated subject counts once, as in the feed's compact
 # day_counts    {day_key: number of commits} over deduplicated rows
 # count_row(n)  the public stand-in for a day's n commits
+# subject_keys  {key: true} per stored subject, for repeats_subject
+# repeats_subject(keys) true for a daily row that is one of its project-day's subjects verbatim
 # shellcheck disable=SC2034  # read by the scripts that source this file
 COMMIT_STORE_JQ='
   def day_key: [.project, ((.date // "") | split("T")[0] // "")] | tojson;
   def unique_commits: unique_by([day_key, .text]);
   def day_counts: group_by(day_key) | map({key: (.[0] | day_key), value: length}) | from_entries;
   def count_row($n): {date, project, text: "\($n) commit\(if $n == 1 then "" else "s" end)", category: "log", count: $n};
+  def subject_keys: map({key: ([day_key, .text] | tojson), value: true}) | from_entries;
+  def repeats_subject($keys): .category == "daily" and $keys[[day_key, .summary] | tojson] == true;
 '
