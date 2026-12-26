@@ -2,14 +2,14 @@
 # Shared lock + install for mase.fi's updates.json store, and the feed-embargo gate.
 #
 # Sourced by the mase.fi writers — mase-fi-update, mase-fi-daily-summary,
-# mase-fi-projects, mase-fi-compact-updates, mase-fi-purge-private.
-# run_under_updates_lock owns the
+# mase-fi-projects, mase-fi-compact-updates, mase-fi-purge-private,
+# mase-fi-withhold-commits. run_under_updates_lock owns the
 # lock steps (open, flock, in-lock is_updates_json gate) and is the only place
 # they are written; with_updates_lock adds the single-file read-modify-write on top;
 # write_updates_json is the final validate + install step; sync_projects_json
 # publishes the channel list as its own small file. Compaction's transform and
-# two-file install live in updates-compact.sh, which mase-fi-compact-updates and
-# mase-fi-purge-private source after this file.
+# two-file install live in updates-compact.sh, which mase-fi-compact-updates,
+# mase-fi-purge-private and mase-fi-withhold-commits source after this file.
 #
 # Lock path is shared with helm/scripts/deploy's commit-logger. It stays at the
 # well-known /tmp name so sudo -u mase (no XDG_RUNTIME_DIR) and a session deploy

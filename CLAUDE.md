@@ -49,7 +49,7 @@ Apps requiring login support `?demo` query param (per-app, not centrally).
 ## Deploy
 
 - Default branch is `master` (renamed from `main` 2026-11-11, on Forgejo and the `github` mirror). Run `deploy` — pushes to the Forgejo `origin` and `github`, then builds the site. A bare `git push` deploys nothing.
-- Server build (helm `scripts/server-build.d/mase.fi.sh`): checks out to `/var/lib/server-build/mase.fi/work/tree`, runs `CI=true pnpm install --frozen-lockfile && pnpm run build` (build-lock-wrapped, includes `build:components`) as user `mase`, then copies `dist/.` → `/var/www/html` and, for each top-level entry the build emitted, chowns it to www-data and normalizes its mode (sibling apps' directories in the webroot are untouched). Build failure aborts before the copy, so a broken build can't ship a stale/empty webroot.
+- Server build (helm `scripts/server-build.d/mase.fi.sh`): checks out to `/var/lib/server-build/mase.fi/work/tree`, runs `CI=true pnpm install --frozen-lockfile && pnpm run build` (build-lock-wrapped, includes `build:components`) as user `mase`, then removes the webroot's old `assets/`, `index.html` and `v1`, copies `dist/.` → `/var/www/html` and, for each top-level entry the build emitted, chowns it to www-data and normalizes its mode (sibling apps' directories in the webroot are untouched). A build failure aborts before the removal, so the live site stays as it was; a copy that fails after it can leave the homepage missing until the next good deploy.
 
 ## Development
 

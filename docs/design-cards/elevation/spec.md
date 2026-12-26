@@ -32,7 +32,7 @@ ship on `:root` (tokens card):
 
 ```css
 --border:          #27272a;   /* default — 1px row dividers, menu perimeter */
---border-hover:    #3f3f46;   /* hover/focus */
+--border-hover:    #3f3f46;   /* hover */
 --border-overlay:  #3f3f46;   /* modal perimeter */
 ```
 

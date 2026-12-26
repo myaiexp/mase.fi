@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Compaction transform for updates.json: strip commits[], archive old logs.
 #
-# Sourced by mase-fi-compact-updates and mase-fi-purge-private after
-# updates-write.sh, whose is_updates_json and write_updates_json this file calls.
+# Sourced by mase-fi-compact-updates, mase-fi-purge-private and
+# mase-fi-withhold-commits after updates-write.sh, whose is_updates_json and
+# write_updates_json this file calls.
 # Compaction writes two files — the hot updates.json and updates-archive.json —
 # so it runs compact_and_install under run_under_updates_lock rather than
 # with_updates_lock's single-candidate read-modify-write.
@@ -15,9 +16,10 @@ EMPTY_ARCHIVE_JSON='{"entries":[]}'
 # Sets ARCHIVE_FILE (default: updates-archive.json beside UPDATES_FILE),
 # LOG_HOT_DAYS (default 90; heat's 30d and the 28d sparkbar stay in-window) and
 # TODAY (default: the Helsinki date), each overridable from the environment, and
-# COMPACT_CUTOFF, the first day a log stays hot. A purge re-ages logs as part
-# of its compact, so both writers read the window from here: two copies of the
-# 90 could drift and age logs at a different cutoff than the nightly compact.
+# COMPACT_CUTOFF, the first day a log stays hot. mase-fi-purge-private and
+# mase-fi-withhold-commits re-age logs as part of their compact, so all three
+# writers read the window from here: separate copies of the 90 could drift and
+# age logs at a different cutoff than the nightly compact.
 compact_settings() {
   : "${UPDATES_FILE:?compact_settings: UPDATES_FILE must be set first}"
   ARCHIVE_FILE="${ARCHIVE_FILE:-$(dirname "$UPDATES_FILE")/updates-archive.json}"
@@ -27,8 +29,8 @@ compact_settings() {
 }
 
 # hot_cutoff <today YYYY-MM-DD> <days>
-# First day that stays in the hot file. Both callers share this so a purge and
-# the nightly compact age logs on the same Helsinki date.
+# First day that stays in the hot file. compact_settings calls this for
+# every writer, so they all age logs on the same Helsinki date.
 hot_cutoff() {
   TZ="Europe/Helsinki" date -d "${1:?hot_cutoff: today} - ${2:?hot_cutoff: days} days" +%Y-%m-%d
 }
@@ -187,8 +189,8 @@ compact_and_install() {
 # install_compacted <label> <hot_tmp> <arch_tmp> <hot> <arch>
 #
 # Installs a compact_updates_json output pair, archive first, then hot. The one
-# place that order is written; compact_and_install and mase-fi-purge-private
-# both install through here. <label> prefixes the stderr lines.
+# place that order is written; compact_and_install, mase-fi-purge-private
+# and mase-fi-withhold-commits install through here. <label> prefixes the stderr lines.
 #
 # Why archive first: a compact's archive write only adds rows and is idempotent
 # (unique_by(log_key)), so if the hot install fails after it the aged logs sit
@@ -196,7 +198,9 @@ compact_and_install() {
 # Hot first would strip them from updates.json before the archive held them,
 # losing them for good if the archive install then failed. A purge's archive
 # write only removes rows, so the same failure leaves the purged rows in the
-# hot file until the next run, which removes them again. A missing <arch> is
+# hot file until the next run, which removes them again. A withhold's text is in
+# the commit store before this runs, so the same failure leaves that text in the
+# hot file until the next run, which withholds it again. A missing <arch> is
 # created; one that cannot be written fails, never a hot-only install.
 install_compacted() {
   local label="$1" hot_tmp="$2" arch_tmp="$3" hot="$4" arch="$5"

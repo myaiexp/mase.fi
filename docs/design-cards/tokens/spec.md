@@ -30,7 +30,7 @@ surface). Modals escalate to `--border-overlay` so they don't bleed into the bla
 | Token | Value | Role |
 |---|---|---|
 | `--border` | `#27272a` | Default 1px dividers, control borders, popup-menu perimeter |
-| `--border-hover` | `#3f3f46` | Hover / focus border |
+| `--border-hover` | `#3f3f46` | Hover border |
 | `--border-overlay` | `#3f3f46` | Modal perimeter against pure black |
 | `--border-color` | → `--border` | Alias consumed by `base-components.js` — don't redefine |
 

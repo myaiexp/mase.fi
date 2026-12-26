@@ -9,7 +9,8 @@ source "$SCRIPT_DIR/updates-compact.sh"
 
 UPDATES_FILE="${UPDATES_FILE:-$UPDATES_FILE_DEFAULT}"
 # ARCHIVE_FILE, LOG_HOT_DAYS (hot-file retention for `log` entries, finding
-# #8804), TODAY and COMPACT_CUTOFF — shared with mase-fi-purge-private.
+# #8804), TODAY and COMPACT_CUTOFF — shared with mase-fi-purge-private
+# and mase-fi-withhold-commits.
 compact_settings
 
 if [[ ! -f "$UPDATES_FILE" ]]; then
