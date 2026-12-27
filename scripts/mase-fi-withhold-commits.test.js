@@ -1,12 +1,10 @@
 // Tests for mase-fi-withhold-commits: which commit text leaves the feed, and the counts left
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   makeTempDir, cleanup, writeJson, readJson, runScript, writeHelmStub, readHelmCalls, lockFile, BAD_ARCHIVES,
 } from './test-helpers.js';
-
-vi.setConfig({ testTimeout: 20_000 });
 
 /** @type {string} */
 let dir;

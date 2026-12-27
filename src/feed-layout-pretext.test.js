@@ -35,6 +35,13 @@ describe('layoutRowAtWidth with the real pretext', () => {
     expect(msg.textContent).toBe(RAW);
   });
 
+  it('keeps inline code in one piece', () => {
+    const raw = 'fix(feed): skip rows of `buildRows` when a=b';
+    const { msg, lines } = layout({ raw }, 200);
+    expect(lines).toEqual(['fix(feed): skip rows of ', '`buildRows` when a=b']);
+    expect(msg.textContent).toBe(raw);
+  });
+
   // '#explorer' is 72px and 'shipped the' 88px: 160px of text, 164px with the gap.
   it('counts the 4px chip gap toward the first line', () => {
     const row = { raw: RAW, project: 'explorer' };

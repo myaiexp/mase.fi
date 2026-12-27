@@ -69,7 +69,7 @@ describe('layoutAllRows', () => {
 
     expect(walkedWidths()).toEqual([300, 204]);
     for (const [items] of vi.mocked(prepareRichInline).mock.calls) {
-      expect(items.map((i) => i.font)).toEqual(['13px monospace']);
+      expect(items).toEqual([expect.objectContaining({ font: '13px monospace' })]);
     }
     for (const msg of $$('.msg', feed)) expect(msg.querySelector('.line')).not.toBeNull();
   });

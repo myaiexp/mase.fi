@@ -1,7 +1,7 @@
 // Tests for estimate-backfill-tokens.py: the content estimate, the claude -p
 // extrapolation, and which failures may be reported as "estimate skipped".
 // HOME is a temp dir (no credentials) and CLAUDE_BIN a stub, so nothing is spent.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { mkdirSync, rmSync } from 'node:fs';
 import {
@@ -9,8 +9,6 @@ import {
 } from './test-helpers.js';
 import { writeClaudeStub, readClaudeArgv, readClaudeStdin } from './claude-stub.js';
 import { spawnBounded } from './test-spawn.js';
-
-vi.setConfig({ testTimeout: 20_000 });
 
 const SCRIPT = join(SCRIPTS_DIR, 'estimate-backfill-tokens.py');
 

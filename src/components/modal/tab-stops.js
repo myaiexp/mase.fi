@@ -19,7 +19,8 @@ const CONTROLS = [
 const HOLDS_STOPS = 'iframe, audio[controls], video[controls]';
 
 // `unsure`: not counted as a stop, but the browser may stop on it by rules of its own.
-/** @typedef {{ el: HTMLElement, stop: boolean, unsure: boolean }} TabEntry */
+// `mapped`: an image whose map has links, where Firefox puts those links in Tab order.
+/** @typedef {{ el: HTMLElement, stop: boolean, unsure: boolean, mapped: boolean }} TabEntry */
 
 // The browser skips every negative tabindex on Tab, not only "-1".
 /** @param {Element} el */
@@ -106,6 +107,15 @@ export function isArea(el) {
   return el?.matches('area[href]') ?? false;
 }
 
+// An image finds its map by name in its own tree, which for a slotted one is the page's.
+/** @param {Element} el */
+function hasLinkedMap(el) {
+  const name = el.matches('img[usemap]') && el.getAttribute('usemap')?.replace(/^[^#]*#/, '');
+  if (!name) return false;
+  const maps = /** @type {Document | ShadowRoot} */ (el.getRootNode()).querySelectorAll('map');
+  return [...maps].find((map) => map.name === name)?.querySelector('area[href]') != null;
+}
+
 /** Whether Tab can move inside `el` while it stays the focused element. @param {Element | null} el */
 export function holdsStops(el) {
   return el?.matches(HOLDS_STOPS) ?? false;
@@ -144,7 +154,7 @@ export function tabOrder(root) {
       const shown = reachable && !el.hidden && !el.hasAttribute('inert')
         && (el.localName === 'area' || getComputedStyle(el).display !== 'none');
       const stop = shown && isStop(el);
-      order.push({ el, stop, unsure: shown && !stop && isUnsure(el) });
+      order.push({ el, stop, unsure: shown && !stop && isUnsure(el), mapped: shown && hasLinkedMap(el) });
       // A negative tabindex on a shadow host takes everything inside it out too.
       walk(el, shown && !(el.shadowRoot && hasNegativeTabindex(el)));
     }
@@ -200,6 +210,22 @@ function candidates(order, backwards) {
  */
 export function firstCandidate(order, backwards) {
   return candidates(order, backwards)[0];
+}
+
+/**
+ * Whether the browser itself can carry Tab on through `order`: it meets a place where it
+ * may stop, and no image map comes first. Firefox 154 finds the links of a slotted image
+ * next, wherever their map is, and then does not move focus at all.
+ * @param {TabEntry[]} order
+ * @param {boolean} backwards
+ * @returns {boolean}
+ */
+export function browserCanMove(order, backwards) {
+  for (const { el, stop, unsure, mapped } of backwards ? [...order].reverse() : order) {
+    if (stop || unsure) return !isArea(el);
+    if (mapped) return false;
+  }
+  return false;
 }
 
 /**

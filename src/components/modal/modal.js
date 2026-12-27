@@ -6,7 +6,7 @@ import { claimEscape, isTopOfItsClass, pushOverlay, removeOverlay } from '../sha
 import { modalStyles, modalTemplate } from './modal-styles.js';
 import { inOtherLayer } from './other-layer.js';
 import { isNowhere, returnFocus } from './return-focus.js';
-import { deepActiveElement, entriesAhead, firstCandidate, focusFirst, holdsStops, isArea, tabOrder } from './tab-stops.js';
+import { browserCanMove, deepActiveElement, entriesAhead, firstCandidate, focusFirst, holdsStops, isArea, tabOrder } from './tab-stops.js';
 
 /** @typedef {import('./tab-stops.js').TabEntry} TabEntry */
 
@@ -175,8 +175,8 @@ class BaseModal extends HTMLElement {
       this.#resumeTab(e, order, active);
       return;
     }
-    const next = firstCandidate(entriesAhead(order, at, e.shiftKey), e.shiftKey);
-    if (holdsStops(active) || (next && !isArea(next.el) && !isArea(active))) return;
+    const ahead = entriesAhead(order, at, e.shiftKey);
+    if (holdsStops(active) || (!isArea(active) && browserCanMove(ahead, e.shiftKey))) return;
     this.#moveOn(e, order, at);
   }
 

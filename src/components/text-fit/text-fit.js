@@ -127,7 +127,7 @@ class BaseTextFit extends HTMLElement {
     }
   }
 
-  // The measured text, or null where pretext throws (no Intl.Segmenter or 2D canvas).
+  // The measured text, or null where pretext throws (no 2D canvas, or Thai and its like without Intl.Segmenter).
   /**
    * @param {string} font
    * @returns {Prepared | null}

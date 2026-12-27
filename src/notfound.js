@@ -111,8 +111,8 @@ export function levenshtein(a, b) {
 // 3-char segment can be 1 off, an 8-char one up to 4.
 // The fuzzy rung only runs once the typed path has 404'd and every parent
 // prefix has failed its probe, so a route at any of those paths is known dead:
-// suggesting it would redirect back into this page every 5s (`/demos/` with
-// no index.html matches the `/demos` route at distance 0).
+// suggesting it would redirect back into this page every 5s (a dead `/explorer`
+// matches the `/explorer` route at distance 0).
 /** @param {unknown} pathname @param {Route[]} routes @returns {Candidate[]} */
 export function fuzzyCandidates(pathname, routes) {
   const seg = String(pathname || '').split('/').filter(Boolean)[0]?.toLowerCase();

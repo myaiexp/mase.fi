@@ -138,6 +138,44 @@ describe('base-modal Tab around an image-map area', () => {
   });
 });
 
+describe('base-modal Tab across an image with a map', () => {
+  // Firefox puts the areas at the image, wherever their map is, and does not move there.
+  const IMG = '<img usemap="#m">';
+  const MAP = '<map name="m"><area href="#"></map>';
+
+  afterEach(() => { document.querySelector('body > map')?.remove(); });
+
+  it.each([
+    ['after it', `<button id="from">b</button>${IMG}<button id="to">c</button>${MAP}`, false],
+    ['after it, backwards', `<button id="to">b</button>${IMG}<button id="from">c</button>${MAP}`, true],
+    ['before it', `${MAP}<button id="from">b</button><p>${IMG}</p><button id="to">c</button>`, false],
+  ])('moves focus itself when the map is further %s', (_, html, shiftKey) => {
+    const { modal } = openModal(html);
+    $('#from', modal).focus();
+    expect(pressTab({ shiftKey })).toBe(true);
+    expect(focused()).toBe($('#to', modal));
+  });
+
+  it('moves focus itself when the map is outside the dialog', () => {
+    const { modal } = openModal(`<button id="from">b</button>${IMG}<button id="to">c</button>`);
+    document.body.insertAdjacentHTML('beforeend', MAP);
+    $('#from', modal).focus();
+    expect(pressTab()).toBe(true);
+    expect(focused()).toBe($('#to', modal));
+  });
+
+  it.each([
+    ['its map has no links', `${IMG}<button>c</button><map name="m"><area></map>`],
+    ['no map has its name', `${IMG}<button>c</button><map name="other"><area href="#"></map>`],
+    ['it is past the next stop', `<button>c</button>${IMG}<button>d</button>${MAP}`],
+    ['it is hidden', `<img usemap="#m" hidden><button>c</button>${MAP}`],
+  ])('leaves the key to the browser when %s', (_, html) => {
+    const { modal } = openModal(`<button id="from">b</button>${html}`);
+    $('#from', modal).focus();
+    expect(pressTab()).toBe(false);
+  });
+});
+
 describe('base-modal Shift+Tab from the first stop', () => {
   it('goes to a trailing iframe', () => {
     const { modal, closeBtn } = openModal('<button>b</button><iframe id="x"></iframe>');

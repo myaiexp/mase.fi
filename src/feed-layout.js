@@ -2,12 +2,11 @@
 import {
   prepareRichInline,
   walkRichInlineLineRanges,
-  layoutNextRichInlineLineRange,
   materializeRichInlineLineRange,
 } from '@chenglou/pretext/rich-inline';
 import { chipLabel } from './feed-rows.js';
 
-/** @import { PreparedRichInline, RichInlineItem, RichInlineFragment, RichInlineLineRange } from '@chenglou/pretext/rich-inline' */
+/** @import { RichInlineItem, RichInlineFragment } from '@chenglou/pretext/rich-inline' */
 
 // 4px gap after the project chip; matches `.feed-row .proj-pill { margin-right: 4px }`.
 const CHIP_GAP_PX = 4;
@@ -30,31 +29,6 @@ function buildItems(row, font) {
   }
   items.push({ text, font });
   return items;
-}
-
-// The lines of a row. pretext wraps a word that does not fit after a chip only when
-// whitespace separates the two; ours have a CSS margin instead, so it would fill the
-// rest of the chip's line with part of the first word. That line gets the chip alone.
-/**
- * @param {PreparedRichInline} prepared
- * @param {number} width
- * @returns {RichInlineLineRange[]}
- */
-function lineRanges(prepared, width) {
-  /** @type {RichInlineLineRange[]} */
-  const ranges = [];
-  walkRichInlineLineRanges(prepared, width, (range) => { ranges.push(range); });
-  // Two fragments on one line are always the chip and the start of the text.
-  const [chip, body] = ranges[0]?.fragments ?? [];
-  const splitsFirstWord = body && body.end.segmentIndex === 0 && body.end.graphemeIndex > 0;
-  if (!splitsFirstWord) return ranges;
-
-  let cursor = { itemIndex: body.itemIndex, segmentIndex: 0, graphemeIndex: 0 };
-  const rewrapped = [{ fragments: [chip], width: chip.occupiedWidth, end: cursor }];
-  for (let next; (next = layoutNextRichInlineLineRange(prepared, width, cursor)); cursor = next.end) {
-    rewrapped.push(next);
-  }
-  return rewrapped;
 }
 
 // Render one fragment of a laid-out line into a child span/text-node tree.
@@ -136,13 +110,13 @@ export function layoutRowAtWidth(row, msgWidth, font) {
 
   const chipTarget = row.dataset.targetChannel || null;
   const frag = document.createDocumentFragment();
-  for (const range of lineRanges(prepared, msgWidth)) {
+  walkRichInlineLineRanges(prepared, msgWidth, (range) => {
     const line = materializeRichInlineLineRange(prepared, range);
     const lineEl = document.createElement('span');
     lineEl.className = 'line';
     for (const f of line.fragments) renderFragment(lineEl, f, items, chipTarget);
     frag.appendChild(lineEl);
-  }
+  });
   msg.replaceChildren(frag);
 }
 

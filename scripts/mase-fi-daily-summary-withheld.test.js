@@ -1,11 +1,9 @@
 // Tests that the daily summary reads withheld commits and never publishes their subjects
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki } from './test-helpers.js';
 import { writeClaudeStub, readClaudeArgv, readClaudeStdin } from './claude-stub.js';
-
-vi.setConfig({ testTimeout: 20_000 });
 
 /** @type {string} */
 let dir;
