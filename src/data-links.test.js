@@ -25,6 +25,10 @@ describe('fetchData project links', () => {
     ]);
   });
 
+  it('keeps a plain http: link', async () => {
+    expect(await linksFor('http://example.com/path')).toEqual([{ label: 'example.com', href: 'http://example.com/path' }]);
+  });
+
   it('labels a mase.fi link by its last path segment, not the host', async () => {
     expect(await linksFor('https://mase.fi/explorer')).toEqual([
       { label: 'explorer', href: 'https://mase.fi/explorer' },

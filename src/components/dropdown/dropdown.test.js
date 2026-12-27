@@ -41,6 +41,14 @@ describe('base-dropdown', () => {
     expect(received[0].value).toBe('foo');
   });
 
+  it('select bubbles to a listener on a parent', () => {
+    const el = createDropdown({ items: [{ value: 'edit' }] });
+    const received = collectSelects(document.body);
+    el.open();
+    $('base-dropdown-item', el).click();
+    expect(received).toEqual([{ value: 'edit' }]);
+  });
+
   it('an item with no value attribute fires select with an empty value', () => {
     const el = createDropdown({ items: [{ value: 'foo', label: 'Foo' }] });
     const item = $('base-dropdown-item', el);

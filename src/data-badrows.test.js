@@ -62,6 +62,14 @@ describe('fetchData with malformed rows', () => {
     expect(entriesFor('home', data).map((e) => e.text)).toEqual(['day']);
   });
 
+  it('keeps an entry whose project is null, as one without a project', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubFetch({ projects: [], entries: [{ category: 'daily', project: null, date: '2026-01-03', summary: 'kept' }] });
+    const data = await fetchData();
+    expect(entriesFor('home', data).map((e) => [e.text, e.nick])).toEqual([['kept', 'mase']]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('does not warn when every row is well-formed', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     stubFetch({ projects: [{ name: 'Helm', channel: 'helm' }], entries: [good] });
@@ -93,6 +101,16 @@ describe('fetchData with a non-array container', () => {
     expect(data.projects.map((p) => p.channel)).toEqual(['helm']);
     expect(data.entries).toEqual([]);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchData stats', () => {
+  it.each([[null], [{ archive: false }]])('keeps the feed and reports no archive when stats is %j', async (stats) => {
+    stubFetch({ projects: [], entries: [{ category: 'log', date: '2026-01-02', text: 'kept' }], stats });
+    const data = await fetchData();
+    expect(data.loadFailed).toBe(false);
+    expect(data.entries).toHaveLength(1);
+    expect(data.hasArchive).toBe(false);
   });
 });
 

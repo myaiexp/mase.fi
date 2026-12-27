@@ -91,8 +91,10 @@ describe('mase-fi-projects — showcase merge', () => {
       { name: 'Alpha', slug: 'alpha', url: 'https://a', tagline: '' },
       { name: 'Mid', slug: 'mid', url: 'https://m', tagline: '' },
     ]);
-    run({ SHOWCASE_API, SHOWCASE_EXTRA: setExtra([]) });
-    expect(readJson(file).projects.map((p) => p.channel)).toEqual(['alpha', 'mid', 'zed']);
+    // The dedupe before the sort already orders by slug, which would put this one last.
+    const SHOWCASE_EXTRA = setExtra([{ name: 'Beta', slug: 'zz-beta', channel: 'beta', url: 'https://b', desc: '' }]);
+    run({ SHOWCASE_API, SHOWCASE_EXTRA });
+    expect(readJson(file).projects.map((p) => p.channel)).toEqual(['alpha', 'beta', 'mid', 'zed']);
   });
 
   it('rewrites only .projects, leaving .entries untouched', () => {

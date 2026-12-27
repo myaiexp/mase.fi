@@ -252,6 +252,14 @@ describe('logStats logRange', () => {
     expect(logStats(data).logRange).toEqual({ from: '2026-03-05', to: '2026-08-01' });
   });
 
+  it('starts at a log in memory that is older than the compact-time range', () => {
+    const data = appData({
+      entries: [entry('log', 'activity', { date: '2026-01-10T08:00' })],
+      stats: { logFirst: '2026-03-05', logLast: '2026-07-30' },
+    });
+    expect(logStats(data).logRange).toEqual({ from: '2026-01-10', to: '2026-07-30' });
+  });
+
   it('uses the compact-time range alone when no log is in memory', () => {
     const data = appData({ entries: [], stats: { logFirst: '2026-03-05', logLast: '2026-09-02' } });
     expect(logStats(data).logRange).toEqual({ from: '2026-03-05', to: '2026-09-02' });

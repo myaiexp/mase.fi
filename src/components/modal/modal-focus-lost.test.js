@@ -183,4 +183,22 @@ describe('base-modal Tab with focus outside the dialog', () => {
     expect(pressTab()).toBe(true);
     expect(focused()).toBe($('#b', modal));
   });
+
+  // The nested dialog is gone with its content; the control that opened it is the place.
+  it('goes on from the control that opened a nested modal, not from a press inside that one', async () => {
+    const outer = createModal('<button>a</button><button id="b">b</button><button id="c">c</button>');
+    outer.open();
+    await new Promise((resolve) => { requestAnimationFrame(resolve); });
+    const nested = /** @type {import('./modal-test-helpers.js').ModalEl} */ (document.createElement('base-modal'));
+    nested.innerHTML = '<p>text</p>';
+    outer.append(nested);
+    const opener = $('#b', outer);
+    opener.focus();
+    nested.open();
+    $('p', nested).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    opener.blur();
+    nested.remove();
+    press(document.body, 'Tab');
+    expect(focused()).toBe($('#c', outer));
+  });
 });

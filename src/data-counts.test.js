@@ -38,4 +38,9 @@ describe('count rows', () => {
   it.each([0, -3, 1.5, '12', null])('a count of %j is ignored: the row weighs one', async (count) => {
     expect(logStats(await load(count), 3).totalCommits).toBe(9);
   });
+
+  it('a count on a row that is no commit log is ignored', async () => {
+    stubFetch({ projects: [], entries: [{ date: '2026-06-27', category: 'daily', summary: 'x', count: 12 }] });
+    expect((await fetchData()).entries[0]).not.toHaveProperty('count');
+  });
 });

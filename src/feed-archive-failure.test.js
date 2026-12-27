@@ -64,6 +64,17 @@ describe('renderFeed when the archive fetch fails', () => {
     expect(feed.scrollTop).toBe(430);
   });
 
+  it('prints one notice when the sentinel came into view twice during the load', async () => {
+    vi.stubGlobal('fetch', later((_, reject) => reject(new Error('timeout'))));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(archiveData(80));
+    lastIo().fire();
+    lastIo().fire();
+    await vi.waitFor(() => expect(sentinel()).toBeNull());
+    await nextTask();
+    expect($$('.load-notice', byId('feed'))).toHaveLength(1);
+  });
+
   it('lets a later render of #activity try once more', async () => {
     const fetchMock = later((_, reject) => reject(new Error('timeout')));
     vi.stubGlobal('fetch', fetchMock);

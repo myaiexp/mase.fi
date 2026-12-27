@@ -6,6 +6,7 @@
 // layout, so the observers are stubbed (feed-test-helpers.js; the IO stub is
 // hand-fired to simulate scroll-up). Archive lazy-load lives in feed-archive*.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { appData } from './data-test-helpers.js';
 import { byId } from './dom-test-helpers.js';
 import {
   installFeedDom, removeFeedStubs, makeData, lastIo, distinctDays, rows, dayHeaders, sentinel,
@@ -54,6 +55,24 @@ describe('renderFeed windowing', () => {
     // The batch prepended above the previous window: first row is now entry 50.
     expect(rows()[0].dataset.raw).toBe('commit 50');
     expect(rows().at(-1)?.dataset.raw).toBe('commit 449'); // newest still anchored at the bottom
+  });
+
+  it('keeps watching the sentinel while a reveal leaves older rows in memory', () => {
+    renderFeed('home', appData({ entries: makeData(450).entries.map((e) => ({ ...e, category: 'daily' })) }));
+    lastIo().fire(); // 200 → 400
+    expect(rows().length).toBe(400);
+    expect(sentinel()).toBeTruthy();
+    expect(lastIo().disconnected).toBe(false);
+  });
+
+  // command.js marks an active search's matches again on this event.
+  it('announces a relayout once the revealed rows are in the feed', () => {
+    renderFeed('activity', makeData(450), { navigate: () => {} });
+    /** @type {number[]} */
+    const seen = [];
+    byId('feed').addEventListener('feed:relayout', () => seen.push(rows().length));
+    lastIo().fire();
+    expect(seen).toEqual([400]);
   });
 
   it('reveals nothing when the observer reports the sentinel out of range', () => {

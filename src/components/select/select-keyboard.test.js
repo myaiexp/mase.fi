@@ -67,6 +67,20 @@ describe('base-select keyboard', () => {
     expect(press(getTrigger(el), 'Tab').defaultPrevented).toBe(false);
   });
 
+  it('Enter on a closed select is left to its button, whose click opens the menu', () => {
+    const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
+    expect(press(getTrigger(el), 'Enter').defaultPrevented).toBe(false);
+    expect(el.value).toBe('');
+  });
+
+  it('a letter that no option starts with keeps the highlight', () => {
+    const el = createSelect({ options: [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana' }] });
+    el.open();
+    press(getTrigger(el), 'ArrowDown');
+    press(getTrigger(el), 'z');
+    expect(getOptions(el).map((o) => o.classList.contains('active'))).toEqual([false, true]);
+  });
+
   it('ArrowDown/Up navigates options', () => {
     const el = createSelect({ options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C' }] });
     el.open();

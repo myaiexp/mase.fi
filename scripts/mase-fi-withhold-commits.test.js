@@ -67,6 +67,13 @@ describe('mase-fi-withhold-commits', () => {
     expect(readJson(file).entries).toEqual([counted('closed', '2026-10-10', 3)]);
   });
 
+  it('archives a count row from before the retention window, as the nightly compact would', () => {
+    writeJson(file, { projects: [], entries: [log('closed', '2026-07-13', 'in'), log('closed', '2026-07-12', 'out')] });
+    expect(run({ notPublic: ['closed'] }).status).toBe(0);
+    expect(readJson(file).entries).toEqual([counted('closed', '2026-07-13', 1)]);
+    expect(readJson(archive).entries).toEqual([counted('closed', '2026-07-12', 1)]);
+  });
+
   it('is idempotent, and finishes a run that stopped after the store was written', () => {
     writeJson(store, { entries: [log('closed', '2026-10-10', 'a')] });
     writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'a')] });

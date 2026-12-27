@@ -102,6 +102,20 @@ describe('fetchData project heat + recency', () => {
     expect(half.heat).toBe(0.5);
   });
 
+  // Projects are counted in entry order, oldest first.
+  it('scales by the busiest project even when a quieter one was active later', async () => {
+    const data = await load(
+      [{ name: 'Busy', channel: 'busy' }, { name: 'Half', channel: 'half' }],
+      [
+        { category: 'log', project: 'half', date: NEWER, text: 'c' },
+        { category: 'log', project: 'busy', date: IN, text: 'a' },
+        { category: 'log', project: 'busy', date: IN, text: 'b' },
+      ],
+    );
+    const { busy, half } = byChannel(data.projects);
+    expect([busy.heat, half.heat]).toEqual([1, 0.5]);
+  });
+
   it('gives heat 0 (not NaN) when there are no log/feature entries (maxCount floor)', async () => {
     const data = await load(
       [{ name: 'Idle', channel: 'idle' }],

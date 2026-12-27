@@ -42,6 +42,13 @@ describe('applyInitialChannel', () => {
     expect(location.hash).toBe('#/explorer'); // fromHash → hash left as-is
   });
 
+  it('a hash without the slash names the channel too', () => {
+    seed();
+    window.history.replaceState(null, '', '#explorer');
+    channels.applyInitialChannel();
+    expect(channels.getCurrentChannelId()).toBe('explorer');
+  });
+
   it('hash absent → defaults to home', () => {
     seed();
     window.history.replaceState(null, '', '/');

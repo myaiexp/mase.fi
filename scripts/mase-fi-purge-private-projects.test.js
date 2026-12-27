@@ -53,6 +53,12 @@ describe('mase-fi-purge-private — projects.json', () => {
     expect(readJson(list)).toEqual({ projects: [BETA] });
   });
 
+  it('publishes an empty list for a feed that has no projects array', () => {
+    writeJson(file, { entries: [] });
+    expect(run().status).toBe(0);
+    expect(readJson(list)).toEqual({ projects: [] });
+  });
+
   it('exits non-zero when projects.json cannot be rewritten, so the nightly run alerts', () => {
     writeJson(file, { entries: [], projects: [ACME, BETA] });
     mkdirSync(join(list, 'in-the-way'), { recursive: true });

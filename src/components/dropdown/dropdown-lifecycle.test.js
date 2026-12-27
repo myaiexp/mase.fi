@@ -2,7 +2,7 @@
 // <base-dropdown> lifecycle: children rendered after upgrade (the MutationObserver
 // re-bind), a swapped trigger, and disconnect teardown of the overlay listeners.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { menuOf } from './dropdown-test-helpers.js';
+import { collectSelects, menuOf } from './dropdown-test-helpers.js';
 import { trackDocumentListeners, nextTask, press } from '../../dom-test-helpers.js';
 /** @import { DropdownEl } from './dropdown-test-helpers.js' */
 
@@ -48,6 +48,20 @@ describe('base-dropdown lifecycle', () => {
     late.click();
     expect(received).toEqual(['late']);
     expect(el.isOpen).toBe(false);
+  });
+
+  it('an item that was there before a later one is added still fires select once', async () => {
+    const el = /** @type {DropdownEl} */ (document.createElement('base-dropdown'));
+    const first = item('first');
+    el.append(button('Open'), first);
+    document.body.appendChild(el);
+    el.appendChild(item('late'));
+    await nextTask();
+
+    const received = collectSelects(el);
+    el.open();
+    first.click();
+    expect(received).toEqual([{ value: 'first' }]);
   });
 
   it('a trigger added after connect opens the menu', async () => {

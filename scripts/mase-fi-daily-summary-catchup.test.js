@@ -78,6 +78,15 @@ describe('mase-fi-daily-summary — started by its timer', () => {
     expect(dailies()).toEqual([]);
   });
 
+  it('compacts against the missed day, not the day it runs on', () => {
+    // 90 days before 2026-12-09; counted from the 10th, this log would be archived.
+    const edge = log('2026-09-10', 'feat: edge');
+    const r = runAt('2026-12-10 06:10', [log('2026-12-09', 'feat: missed'), edge, log('2026-09-09', 'feat: aged')], TIMER);
+    expect(r.status).toBe(0);
+    expect(readJson(file).entries).toContainEqual(edge);
+    expect(readJson(join(dir, 'updates-archive.json')).entries.map((e) => e.text)).toEqual(['feat: aged']);
+  });
+
   it('still takes the day TODAY names', () => {
     runAt('2026-12-10 06:10', [log('2026-12-09', 'feat: y'), log('2026-12-01', 'feat: named')], { ...TIMER, TODAY: '2026-12-01' });
     expect(dailies()).toEqual([['2026-12-01', 'feat: named']]);

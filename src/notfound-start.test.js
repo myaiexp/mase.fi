@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { start } from './notfound-page.js';
 import { installNotFound, removeNotFound } from './notfound-test-helpers.js';
 import { hungFetch } from './data-test-helpers.js';
-import { $, byId } from './dom-test-helpers.js';
+import { $, byId, press } from './dom-test-helpers.js';
 /** @import { NotFoundEnv } from './notfound-test-helpers.js' */
 
 /** @type {NotFoundEnv['loc']} */
@@ -63,12 +63,16 @@ describe('start() — the matching ladder', () => {
     // parent prefixes and projects.json must not run.
     expect(requests()).toEqual(['HEAD /wp-admin/setup.php']);
     expect(bigLink().getAttribute('href')).toBe('/');
+    expect(byId('phead').textContent).toBe('/wp-admin/setup.php');
+    // 404.html ships that link; only the rendered none state answers Enter.
+    press(document, 'Enter');
+    expect(hrefWrites).toEqual(['/']);
   });
 
   it('a live parent prefix wins: countdown to it, named from projects.json', async () => {
     loc.pathname = '/explorer/operator';
     // The project url's trailing slash must not hide its name from the prefix.
-    serve({ live: ['/explorer'], projects: [{ ...EXPLORER, url: 'https://mase.fi/explorer/' }] });
+    serve({ live: ['/explorer'], projects: [GAMES, { ...EXPLORER, url: 'https://mase.fi/explorer/' }] });
     await start();
     expect(requests()).toEqual(['GET /projects.json', 'HEAD /explorer', 'HEAD /explorer/operator']);
     expect(bigLink().getAttribute('href')).toBe('/explorer');
@@ -98,6 +102,7 @@ describe('start() — the matching ladder', () => {
     serve({ projects: [EXPLORER, GAMES] });
     await start();
     expect(requests()).toEqual(['GET /projects.json', 'HEAD /exploer']);
+    expect(byId('phead').textContent).toBe('/exploer');
     expect(bigLink().getAttribute('href')).toBe('/explorer');
     expect(byId('tailnote').hidden).toBe(true);
     runOut();

@@ -51,6 +51,14 @@ describe('loadArchive', () => {
     expect(data.entries[0]).toMatchObject({ category: 'log', nick: 'git', projectRef: 'helm' });
   });
 
+  it('keeps an archived commit that matches a hot one of another project in day and subject', async () => {
+    const row = { category: 'log', date: '2026-01-01T10:00', text: 'chore: bump deps' };
+    stubFetch({ entries: [{ ...row, project: 'helm' }, { ...row, project: 'wander' }, row] });
+    const data = appData({ entries: [entry('log', 'activity', { ...row, projectRef: 'helm' })], hasArchive: true });
+    await loadArchive(data);
+    expect(data.entries.map((e) => e.projectRef ?? 'none').sort()).toEqual(['helm', 'none', 'wander']);
+  });
+
   // A failed load must not set archiveLoaded: logStats (behind both pinned cards)
   // reads it as "archive rows are in memory" and would drop stats.archivedLogs from the
   // all-history totals for the rest of the session (findings #9433, #9444).

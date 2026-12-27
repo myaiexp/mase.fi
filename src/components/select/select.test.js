@@ -40,6 +40,17 @@ describe('base-select', () => {
     expect(received[0]).toEqual({ value: 'foo', label: 'Foo' });
   });
 
+  it('change bubbles to a listener on a parent', () => {
+    const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
+    /** @type {unknown[]} */
+    const received = [];
+    const listen = (/** @type {Event} */ e) => received.push(/** @type {CustomEvent} */ (e).detail);
+    document.body.addEventListener('change', listen, { once: true });
+    el.open();
+    getOptions(el)[0].click();
+    expect(received).toEqual([{ value: 'a', label: 'A' }]);
+  });
+
   it('click option closes menu', () => {
     const el = createSelect({ options: [{ value: 'a', label: 'A' }] });
     getTrigger(el).click();

@@ -83,6 +83,22 @@ describe('buildRoutes', () => {
     const long = buildRoutes({ projects: [{ name: 'Wander', slug: 'wander', url: 'https://mase.fi/wander', desc: 'x'.repeat(49) }] });
     expect(long[0].caption).toBe('wander');
   });
+  it('captions with a desc of up to 48 characters, and with the slug when there is no name', () => {
+    const [short, nameless] = buildRoutes({ projects: [
+      { name: 'Wander', slug: 'wander', url: 'https://mase.fi/wander', desc: 'x'.repeat(48) },
+      { slug: 'tracker', url: 'https://mase.fi/tracker' },
+    ] });
+    expect(short.caption).toBe('x'.repeat(48));
+    expect(nameless.caption).toBe('tracker');
+  });
+  it('makes no route of a project that lives at the site root', () => {
+    const r = buildRoutes({ projects: [{ name: 'Home', slug: 'home', url: 'https://mase.fi/' }] });
+    expect(r.filter((x) => !x.extra)).toEqual([]);
+  });
+  it('matches a moved project by its subdomain when the slug differs', () => {
+    const [moved] = buildRoutes({ projects: [{ name: 'Spot Price', slug: 'spot-price', url: 'https://porssi.mase.fi' }] });
+    expect(moved.keys).toEqual(['porssi', 'spot-price', 'spot price']);
+  });
   it('shows an extra route as its href, captioned by its own caption', () => {
     expect(routes.find((r) => r.href === '/card-games')).toMatchObject({ label: '/card-games', caption: 'card games', keys: ['card-games'] });
   });
@@ -145,7 +161,14 @@ describe('decide', () => {
   });
   it('near-exact unique fuzzy hit is confident without a diff', () => {
     const d = decide({ prefixHit: null, candidates: fuzzyCandidates('/exploer', routes), path: '/exploer' });
-    expect(d).toMatchObject({ state: 'confident', target: '/explorer', diff: false });
+    expect(d).toMatchObject({ state: 'confident', target: '/explorer', targetCaption: 'map explorer', diff: false });
+  });
+  it('redirects past a runner-up only with a margin of 2', () => {
+    const state = (/** @type {number} */ best, /** @type {number} */ runner) => decide({
+      prefixHit: null, candidates: [candidate('/a', 'a', best), candidate('/b', 'b', runner)], path: '/ab',
+    }).state;
+    expect(state(1, 2)).toBe('fuzzy');
+    expect(state(1, 3)).toBe('confident');
   });
   it('moved app resolves confidently to its subdomain', () => {
     const d = /** @type {ConfidentPlan} */ (decide({ prefixHit: null, candidates: fuzzyCandidates('/diet', routes), path: '/diet' }));
@@ -169,6 +192,7 @@ describe('decide', () => {
 describe('reasonFor', () => {
   it('labels candidates for the pick-list', () => {
     expect(reasonFor(candidate('https://x.mase.fi', '', 0, 'subdomain'))).toBe('moved');
+    expect(reasonFor(candidate('/a', '', 0))).toBe('exact');
     expect(reasonFor(candidate('/a', '', 1))).toBe('1 char off');
     expect(reasonFor(candidate('/a', '', 3))).toBe('fuzzy');
   });
@@ -194,6 +218,10 @@ describe('isSafeRedirect', () => {
     expect(isSafeRedirect('https://mase.fi@evil.com', ORIGIN)).toBe(false);
     expect(isSafeRedirect('javascript:alert(1)', ORIGIN)).toBe(false);
     expect(isSafeRedirect('', ORIGIN)).toBe(false);
+  });
+  it('refuses another scheme on a mase.fi host', () => {
+    expect(isSafeRedirect('ftp://mase.fi/x', ORIGIN)).toBe(false);
+    expect(isSafeRedirect('ftp://diet.mase.fi', ORIGIN)).toBe(false);
   });
   // `new URL` throws on a target or origin it cannot parse. The guard has to
   // answer false: a throw would escape go() instead of refusing the navigation.
