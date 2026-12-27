@@ -54,6 +54,16 @@ describe('justifyLines', () => {
     expect(result).toHaveLength(2);
     expect(result[0].wordSpacing).toBeUndefined();
   });
+
+  // A space is 8px here, so a gap may grow by 16px.
+  it.each([
+    ['stretches a line whose gaps grow by two spaces', 21, 16],
+    ['leaves a line ragged when its gaps would grow by more', 20, undefined],
+  ])('%s', (_name, letters, wordSpacing) => {
+    // 'aa… b' and a next word too long to join it: one gap takes all the slack of 200px.
+    const text = `${'a'.repeat(letters)} b ${'c'.repeat(20)}`;
+    expect(justifyLines(prep(text), 200, 0)[0].wordSpacing).toBe(wordSpacing);
+  });
 });
 
 describe('truncate', () => {

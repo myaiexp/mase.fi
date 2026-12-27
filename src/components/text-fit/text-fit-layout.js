@@ -11,6 +11,10 @@ import { measureLineStats, layoutNextLine, materializeLineRange, walkLineRanges,
 
 export const DEFAULT_FONT = '13px monospace';
 
+// How many spaces' width justifying may add to each gap of a line. Past that the holes read
+// worse than a ragged edge: a narrow column has few gaps to share the slack of a long word.
+const MAX_ADDED_SPACES = 2;
+
 // Prepare `text` at `font`, stashing the font on the result so downstream
 // re-measurement (truncateLastLine) can reprepare slices at the same font.
 /**
@@ -101,8 +105,14 @@ function truncateLastLine(lineText, maxWidth, ellipsis, font) {
   return lineText.slice(0, ends[best]).trimEnd() + ellipsis;
 }
 
+// Width of one space. Measured between letters, as a trailing space has no paint width.
+/** @param {string} font */
+function spaceWidth(font) {
+  return measureNaturalWidth(doPrepare('n n', font)) - measureNaturalWidth(doPrepare('nn', font));
+}
+
 // Break text into justified lines: non-last lines get a `wordSpacing` (px) that
-// stretches them to maxWidth; the last line is left-aligned (or truncated with
+// stretches them to maxWidth, unless that takes more than MAX_ADDED_SPACES a gap; the last line is left-aligned (or truncated with
 // an ellipsis when the line count overflows maxLines).
 /**
  * @param {Prepared} prepared
@@ -127,6 +137,7 @@ export function justifyLines(prepared, maxWidth, maxLines) {
   const linesToShow = maxLines > 0 ? allLines.slice(0, maxLines) : allLines;
   const isOverflow = maxLines > 0 && allLines.length > maxLines;
   const font = getFont(prepared);
+  const maxSpacing = MAX_ADDED_SPACES * spaceWidth(font);
 
   /** @type {JustifiedLine[]} */
   const result = [];
@@ -142,11 +153,8 @@ export function justifyLines(prepared, maxWidth, maxLines) {
       // The space the line broke at is still in `text`, but it collapses when
       // painted and `width` excludes it, so it takes no share of the slack.
       const spaceCount = (text.trimEnd().match(/ /g) || []).length;
-      if (spaceCount > 0 && naturalWidth < maxWidth) {
-        result.push({ text, wordSpacing: (maxWidth - naturalWidth) / spaceCount });
-      } else {
-        result.push({ text });
-      }
+      const wordSpacing = spaceCount > 0 ? (maxWidth - naturalWidth) / spaceCount : 0;
+      result.push(wordSpacing > 0 && wordSpacing <= maxSpacing ? { text, wordSpacing } : { text });
     }
   }
   return result;
