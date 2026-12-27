@@ -105,7 +105,7 @@ describe('start() — the matching ladder', () => {
     expect(replace).toHaveBeenCalledWith('/explorer');
   });
 
-  it('never counts down to the path that just 404\'d (EXTRA_ROUTES dir with no index)', async () => {
+  it('never counts down to the path that just 404\'d (an EXTRA_ROUTES path that is down)', async () => {
     loc.pathname = '/demos/';
     serve({ projects: [EXPLORER, GAMES] });
     await start();
