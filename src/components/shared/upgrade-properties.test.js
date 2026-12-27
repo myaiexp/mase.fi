@@ -56,6 +56,12 @@ describe('pre-upgrade property writes', () => {
     expect(select.selectedOption?.label).toBe('Low');
   });
 
+  it('base-select: a value nobody set adds no attribute', () => {
+    const plain = document.createElement('base-select');
+    document.body.appendChild(plain);
+    expect(plain.hasAttribute('value')).toBe(false);
+  });
+
   it('base-tabs: activeIndex set before define selects that tab', () => {
     expect(Object.hasOwn(tabs, 'activeIndex')).toBe(false);
     expect(tabs.activeIndex).toBe(2);

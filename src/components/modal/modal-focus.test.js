@@ -170,4 +170,15 @@ describe('base-modal focus', () => {
     expect(fieldSpy).toHaveBeenCalled();
     expect(skippedSpy).not.toHaveBeenCalled();
   });
+
+  it('leaves every key but Tab to the last stop, such as typing in an input', () => {
+    const modal = createModal('<button>first</button><input>');
+    modal.open();
+    const input = $('input', modal);
+    input.focus();
+    for (const key of ['a', 'ArrowDown', 'Enter', 'Shift']) {
+      expect(press(input, key).defaultPrevented, key).toBe(false);
+      expect(focused(), key).toBe(input);
+    }
+  });
 });

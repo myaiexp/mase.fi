@@ -200,6 +200,14 @@ describe('startCountdown', () => {
     expect(byId('drain').style.width).toBe('60%');
   });
 
+  it('shows the drain bar while counting and hides it on cancel', () => {
+    vi.useFakeTimers();
+    startCountdown(PLAN, null);
+    expect(byId('drain').hidden).toBe(false);
+    press(document, 'Escape');
+    expect(byId('drain').hidden).toBe(true);
+  });
+
   it('reduced-motion shows buttons with no timer and never auto-redirects', () => {
     stubReducedMotion(true);
     vi.useFakeTimers();

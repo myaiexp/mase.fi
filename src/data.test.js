@@ -279,4 +279,9 @@ describe('fetchData routing', () => {
     expect(data.hasArchive).toBe(false);
     expect(data.stats.totalCommits).toBeUndefined();
   });
+
+  it('takes a project description from desc, empty when there is none', async () => {
+    stubFetch({ projects: [{ channel: 'a', desc: 'file browser' }, { channel: 'b' }], entries: [] });
+    expect((await fetchData()).projects.map((p) => p.description)).toEqual(['file browser', '']);
+  });
 });

@@ -35,6 +35,12 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     expect(hrefWrites).toEqual(['/']);
   });
 
+  it('any other key, and a digit without a candidate, does nothing', () => {
+    renderFuzzy('/exploer', CANDIDATES);
+    for (const key of ['0', '3', 'x', 'Enter', 'Escape']) press(document, key);
+    expect(hrefWrites).toEqual([]);
+  });
+
   it('1–n with ctrl/meta/alt held (browser tab switching) does not jump', () => {
     renderFuzzy('/exploer', CANDIDATES);
     for (const mod of ['ctrlKey', 'metaKey', 'altKey']) {
@@ -55,6 +61,12 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     renderNone(3);
     press(document, 'Enter');
     expect(hrefWrites).toEqual(['/']);
+  });
+
+  it('any other key on the none-state does nothing', () => {
+    renderNone(3);
+    for (const key of ['h', '1', 'Escape', ' ']) press(document, key);
+    expect(hrefWrites).toEqual([]);
   });
 
   it('Enter with ctrl/meta/alt held on the none-state does not go home', () => {
@@ -101,5 +113,14 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     const note = byId('pnote');
     expect(note.hidden).toBe(false);
     expect(note.textContent).toContain('200 chars');
+  });
+
+  it('shows a path of exactly 160 chars whole, with no truncation note', () => {
+    vi.useFakeTimers();
+    const path = '/explorer/' + 'x'.repeat(150);
+    renderConfident(path, { ...PLAN, state: 'confident', tail: path.slice(9), diff: true });
+    expect(byId('phead').textContent + byId('ptail').textContent).toBe(path);
+    expect(byId('pellip').hidden).toBe(true);
+    expect(byId('pnote').hidden).toBe(true);
   });
 });

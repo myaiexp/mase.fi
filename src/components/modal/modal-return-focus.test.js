@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Where focus goes when <base-modal> closes: back to what had it before open(), unless
 // focus is already somewhere else.
-import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createModal, focused } from './modal-test-helpers.js';
 import { $, $shadow, press } from '../../dom-test-helpers.js';
 
@@ -53,6 +53,13 @@ function clickBackdrop(modal) {
 }
 
 describe('base-modal closing returns focus', () => {
+  it('without scrolling the page to the opener', async () => {
+    const { opener, modal } = await openFromButton();
+    const focus = vi.spyOn(opener, 'focus');
+    modal.close();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
   /** @type {Array<[string, (modal: ModalEl) => void]>} */
   const WAYS = [
     ['Escape', () => { press(/** @type {Element} */ (focused()), 'Escape'); }],

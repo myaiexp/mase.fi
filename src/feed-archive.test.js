@@ -62,6 +62,17 @@ describe('renderFeed archive lazy-load', () => {
     expect(data.archiveLoaded).toBe(true);
   });
 
+  it('never fetches the archive for another channel, whose rows it does not hold', () => {
+    const { fetchMock } = holdFetch();
+    const data = archiveData(250);
+    for (const e of data.entries) e.category = 'daily';
+    renderFeed('home', data);
+    lastIo().fire(); // 200 → 250, everything #home has
+    expect(rows().length).toBe(250);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sentinel()).toBeNull();
+  });
+
   it('does not fetch the archive while the sentinel is out of range', () => {
     const { fetchMock } = holdFetch();
     render(archiveData(80)); // fits one window, so the next step is the fetch
@@ -198,6 +209,17 @@ describe('renderFeed when archived rows sort among the materialized rows', () =>
     render(data);
     await drain();
     expect(raws()).toEqual(['commit 0', 'commit 1', 'archived-new']);
+  });
+
+  // Rows are built with an empty message; laying them out is what fills it.
+  it('fills in the message of every row it rebuilds', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(/** @type {DOMRect} */ ({ width: 600 }));
+    stubArchive(['2026-07-01T10:00', 'archived-new']);
+    const data = archiveData(2);
+    render(data);
+    await drain();
+    const texts = rows().map((r) => r.querySelector('.msg')?.textContent);
+    expect(texts).toEqual(['commit 0', 'commit 1', 'archived-new'].map((t) => expect.stringContaining(t)));
   });
 
   it('keeps a server notice and the distance from the bottom across the rebuild', async () => {
