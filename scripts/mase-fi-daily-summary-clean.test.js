@@ -3,14 +3,11 @@
 // claude stub. One case per drop rule: mase-fi-daily-summary-clean-rules.test.js.
 // Grouping + summary-branch and fallback/skip/lock-guard suites live in
 // mase-fi-daily-summary.test.js, the alerts in mase-fi-daily-summary-alerts.test.js.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki } from './test-helpers.js';
 import { writeClaudeStub } from './claude-stub.js';
-
-// Each run spawns the whole script, which passes vitest's 5s default under a full run.
-vi.setConfig({ testTimeout: 20_000 });
 
 /** @type {string} */
 let TODAY;

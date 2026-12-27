@@ -1,13 +1,10 @@
 // Tests for which day mase-fi-daily-summary picks when its timer starts it late: a run
 // missed while the VPS was down fires at the next boot, usually on a later day.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { makeTempDir, cleanup, writeJson, readJson, runScript } from './test-helpers.js';
-
-// Each test spawns the whole script (see the main suite).
-vi.setConfig({ testTimeout: 30_000 });
 
 const TIMER = { TRIGGER_UNIT: 'mase-fi-daily-summary.timer' };
 

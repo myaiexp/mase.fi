@@ -1,9 +1,15 @@
 // Time-limited process spawning for the script tests
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
+import { vi } from 'vitest';
 
 // Longer than any script run takes, the ones that wait out a hung stub included.
-const TIME_LIMIT_MS = 60_000;
+export const TIME_LIMIT_MS = 60_000;
+
+// Applies to every suite that imports this file. vitest's 5 s default fails tests that
+// spawn several scripts when the machine is loaded; above TIME_LIMIT_MS, a hang is
+// reported by the spawn limit, which names the command.
+vi.setConfig({ testTimeout: 2 * TIME_LIMIT_MS, hookTimeout: 2 * TIME_LIMIT_MS });
 
 /**
  * @typedef {object} SpawnOpts

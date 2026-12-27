@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { runScript, scriptEnv, makeTempDir, cleanup, SCRIPTS_DIR } from './test-helpers.js';
-import { runBash, spawnBounded } from './test-spawn.js';
+import { runBash, spawnBounded, TIME_LIMIT_MS } from './test-spawn.js';
 
 const LIVE_VARS = [
   'UPDATES_FILE', 'ARCHIVE_FILE', 'CLAUDE_BIN', 'SHOWCASE_API', 'PRIVATE_API',
@@ -39,7 +39,7 @@ function isRunning(pidFile) {
   }
 }
 
-describe('the time limit on spawned scripts', { timeout: 20_000 }, () => {
+describe('the time limit on spawned scripts', () => {
   /** @type {string} */
   let dir;
   beforeEach(() => { dir = makeTempDir(); });
@@ -68,6 +68,12 @@ describe('the time limit on spawned scripts', { timeout: 20_000 }, () => {
     const r = runBash('echo "$1 $WORD $(cat)"; exit 3', ['a b'], { env: { ...process.env, WORD: 'c' }, input: 'd' });
     expect(r).toEqual({ status: 3, stdout: 'a b c d\n', stderr: '' });
   });
+});
+
+// A loaded machine stretches a run past vitest's 5 s default; the spawn limit, which names
+// the command that hung, has to be what ends one.
+it('gives a test that spawns more time than one spawned command may take', ({ task }) => {
+  expect(task.timeout).toBeGreaterThan(TIME_LIMIT_MS);
 });
 
 describe('runScript', () => {

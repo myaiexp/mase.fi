@@ -1,15 +1,11 @@
 // Tests for mase-fi-daily-summary's feed-embargo gate: a project under an embargo, or
 // one whose embargo cannot be checked, gets no daily entry and no summarizer call, and
 // a project held back while the run summarizes gets no daily entry either.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeHelmStub, readHelmCalls } from './test-helpers.js';
 import { writeClaudeStub } from './claude-stub.js';
-
-// Each run spawns the whole script (jq, curl, the compactor, the stubs): ~2s alone on
-// the VPS, and past vitest's 5s default once the other script suites run beside it.
-vi.setConfig({ testTimeout: 20_000 });
 
 /** @type {string} */
 let TODAY;

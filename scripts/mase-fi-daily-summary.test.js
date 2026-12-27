@@ -4,15 +4,11 @@
 // unreachable or a local file, and the notifier is a no-op stub. clean_lines() lives in
 // the -clean suite, the alerts (compact, degraded run, on_exit, notify transport) in the
 // -alerts suite.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeHelmStub, readHelmCalls } from './test-helpers.js';
 import { writeClaudeStub, readClaudeArgv, readClaudeStdin } from './claude-stub.js';
-
-// Each run spawns the whole script (jq, curl, the compactor, the stubs): ~2s alone on
-// the VPS, and past vitest's 5s default once the other script suites run beside it.
-vi.setConfig({ testTimeout: 20_000 });
 
 /** @type {string} */
 let TODAY;
