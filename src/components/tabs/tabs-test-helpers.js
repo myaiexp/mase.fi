@@ -35,7 +35,7 @@ export function tabButtons(tabs) {
 }
 
 /**
- * Indices of the panels on show: exactly the active one, when #applyActive works.
+ * Indices of the panels on show: exactly the active one, when #show works.
  * @param {HTMLElement[]} tabEls
  * @returns {number[]}
  */

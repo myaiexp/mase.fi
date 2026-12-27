@@ -62,11 +62,15 @@ export function renderFeed(id, data, { navigate } = {}) {
   const { frag, rows } = buildRows(entries.slice(entries.length - shown), id);
 
   // The top sentinel precedes the rows and is watched by the IntersectionObserver
-  // to materialize the next older batch. It exists only when older entries remain.
+  // to materialize the next older batch. It exists only when older entries remain;
+  // command.js reads that for its search hint, on the relayout announced below.
+  const needsArchive = id === 'activity' && data.hasArchive && !data.archiveLoaded;
+  const hasOlder = shown < entries.length || needsArchive;
   const sentinel = document.createElement('div');
   sentinel.className = 'feed-top-sentinel';
   sentinel.setAttribute('aria-hidden', 'true');
-  $feed.replaceChildren(sentinel, frag);
+  $feed.replaceChildren(frag);
+  if (hasOlder) $feed.prepend(sentinel);
   if (data.loadFailed) $feed.appendChild(noticeLine(HOT_FAILED, 'load-notice'));
 
   // Pretext lays out each .msg into <span class="line"> children.
@@ -79,12 +83,10 @@ export function renderFeed(id, data, { navigate } = {}) {
 
   $feed.scrollTop = $feed.scrollHeight;
 
-  const needsArchive = id === 'activity' && data.hasArchive && !data.archiveLoaded;
   /** @type {WindowState} */
   const state = { entries, shown, channelId: id, io: null, data, loadingArchive: false, archiveSettled: false };
   windowState.set($feed, state);
-  if (shown < entries.length || needsArchive) observeTopSentinel($feed, state, sentinel);
-  else sentinel.remove();
+  if (hasOlder) observeTopSentinel($feed, state, sentinel);
 
   // playJitter applies the reduced-motion policy itself.
   // Each row is laid out again from dataset.raw at the width it has when its
@@ -166,7 +168,7 @@ function revealOlder($feed, state, sentinel) {
 function loadArchiveOrRetireSentinel($feed, state, sentinel) {
   const { channelId, data } = state;
   if (channelId !== 'activity' || !data.hasArchive || state.archiveSettled) {
-    dropSentinel(state, sentinel);
+    dropSentinel($feed, state, sentinel);
     return;
   }
   if (state.loadingArchive) return;
@@ -186,9 +188,11 @@ function loadArchiveOrRetireSentinel($feed, state, sentinel) {
     const before = previous.length;
     state.entries = entriesFor(channelId, data);
     if (!sameTail(previous, state.entries, state.shown)) rebuildWindow($feed, state, sentinel);
-    if (state.shown < state.entries.length) revealOlder($feed, state, sentinel);
-    else dropSentinel(state, sentinel);
+    // Before the sentinel goes: dropSentinel announces the end of the feed, and
+    // command.js then looks for this notice.
     if (data.archiveFailed) prependNotice($feed, ARCHIVE_FAILED);
+    if (state.shown < state.entries.length) revealOlder($feed, state, sentinel);
+    else dropSentinel($feed, state, sentinel);
     // navigate() already wrote the topic count from the hot window. The feed
     // can't import channels.js, so announce a merge that actually added rows.
     if (state.entries.length > before) $feed.dispatchEvent(new CustomEvent('feed:archive'));
@@ -196,8 +200,8 @@ function loadArchiveOrRetireSentinel($feed, state, sentinel) {
     // A render bug past the merge: retire the sentinel so every later
     // intersection does not rethrow, and leave a trace.
     console.warn('renderFeed: failed to reveal archived rows', err);
-    dropSentinel(state, sentinel);
     if (windowState.get($feed) === state) prependNotice($feed, ARCHIVE_FAILED);
+    dropSentinel($feed, state, sentinel);
   });
 }
 
@@ -268,12 +272,14 @@ function rebuildWindow($feed, state, sentinel) {
   announceRelayout($feed);
 }
 
-// No older rows can appear: stop observing the top sentinel and remove it.
+// No older rows can appear: stop observing the top sentinel, remove it and say so.
 /**
+ * @param {HTMLElement} $feed
  * @param {WindowState} state
  * @param {HTMLElement} sentinel
  */
-function dropSentinel(state, sentinel) {
+function dropSentinel($feed, state, sentinel) {
   state.io?.disconnect();
   sentinel.remove();
+  $feed.dispatchEvent(new CustomEvent('feed:end'));
 }

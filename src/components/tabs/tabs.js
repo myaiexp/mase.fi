@@ -25,6 +25,10 @@ class BaseTabs extends HTMLElement {
   /** @type {HTMLElement} */
   #tablist;
   #activeIndex = 0;
+  // The tab at #activeIndex, so an update finds it again after tabs around it were added,
+  // removed or moved. `active` cannot tell: a tab shown by default does not carry it.
+  /** @type {HTMLElement | undefined} */
+  #activeTab;
   /** @type {HTMLElement[]} */
   #tabs = [];
   // Each tab keeps one button for as long as it exists. Replacing the button on an
@@ -78,8 +82,7 @@ class BaseTabs extends HTMLElement {
     this.#placeButtons(children.map((tabEl) => this.#syncButton(tabEl)));
 
     // Not through selectTab: an update of the tabs is not a tab-change.
-    this.#activeIndex = this.#pickActiveIndex();
-    this.#applyActive();
+    this.#show(this.#pickActiveIndex());
     if (focused) this.#keepFocus(focused);
   }
 
@@ -134,17 +137,18 @@ class BaseTabs extends HTMLElement {
     if (target !== activeElement) target?.focus({ preventScroll: true });
   }
 
-  // The tab an update selects: the one marked `active`, else the current index
-  // clamped to the list, else the first enabled tab. A disabled tab is passed over
-  // because its button cannot take focus, and as the only Tab stop it would make
-  // the tablist unreachable by keyboard. It is picked only when every tab is
+  // The tab an update selects: the one marked `active`, else the one on show (or, if
+  // it is gone, the tab now at its index), else the first enabled tab. A disabled tab
+  // is passed over because its button cannot take focus, and as the only Tab stop it
+  // would make the tablist unreachable by keyboard. It is picked only when every tab is
   // disabled. `active` stays on a disabled tab, so enabling it selects it again.
   /** @returns {number} */
   #pickActiveIndex() {
     const tabs = this.#tabs;
     /** @type {(el: HTMLElement) => boolean} */
     const isEnabled = (el) => !el.hasAttribute('disabled');
-    const current = Math.max(0, Math.min(this.#activeIndex, tabs.length - 1));
+    const shown = this.#activeTab ? tabs.indexOf(this.#activeTab) : -1;
+    const current = shown !== -1 ? shown : Math.max(0, Math.min(this.#activeIndex, tabs.length - 1));
 
     const marked = tabs.findIndex((el) => el.hasAttribute('active') && isEnabled(el));
     if (marked !== -1) return marked;
@@ -182,8 +186,7 @@ class BaseTabs extends HTMLElement {
     });
     this.#syncingActiveAttr = false;
 
-    this.#activeIndex = index;
-    this.#applyActive();
+    this.#show(index);
 
     this.dispatchEvent(new CustomEvent('tab-change', {
       detail: { index, label: tabEl.getAttribute('label') || '' },
@@ -192,7 +195,12 @@ class BaseTabs extends HTMLElement {
     }));
   }
 
-  #applyActive() {
+  // Make the tab at `index` the selected one: its button, and its panel on show.
+  /** @param {number} index */
+  #show(index) {
+    this.#activeIndex = index;
+    this.#activeTab = this.#tabs[index];
+
     const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (this.#tablist.querySelectorAll('button'));
     buttons.forEach((btn, idx) => {
       const isActive = idx === this.#activeIndex;
@@ -246,7 +254,7 @@ class BaseTabs extends HTMLElement {
 customElements.define('base-tabs', BaseTabs);
 
 // <base-tab> is a simple container; the parent <base-tabs> owns all display
-// logic (show/hide via #applyActive), so no connection-time work is needed here.
+// logic (show/hide via #show), so no connection-time work is needed here.
 class BaseTab extends HTMLElement {
   static observedAttributes = ['label', 'active', 'disabled'];
 

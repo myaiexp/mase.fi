@@ -9,7 +9,7 @@ import { createAutocomplete } from './command-complete.js';
 /** @import { AppData } from './types.js' */
 /** @import { Command, Match } from './command-complete.js' */
 
-// Module state — everything below is set by initCommand, except searchTerm.
+// Module state — everything below is set by initCommand, except the search.
 /** @type {AppData} */
 let data;
 /** @type {Command[]} */
@@ -17,6 +17,7 @@ let commands = [];
 /** @type {ReturnType<typeof createAutocomplete>} */
 let autocomplete;
 let searchTerm = '';
+let searchMatches = 0;
 /** @type {HTMLElement} */
 let $cmd;
 /** @type {HTMLInputElement} */
@@ -32,16 +33,23 @@ let $feed;
 /** @param {string} term */
 function search(term) {
   searchTerm = term.toLowerCase();
-  return applySearch($feed, searchTerm);
+  searchMatches = applySearch($feed, searchTerm);
 }
 
-// Show the active search's match count in the hint. A dimmed feed with only
-// "esc clear" reads as a broken channel when nothing matches, so say so.
-/** @param {number} matches */
-function renderSearchHint(matches) {
-  $cmdHint.innerHTML = matches
-    ? `<kbd>esc</kbd> clear`
-    : `no matches · <kbd>esc</kbd> clear`;
+// What to say when no row matches. Only the rows in the feed are searched, so "no
+// matches" is a claim about the channel only once the feed has them all: its top
+// sentinel is there while older rows remain, a load notice when some could not load.
+function noMatchesText() {
+  if ($feed.querySelector('.feed-top-sentinel')) return 'no matches yet · scroll up for older';
+  if ($feed.querySelector('.load-notice')) return 'no matches in loaded rows';
+  return 'no matches';
+}
+
+// Say in the hint when the active search matches nothing: a dimmed feed with only
+// "esc clear" reads as a broken channel.
+function renderSearchHint() {
+  const clear = `<kbd>esc</kbd> clear`;
+  $cmdHint.innerHTML = searchMatches ? clear : `${noMatchesText()} · ${clear}`;
 }
 
 function updateMode() {
@@ -66,7 +74,8 @@ function updateMode() {
     autocomplete.hide();
     if (v.trim()) {
       $cmd.classList.add('mode-search');
-      renderSearchHint(search(v.trim()));
+      search(v.trim());
+      renderSearchHint();
     } else {
       $cmdHint.innerHTML = '';
       search('');
@@ -230,7 +239,14 @@ export function initCommand(loadedData) {
   // freshly laid rows carry no highlights and may match differently, so an
   // active search is re-applied and its hint recounted.
   $feed.addEventListener('feed:relayout', () => {
-    if (searchTerm) renderSearchHint(applySearch($feed, searchTerm));
+    if (!searchTerm) return;
+    search(searchTerm);
+    renderSearchHint();
+  });
+  // Fires when the feed has no older rows left to reveal. The rows are the same, so
+  // only the hint changes.
+  $feed.addEventListener('feed:end', () => {
+    if (searchTerm) renderSearchHint();
   });
 
   $cmdInput.addEventListener('input', updateMode);
