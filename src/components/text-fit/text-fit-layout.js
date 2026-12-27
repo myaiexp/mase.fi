@@ -33,17 +33,10 @@ function getFont(prepared) {
   return prepared._font || DEFAULT_FONT;
 }
 
-// Full rendered text of a prepared object, or null when there's nothing to
-// render (null prepared, no segments, or empty text). Callers map null to their
-// own empty value — [] for justifyLines, '' for truncate/wrapOptimal — so the
-// three empty-input guards live in one place instead of being copy-pasted.
-/** @param {Prepared | null} prepared */
+// The whole text, unwrapped. Empty text has no lines, so each caller returns early on it.
+/** @param {Prepared} prepared */
 function fullTextOf(prepared) {
-  if (!prepared) return null;
-  const segments = prepared.segments;
-  if (!segments || segments.length === 0) return null;
-  const fullText = segments.join('');
-  return fullText || null;
+  return prepared.segments.join('');
 }
 
 // Wrap `prepared` at `width`, returning each line's text as an array. Callers
@@ -129,7 +122,7 @@ function spaceWidth(font) {
  * @returns {JustifiedLine[]}
  */
 export function justifyLines(prepared, maxWidth, maxLines) {
-  if (fullTextOf(prepared) === null) return [];
+  if (!fullTextOf(prepared)) return [];
 
   // One walk yields each line's text AND its paint width, avoiding a per-line
   // prepareWithSegments re-measure. The width here is identical to
@@ -178,7 +171,7 @@ export function justifyLines(prepared, maxWidth, maxLines) {
  */
 export function truncate(prepared, maxWidth, maxLines, ellipsis = '…') {
   const fullText = fullTextOf(prepared);
-  if (fullText === null) return '';
+  if (!fullText) return '';
 
   if (maxLines === 0 || measureLineStats(prepared, maxWidth).lineCount <= maxLines) return fullText;
 
@@ -212,7 +205,7 @@ export function truncate(prepared, maxWidth, maxLines, ellipsis = '…') {
  * @param {number} maxLines
  */
 export function wrapOptimal(prepared, maxWidth, maxLines) {
-  if (fullTextOf(prepared) === null) return '';
+  if (!fullTextOf(prepared)) return '';
 
   const stats = measureLineStats(prepared, maxWidth);
 

@@ -96,11 +96,6 @@ describe('truncate', () => {
 });
 
 describe('wrapOptimal', () => {
-  it('returns empty string for null prepared', () => {
-    // null is off-contract on purpose: the guard for an unprepared element is what's tested.
-    expect(wrapOptimal(/** @type {any} */ (null), 200, 2)).toBe('');
-  });
-
   it('returns empty string for empty text', () => {
     expect(wrapOptimal(prep(''), 200, 2)).toBe('');
   });
