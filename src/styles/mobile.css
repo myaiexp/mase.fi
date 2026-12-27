@@ -117,7 +117,10 @@
   .topic-meta .mode { display: none; }
 
   .feed { padding: 6px 14px 14px; }
-  .cmd { padding: 10px 14px; }
+  /* A hint too long to stand beside the input goes on its own line below it, instead of
+     wrapping into a tall narrow column. */
+  .cmd { padding: 10px 14px; flex-wrap: wrap; }
+  .cmd-input { flex: 1 1 14ch; min-width: 0; }
   .feed-row, .feed-day {
     column-gap: 8px;
     font-size: 13px;
