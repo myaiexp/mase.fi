@@ -3,7 +3,7 @@
 // custom element in text-fit.js imports these and owns lifecycle/rendering.
 // All three take `maxLines` as a whole number, where 0 means no limit.
 
-/** @import { PreparedTextWithSegments } from '@chenglou/pretext' */
+/** @import { LayoutCursor, PreparedTextWithSegments } from '@chenglou/pretext' */
 /** @typedef {PreparedTextWithSegments & { _font?: string }} Prepared A prepared text with the font stashed by doPrepare. */
 /** @typedef {{ text: string, wordSpacing?: number }} JustifiedLine */
 
@@ -62,10 +62,18 @@ function collectLines(prepared, width) {
   return lines;
 }
 
-// Built on first use: every component ships in one script, so a throw here at load
-// (no Intl.Segmenter) would leave the components after this one unregistered.
+// Built on first use: most texts are never cut.
 /** @type {Intl.Segmenter | undefined} */
 let graphemes;
+
+// The characters of `text`, a combined one whole. Without Intl.Segmenter (Firefox before
+// 125) these are code points, which can split a combined emoji but never one surrogate pair.
+/** @param {string} text */
+function splitCharacters(text) {
+  if (!Intl.Segmenter) return Array.from(text);
+  graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  return Array.from(graphemes.segment(text), (g) => g.segment);
+}
 
 // Cuts between graphemes: a code-unit cut can halve an emoji, and the lone
 // surrogate left behind paints as a replacement glyph.
@@ -86,8 +94,8 @@ function truncateLastLine(lineText, maxWidth, ellipsis, font) {
   // monotonic non-decreasing in j, so binary search for the largest fitting
   // prefix in O(log N) measurements. j = 0 (the empty string, width 0) always
   // fits, so `best` is never left unset.
-  graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  const ends = [0, ...Array.from(graphemes.segment(lineText), (g) => g.index + g.segment.length)];
+  const ends = [0];
+  for (const char of splitCharacters(lineText)) ends.push(ends[ends.length - 1] + char.length);
   let lo = 0;
   let hi = ends.length - 1;
   let best = 0;
@@ -177,9 +185,10 @@ export function truncate(prepared, maxWidth, maxLines, ellipsis = '…') {
   // Walk lines, collecting all visible lines
   /** @type {string[]} */
   const lines = [];
-  let cursor = { segmentIndex: 0, graphemeIndex: 0 };
+  /** @type {LayoutCursor | undefined} */
+  let cursor;
   for (let i = 0; i < maxLines; i++) {
-    const line = layoutNextLine(prepared, cursor, maxWidth);
+    const line = layoutNextLine(prepared, maxWidth, cursor);
     if (!line) break;
     if (i < maxLines - 1) {
       lines.push(line.text);

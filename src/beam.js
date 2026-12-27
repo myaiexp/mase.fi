@@ -120,7 +120,7 @@ function measureCharGrid(asciiEl, logoText) {
   const longest = rows.reduce((a, b) => a.length > b.length ? a : b, '');
   let width;
   try {
-    // Throws without Intl.Segmenter or a 2D canvas context.
+    // Throws without a 2D canvas context.
     width = measureNaturalWidth(prepareWithSegments(longest, fontShorthand, { whiteSpace: 'pre-wrap' }));
   } catch (err) {
     console.warn('mountBeam: cannot measure the logo, leaving it static', err);

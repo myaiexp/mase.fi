@@ -87,7 +87,7 @@ describe('mountBeam', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  // What pretext does with no Intl.Segmenter or no 2D canvas. navigate() renders the
+  // What pretext does with no 2D canvas. navigate() renders the
   // feed right after the card this runs in, so a throw here would leave #home empty.
   it('when pretext cannot measure, keeps the plain logo, warns and returns without scheduling', () => {
     stubReducedMotion(false);

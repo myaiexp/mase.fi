@@ -11,20 +11,16 @@ let justifyLines;
 let truncate;
 /** @type {typeof import('./text-fit-layout.js').wrapOptimal} */
 let wrapOptimal;
-/** @type {typeof import('@chenglou/pretext').prepareWithSegments} */
-let prepareWithSegments;
+/** @type {typeof import('./text-fit-layout.js').doPrepare} */
+let doPrepare;
 beforeAll(async () => {
   stubTextMeasure(); // 8px per character
-  ({ justifyLines, truncate, wrapOptimal } = await import('./text-fit-layout.js'));
-  ({ prepareWithSegments } = await import('@chenglou/pretext'));
+  ({ doPrepare, justifyLines, truncate, wrapOptimal } = await import('./text-fit-layout.js'));
 });
 
 /** @param {string} text @returns {Prepared} */
 function prep(text) {
-  /** @type {Prepared} */
-  const result = prepareWithSegments(text, DEFAULT_FONT);
-  result._font = DEFAULT_FONT;
-  return result;
+  return doPrepare(text, DEFAULT_FONT);
 }
 
 describe('justifyLines', () => {
@@ -156,5 +152,34 @@ describe('ellipsis cut on multi-code-unit characters', () => {
   it.each(chars)('keeps $name when all of it fits', ({ char }) => {
     const fits = 'A'.repeat(24 - char.length) + char;
     expect(truncate(prep(fits + 'A'.repeat(30)), 200, 1)).toBe(fits + '…');
+  });
+});
+
+// 200px holds 25 characters: 20 of filler, then the word, which wraps after its 5th.
+describe('a word the browser would keep whole', () => {
+  const FILLER = 'aaaa bbbb cccc dddd ';
+
+  it.each([
+    'eeee`ffff', 'eee `ffff`', 'eeee(ffff)', 'eeee[ffff]', 'eeee=ffff', 'eeee<ffff>', 'eeee&ffff',
+    'eeee#ffff', 'eeee@ffff', 'eeee*ffff', 'eeee~ffff', 'eeee^ffff', 'eee "ffff"', 'eee (`ffff`)',
+    'eeeee`fff', 'eeeee=fff', 'eeeee/fff', 'eeee(`äfff`)', "eeee='ff'",
+  ])('%s goes to the next line in one piece', (word) => {
+    const text = FILLER + word;
+    const split = text.lastIndexOf(' ') + 1;
+    const lines = wrapOptimal(prep(text), 200, 0).split('\n');
+    expect(lines).toEqual([text.slice(0, split), text.slice(split)]);
+    expect(justifyLines(prep(text), 200, 0).map((l) => l.text)).toEqual(lines);
+    expect(truncate(prep(text), 200, 2)).toBe(text);
+    expect(truncate(prep(`${text} gggg hhhh iiii jjjj kkkk`), 200, 2).split('\n')[0]).toBe(lines[0]);
+  });
+
+  // Not '/': Firefox breaks after it and Chrome, whose rules pretext uses here, does not.
+  it.each(['eeee-ffff', 'eeee?ffff'])('%s still breaks after its fifth character', (word) => {
+    expect(wrapOptimal(prep(FILLER + word), 200, 0).split('\n')).toEqual([FILLER + word.slice(0, 5), word.slice(5)]);
+  });
+
+  it('still breaks beside Chinese text, which wraps anywhere', () => {
+    expect(wrapOptimal(prep(FILLER + 'eee`漢字漢字'), 200, 0).split('\n')).toHaveLength(2);
+    expect(wrapOptimal(prep(FILLER + 'eeee漢`ffff'), 200, 0).split('\n')).toEqual([`${FILLER}eeee漢`, '`ffff']);
   });
 });
