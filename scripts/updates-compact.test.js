@@ -199,6 +199,19 @@ describe('compact_updates_json — strip commits + archive old logs (finding #88
     expect(readOut(archDst).entries).toHaveLength(1);
   });
 
+  it('takes logFirst and logLast from the dated logs, not from an undated one', () => {
+    writeFileSync(hotSrc, JSON.stringify({
+      projects: [],
+      entries: [
+        { date: '2026-08-20', category: 'log', project: 'beta', text: 'recent' },
+        { category: 'log', project: 'beta', text: 'undated' },
+        { date: '2026-01-01', category: 'log', project: 'beta', text: 'ancient' },
+      ],
+    }));
+    expect(compactViaShell(hotSrc, '', hotDst, archDst, '2026-06-01').status).toBe(0);
+    expect(readOut(hotDst).stats).toMatchObject({ logFirst: '2026-01-01', logLast: '2026-08-20', totalCommits: 3 });
+  });
+
   it('keeps every log, undated ones included, when the cutoff is empty', () => {
     writeFileSync(hotSrc, JSON.stringify({
       projects: [],

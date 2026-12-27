@@ -86,6 +86,12 @@ describe('mase-fi-purge-private — mention report', () => {
     expect(mentioned(run(['acme', 'beta']))).toEqual(['still mentioned: home 2026-10-01 (daily)']);
   });
 
+  it('prints one line for several rows of the same project, day and category', () => {
+    writeJson(file, { projects: [], entries: [daily('2026-10-01', 'acme, part one'), daily('2026-10-01', 'acme, part two')] });
+    writeJson(archive, { entries: [] });
+    expect(mentioned(run(['acme']))).toEqual(['still mentioned: home 2026-10-01 (daily)']);
+  });
+
   // Production: 25 private names, ~17k rows. The per-name regex took 68s there,
   // past helm's execFile timeout. A third of that feed must finish well inside it.
   it('scans 6,000 rows against 25 names in under 10s', () => {
