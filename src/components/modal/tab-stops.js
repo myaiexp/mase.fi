@@ -213,18 +213,19 @@ export function firstCandidate(order, backwards) {
 }
 
 /**
- * Whether travel through `order` meets an image map first: a mapped image lies before the entry
- * that firstCandidate gives, or that entry is a link of one. Firefox 154 finds the links
- * of a slotted image next, wherever their map is, and then does not move focus at all.
+ * Whether the browser itself can carry Tab on through `order`: it meets a place where it
+ * may stop, and no image map comes first. Firefox 154 finds the links of a slotted image
+ * next, wherever their map is, and then does not move focus at all.
  * @param {TabEntry[]} order
  * @param {boolean} backwards
  * @returns {boolean}
  */
-export function meetsImageMap(order, backwards) {
-  const travel = backwards ? [...order].reverse() : order;
-  const next = travel.findIndex(({ stop, unsure }) => stop || unsure);
-  if (next === -1) return false;
-  return isArea(travel[next].el) || travel.slice(0, next).some(({ mapped }) => mapped);
+export function browserCanMove(order, backwards) {
+  for (const { el, stop, unsure, mapped } of backwards ? [...order].reverse() : order) {
+    if (stop || unsure) return !isArea(el);
+    if (mapped) return false;
+  }
+  return false;
 }
 
 /**
