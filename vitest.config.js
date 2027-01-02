@@ -105,6 +105,7 @@ export default defineConfig({
         'src/components/context-menu/context-menu-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/modal/modal-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/select/select-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
+        'src/components/tabs/pick-tab.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/tabs/tabs-styles.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/components/index.js': { lines: 100, functions: 100, statements: 100, branches: 100 },
       },

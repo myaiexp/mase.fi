@@ -1,6 +1,7 @@
 // <base-tabs> + <base-tab> — accessible tab panel component with keyboard navigation
 import { nextEnabledIndex } from '../shared/menu-nav.js';
 import { mountShadow } from '../shared/mount-shadow.js';
+import { pickTabIndex, staleMarks } from './pick-tab.js';
 import { tabsStyles, tabsTemplate } from './tabs-styles.js';
 import { upgradeProperties } from '../shared/upgrade-properties.js';
 
@@ -35,7 +36,7 @@ class BaseTabs extends HTMLElement {
   // update would drop the keyboard focus it may hold.
   /** @type {WeakMap<HTMLElement, HTMLButtonElement>} */
   #buttons = new WeakMap();
-  // Set while selectTab is moving the `active` attribute between tabs, so the
+  // Set while selectTab or an update is moving the `active` attribute between tabs, so the
   // resulting BaseTab.attributeChangedCallback → _updateTabs re-entry is skipped:
   // halfway through the move no tab or two tabs are marked, and _updateTabs would
   // pick the active index from that.
@@ -60,6 +61,7 @@ class BaseTabs extends HTMLElement {
   }
 
   get activeIndex() {
+    this.#catchUp();
     return this.#activeIndex;
   }
 
@@ -68,13 +70,26 @@ class BaseTabs extends HTMLElement {
     this.selectTab(i);
   }
 
-  _updateTabs() {
-    // Ignore the re-entrant call selectTab provokes when it moves `active`.
-    if (this.#syncingActiveAttr) return;
-
-    const children = /** @type {HTMLElement[]} */ (Array.from(this.children)).filter(
+  /** @returns {HTMLElement[]} */
+  #tabChildren() {
+    return /** @type {HTMLElement[]} */ (Array.from(this.children)).filter(
       (el) => el.tagName.toLowerCase() === 'base-tab'
     );
+  }
+
+  // slotchange arrives only after the running script, so a host that changes the tabs and
+  // then uses them in one go gets here first. Called before any index is read or looked up.
+  #catchUp() {
+    const children = this.#tabChildren();
+    const isCurrent = children.length === this.#tabs.length && children.every((el, i) => el === this.#tabs[i]);
+    if (!isCurrent) this._updateTabs();
+  }
+
+  _updateTabs() {
+    // Ignore the re-entrant call provoked by moving `active`.
+    if (this.#syncingActiveAttr) return;
+
+    const children = this.#tabChildren();
     this.#tabs = children;
 
     // Only a tab button can hold focus here; panel content is outside the shadow root.
@@ -82,7 +97,11 @@ class BaseTabs extends HTMLElement {
     this.#placeButtons(children.map((tabEl) => this.#syncButton(tabEl)));
 
     // Not through selectTab: an update of the tabs is not a tab-change.
-    this.#show(this.#pickActiveIndex());
+    const index = pickTabIndex(children, this.#activeTab, this.#activeIndex);
+    this.#syncingActiveAttr = true;
+    staleMarks(children, index).forEach((el) => el.removeAttribute('active'));
+    this.#syncingActiveAttr = false;
+    this.#show(index);
     if (focused) this.#keepFocus(focused);
   }
 
@@ -97,7 +116,10 @@ class BaseTabs extends HTMLElement {
       btn = document.createElement('button');
       btn.setAttribute('role', 'tab');
       // Looked up on click, because the tab's index changes as others come and go.
-      btn.addEventListener('click', () => this.selectTab(this.#tabs.indexOf(tabEl)));
+      btn.addEventListener('click', () => {
+        this.#catchUp();
+        this.selectTab(this.#tabs.indexOf(tabEl));
+      });
       this.#buttons.set(tabEl, btn);
     }
     const panelId = ensurePanelId(tabEl);
@@ -137,33 +159,12 @@ class BaseTabs extends HTMLElement {
     if (target !== activeElement) target?.focus({ preventScroll: true });
   }
 
-  // The tab an update selects: the one marked `active`, else the one on show (or, if
-  // it is gone, the tab now at its index), else the first enabled tab. A disabled tab
-  // is passed over because its button cannot take focus, and as the only Tab stop it
-  // would make the tablist unreachable by keyboard. It is picked only when every tab is
-  // disabled. `active` stays on a disabled tab, so enabling it selects it again.
-  /** @returns {number} */
-  #pickActiveIndex() {
-    const tabs = this.#tabs;
-    /** @type {(el: HTMLElement) => boolean} */
-    const isEnabled = (el) => !el.hasAttribute('disabled');
-    const shown = this.#activeTab ? tabs.indexOf(this.#activeTab) : -1;
-    const current = shown !== -1 ? shown : Math.max(0, Math.min(this.#activeIndex, tabs.length - 1));
-
-    const marked = tabs.findIndex((el) => el.hasAttribute('active') && isEnabled(el));
-    if (marked !== -1) return marked;
-    if (tabs[current] && isEnabled(tabs[current])) return current;
-    const firstEnabled = tabs.findIndex(isEnabled);
-    if (firstEnabled !== -1) return firstEnabled;
-    const markedDisabled = tabs.findIndex((el) => el.hasAttribute('active'));
-    return markedDisabled !== -1 ? markedDisabled : current;
-  }
-
   /** @param {number} index */
   selectTab(index) {
     // The public activeIndex setter passes on whatever a host assigns. '1' would find
     // a tab here and then equal no index below, so only an integer is looked up.
     if (!Number.isInteger(index)) return;
+    this.#catchUp();
     const tabEls = this.#tabs;
     const tabEl = tabEls[index];
     if (!tabEl || tabEl.hasAttribute('disabled')) return;
@@ -216,6 +217,7 @@ class BaseTabs extends HTMLElement {
 
   /** @param {KeyboardEvent} e */
   #onKeydown(e) {
+    this.#catchUp();
     if (this.#tabs.length === 0) return;
     // Alt+Left and Cmd+Left are the browser's Back.
     if (e.metaKey || e.ctrlKey || e.altKey) return;
