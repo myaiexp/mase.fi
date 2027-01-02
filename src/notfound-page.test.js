@@ -117,6 +117,19 @@ describe('startCountdown', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('with a suggestion on show, only a click beside it cancels', () => {
+    vi.useFakeTimers();
+    const link = document.createElement('a');
+    document.body.appendChild(link);
+    startCountdown(PLAN, link);
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(byId('cancelnote').hidden).toBe(true);
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(byId('cancelnote').hidden).toBe(false);
+    vi.advanceTimersByTime(5000);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   // replace() only starts a navigation: the page stays live until it unloads,
   // so the countdown must be over once the visitor has chosen to go.
   it('Enter goes now, once: the timer never fires a second replace() and later keys do not cancel', () => {

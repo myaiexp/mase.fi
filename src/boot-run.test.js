@@ -20,6 +20,14 @@ describe('runBoot finish', () => {
     setupBootDom();
   });
 
+  it('draws the logo', () => {
+    runBoot();
+    for (let i = 0; i < 100 && !document.querySelector('.boot-logo'); i++) vi.advanceTimersByTime(100);
+    expect(document.querySelector('.boot-logo')?.textContent?.trim()).not.toBe('');
+    expect(document.querySelector('.boot-logo')).not.toBeNull();
+    byId('boot').click();
+  });
+
   it('says how to skip', () => {
     runBoot();
     expect(document.querySelector('.boot-skip')?.textContent).toBe('click or press any key to skip');

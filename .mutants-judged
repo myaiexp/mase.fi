@@ -7,8 +7,17 @@
 5af11868	src/channels.js	feed.removeEventListener('feed:archive', onFeedArchive); -> ;	addEventListener ignores a listener that is already registered
 d3aefaaa	src/channels.js	location.hash || '' -> location.hash	location.hash is always a string
 26fa77d1	src/command-complete.js	=== -> !==	markListbox sets aria-selected on every row right after the render
+5889da55	src/command.js	searchTerm && /^[/?]/.test(v) -> /^[/?]/.test(v)	an empty search over rows that carry no marks changes nothing
 fb31a463	src/command.js	$cmdInput.value = ''; -> ;	runCommand resets the input after every command
+24a61ada	src/components/context-menu/context-menu.js	|| -> &&	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
 3b6815ca	src/components/context-menu/context-menu.js	> -> >=	at equality the flipped position is clamped back to the same place
+93425399	src/components/context-menu/context-menu.js	> -> >=	at equality the flipped position is clamped back to the same place
+981114fc	src/components/context-menu/context-menu.js	!item || item.separator || item.disabled -> item.disabled	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
+a01765a1	src/components/context-menu/context-menu.js	!item || item.separator -> !item	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
+b4e37df8	src/components/context-menu/context-menu.js	this.#onPointerDown = null; -> ;	connecting again assigns a new listener
+c8163945	src/components/context-menu/context-menu.js	this.#onContextMenu = null; -> ;	connecting again assigns a new listener
+de02190e	src/components/context-menu/context-menu.js	this.#onKeyDown = null; -> ;	connecting again assigns a new listener
+f6380d3d	src/components/context-menu/context-menu.js	!item || item.separator -> item.separator	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
 1cd239dc	src/components/dropdown/dropdown-item.js	this.#syncClasses(); -> ;	attributeChangedCallback has run for each attribute present before the element connects
 af61cfa0	src/components/dropdown/dropdown.js	!!activeElement && activeElement !== this -> activeElement !== this	contains(null) is false
 5c981754	src/components/modal/modal.js	this.#open && this.#ownsFocus() -> this.#ownsFocus()	a closed modal has no opener, so there is nothing to return focus to
@@ -19,6 +28,7 @@ f310a4be	src/components/select/letter-jump.js	lastKey = ''; -> ;	any one of the 
 c199f21b	src/components/select/select-menu.js	btn.type = 'button'; -> ;	a button in a shadow root has no form outside it to submit
 72f18020	src/components/select/select-trigger.js	input.setAttribute('type', 'text'); -> ;	text is the default type of an input
 d7412e20	src/components/select/select-trigger.js	btn.setAttribute('type', 'button'); -> ;	a button in a shadow root has no form outside it to submit
+463c5f05	src/components/tabs/pick-tab.js	i !== index && isMarked(el) -> i !== index	the caller removes the active attribute, which does nothing to a tab without one
 fa12f12d	src/components/tabs/tabs.js	tabEl.getAttribute('label') || '' -> tabEl.getAttribute('label')	textContent = null empties the button like the empty string does
 0b62163c	src/components/text-fit/text-fit-layout.js	> -> >=	non-empty text always wraps to at least one line, so lineCount <= 0 is false when maxLines is 0
 4a80a999	src/components/text-fit/text-fit-layout.js	> -> >=	with no spaces the division gives Infinity or NaN, which the range check below rejects like the 0
@@ -36,6 +46,7 @@ b706f027	src/data.js	> -> >=	assigning an equal maximum changes nothing
 e2abc681	src/data.js	lastActivity.get(channel) || 0 -> 0	entries are sorted by date, so the last one seen is the newest
 e6c967d5	src/entry-order.js	< -> <=	the two dates are known to differ here
 669892ab	src/feed-wiring.js	|| -> &&	the listener is on the feed, so a chip found from a click is always inside it
+8e64492f	src/feed-wiring.js	!chip || !$feed.contains(chip) -> !$feed.contains(chip)	contains(null) is false
 1f8de56c	src/feed.js	< -> <=	with every row shown and the archive settled, revealOlder only drops the sentinel, as the else branch does
 eb8ea0aa	src/feed.js	seamDay !== null && dayOf(older[older.length - 1].date) ===… -> dayOf(older[older.length - 1].date) === seamDay	dayOf returns a string, which never equals a null seamDay
 42b0eeff	src/font-load.js	listening = true; -> ;	addEventListener ignores a listener that is already registered

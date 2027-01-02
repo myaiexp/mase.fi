@@ -66,6 +66,12 @@ describe('applySearch', () => {
     expect(rows[1].querySelector('mark')).toBeNull();
   });
 
+  it('un-dims a row that the next query matches', () => {
+    type('world');
+    type('goodbye');
+    expect([...document.querySelectorAll('.feed-row')].map((r) => r.classList.contains('search-dim'))).toEqual([true, false]);
+  });
+
   it('clearing the query removes all marks and un-dims every row', () => {
     type('world');
     type('');

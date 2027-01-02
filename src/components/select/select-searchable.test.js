@@ -134,6 +134,7 @@ describe('base-select searchable', () => {
 
     const noMatch = $('.no-matches', getMenu(el));
     expect(noMatch.style.display).not.toBe('none');
+    expect(noMatch.textContent).toBe('No matches');
   });
 
   it('Tab closes a searchable select showing no matches', () => {

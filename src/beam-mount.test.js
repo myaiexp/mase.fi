@@ -168,6 +168,13 @@ describe('mountBeam', () => {
     expect(host.querySelector('.ascii-beam')).toBeNull();
   });
 
+  it('shows the logo from the start, before the first sweep', () => {
+    stubReducedMotion(false);
+    const host = makeHost();
+    mountBeam(host, 'AB\nC');
+    expect(charsOf(host)).toBe('ABC');
+  });
+
   it('unmountBeam during a sweep stops it and leaves the host as it was', () => {
     stubReducedMotion(false);
     const host = makeHost();

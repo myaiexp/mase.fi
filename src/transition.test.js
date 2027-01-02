@@ -72,6 +72,15 @@ describe('playSwitchTransition — normal animated path', () => {
     expect(onMid).toHaveBeenCalledTimes(1);
   });
 
+  it('runs one band when a second switch comes during the sweep', () => {
+    stubReducedMotion(false);
+    const overlay = mountOverlay();
+    playSwitchTransition(vi.fn());
+    vi.advanceTimersByTime(MID_SWEEP_MS);
+    playSwitchTransition(vi.fn());
+    expect(overlay.querySelectorAll('.scan')).toHaveLength(1);
+  });
+
   it('cleans up on animationend and leaves onMid called exactly once', () => {
     stubReducedMotion(false);
     const overlay = mountOverlay();
