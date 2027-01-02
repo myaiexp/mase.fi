@@ -1,11 +1,13 @@
 // Feed pane rendering: newest-rows window, lazy scroll-up reveal, #activity archive load and load-failure notices
 /** @import { AppData, Entry } from './types.js' */
+/** @import { WindowState } from './feed-history.js' */
 import { entriesFor, loadArchive } from './data.js';
 import { dayOf } from './dates.js';
 import { playJitter, clearJitter } from './jitter.js';
 import { layoutAllRows, layoutRowOrFallback, layoutMeasurableRows } from './feed-layout.js';
 import { announceRelayout, ensureChipNav, ensureRelayout } from './feed-wiring.js';
 import { buildRows } from './feed-rows.js';
+import { windowState } from './feed-history.js';
 import { keepFromBottom } from './scroll-anchor.js';
 import { noticeLine } from './sys-notice.js';
 
@@ -23,24 +25,6 @@ const ARCHIVE_FAILED = "older history didn't load (/updates-archive.json failed)
 const ARCHIVE_LOADING = 'loading older history…';
 // Long enough that a fast load adds and removes no line.
 const LOADING_NOTICE_MS = 400;
-
-// Per-feed windowing state: the full ascending entry list for the current
-// channel, how many newest rows are materialized (always the last `shown` of
-// that list, which loadArchiveOrRetireSentinel restores after a merge), the
-// channel id, the live top-sentinel IntersectionObserver, and whether this
-// render's archive load is in flight / settled. Reset wholesale on every renderFeed.
-/**
- * @typedef {object} WindowState
- * @property {Entry[]} entries
- * @property {number} shown
- * @property {string} channelId
- * @property {IntersectionObserver | null} io
- * @property {AppData} data
- * @property {boolean} loadingArchive
- * @property {boolean} archiveSettled
- */
-/** @type {WeakMap<HTMLElement, WindowState>} */
-const windowState = new WeakMap();
 
 /**
  * Render the feed for the given channel. Replaces #feed content.
@@ -62,8 +46,7 @@ export function renderFeed(id, data, { navigate } = {}) {
   const { frag, rows } = buildRows(entries.slice(entries.length - shown), id);
 
   // The top sentinel precedes the rows and is watched by the IntersectionObserver
-  // to materialize the next older batch. It exists only when older entries remain;
-  // command.js reads that for its search hint, on the relayout announced below.
+  // to materialize the next older batch. It exists only when older entries remain.
   const needsArchive = id === 'activity' && data.hasArchive && !data.archiveLoaded;
   const hasOlder = shown < entries.length || needsArchive;
   const sentinel = document.createElement('div');
@@ -79,13 +62,17 @@ export function renderFeed(id, data, { navigate } = {}) {
   layoutAllRows($feed);
   ensureRelayout($feed);
   ensureChipNav($feed, navigate);
+
+  // Stored before the announcement, whose listeners read it through historyState.
+  /** @type {WindowState} */
+  const state = {
+    entries, shown, channelId: id, io: null, data,
+    loadingArchive: false, archiveSettled: false, ended: !hasOlder, rowsMissing: data.loadFailed,
+  };
+  windowState.set($feed, state);
   announceRelayout($feed);
 
   $feed.scrollTop = $feed.scrollHeight;
-
-  /** @type {WindowState} */
-  const state = { entries, shown, channelId: id, io: null, data, loadingArchive: false, archiveSettled: false };
-  windowState.set($feed, state);
   if (hasOlder) observeTopSentinel($feed, state, sentinel);
 
   // playJitter applies the reduced-motion policy itself.
@@ -188,9 +175,7 @@ function loadArchiveOrRetireSentinel($feed, state, sentinel) {
     const before = previous.length;
     state.entries = entriesFor(channelId, data);
     if (!sameTail(previous, state.entries, state.shown)) rebuildWindow($feed, state, sentinel);
-    // Before the sentinel goes: dropSentinel announces the end of the feed, and
-    // command.js then looks for this notice.
-    if (data.archiveFailed) prependNotice($feed, ARCHIVE_FAILED);
+    if (data.archiveFailed) reportArchiveFailure($feed, state);
     if (state.shown < state.entries.length) revealOlder($feed, state, sentinel);
     else dropSentinel($feed, state, sentinel);
     // navigate() already wrote the topic count from the hot window. The feed
@@ -200,9 +185,19 @@ function loadArchiveOrRetireSentinel($feed, state, sentinel) {
     // A render bug past the merge: retire the sentinel so every later
     // intersection does not rethrow, and leave a trace.
     console.warn('renderFeed: failed to reveal archived rows', err);
-    if (windowState.get($feed) === state) prependNotice($feed, ARCHIVE_FAILED);
+    if (windowState.get($feed) === state) reportArchiveFailure($feed, state);
     dropSentinel($feed, state, sentinel);
   });
+}
+
+// Archived rows are missing from this render: record it for historyState, tell the reader.
+/**
+ * @param {HTMLElement} $feed
+ * @param {WindowState} state
+ */
+function reportArchiveFailure($feed, state) {
+  state.rowsMissing = true;
+  prependNotice($feed, ARCHIVE_FAILED);
 }
 
 // Say that the archive is on its way if it takes a moment, until the returned function
@@ -280,6 +275,7 @@ function rebuildWindow($feed, state, sentinel) {
  */
 function dropSentinel($feed, state, sentinel) {
   state.io?.disconnect();
+  state.ended = true;
   sentinel.remove();
   $feed.dispatchEvent(new CustomEvent('feed:end'));
 }
