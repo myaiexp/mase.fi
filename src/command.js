@@ -4,6 +4,7 @@ import { entriesFor } from './data.js';
 import { entryNow, parseEntryDate } from './dates.js';
 import { buildCommands } from './slash-commands.js';
 import { applySearch } from './command-search.js';
+import { historyState } from './feed-history.js';
 import { noticeLine } from './sys-notice.js';
 import { createAutocomplete } from './command-complete.js';
 /** @import { AppData } from './types.js' */
@@ -37,19 +38,18 @@ function search(term) {
 }
 
 // What to say when no row matches. Only the rows in the feed are searched, so "no
-// matches" is a claim about the channel only once the feed has them all: its top
-// sentinel is there while older rows remain, a load notice when some could not load.
-function noMatchesText() {
-  if ($feed.querySelector('.feed-top-sentinel')) return 'no matches yet · scroll up for older';
-  if ($feed.querySelector('.load-notice')) return 'no matches in loaded rows';
-  return 'no matches';
-}
+// matches" is a claim about the channel only once the feed has them all.
+const NO_MATCHES_TEXT = {
+  more: 'no matches yet · scroll up for older',
+  partial: 'no matches in loaded rows',
+  complete: 'no matches',
+};
 
 // Say in the hint when the active search matches nothing: a dimmed feed with only
 // "esc clear" reads as a broken channel.
 function renderSearchHint() {
   const clear = `<kbd>esc</kbd> clear`;
-  $cmdHint.innerHTML = searchMatches ? clear : `${noMatchesText()} · ${clear}`;
+  $cmdHint.innerHTML = searchMatches ? clear : `${NO_MATCHES_TEXT[historyState($feed)]} · ${clear}`;
 }
 
 function updateMode() {

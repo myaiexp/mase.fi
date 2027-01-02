@@ -115,6 +115,26 @@ describe('search hint and the #activity archive', () => {
   });
 });
 
+// The hint asks the feed (historyState), so how the feed marks its own nodes is its business.
+describe('search hint and the nodes inside the feed', () => {
+  const stripClasses = () => byId('feed').querySelectorAll('.feed-top-sentinel, .load-notice')
+    .forEach((el) => el.removeAttribute('class'));
+
+  it('still points up when the lazy-load sentinel has another class', () => {
+    render(makeData(450));
+    stripClasses();
+    type('zzz');
+    expect(hint()).toBe(PARTIAL);
+  });
+
+  it('still claims only the loaded rows when the failure notice has another class', () => {
+    render(appData({ entries: [entry('log', 'activity')], loadFailed: true }));
+    stripClasses();
+    type('zzz');
+    expect(hint()).toBe('no matches in loaded rows · esc clear');
+  });
+});
+
 it('a hot file that failed to load is not reported as no matches', () => {
   render(appData({ entries: [entry('log', 'activity')], loadFailed: true }));
   type('zzz');
