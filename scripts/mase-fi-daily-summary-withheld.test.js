@@ -53,6 +53,8 @@ describe('mase-fi-daily-summary — withheld commits', () => {
     ['without its type prefix', 'feat(export)!: add a CSV button', 'add a csv button'],
     ['behind the project name', 'feat: add a CSV button', 'closed: feat: add a CSV button'],
     ['repunctuated', 'fix: quote `name` in the CSV', 'quote name in the csv.'],
+    ['lowercased from Ä, Ö and Å', 'feat: Ääkköset hakuun, ÖLJY ja Åbo', 'ääkköset hakuun, öljy ja åbo'],
+    ['lowercased from Cyrillic', 'feat: Поиск по ЛОГУ', 'поиск по логу'],
     ['long enough to be truncated', LONG, LONG.toLowerCase()],
   ])('never posts a subject the summarizer repeats %s', (_label, subject, output) => {
     expect(summarize([subject], { output })).toEqual([]);
@@ -77,6 +79,11 @@ describe('mase-fi-daily-summary — withheld commits', () => {
   it('keeps the other lines of a reply that repeats a subject', () => {
     expect(summarize(['feat: add a CSV button', 'fix: two'], { output: 'add a csv button\nreworked the import' }))
       .toEqual(['reworked the import']);
+  });
+
+  it('posts a line that only contains a subject, or differs from it by a letter', () => {
+    const output = 'add a csv button to the export page\nhaku loytaa nimet';
+    expect(summarize(['feat: add a CSV button', 'feat: Haku löytää nimet'], { output })).toEqual(output.split('\n'));
   });
 
   it('asks again when the whole reply was repeated subjects', () => {

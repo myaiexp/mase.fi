@@ -42,7 +42,7 @@ unchecked=0
 while IFS= read -r project; do
   [[ -n "$project" ]] || continue
   rc=0
-  repo_is_public "$project" || rc=$?
+  repo_is_public "$project" </dev/null || rc=$?   # helm must not read the loop's names
   [[ "$rc" -eq 3 ]] && continue
   [[ "$rc" -eq 0 ]] || unchecked=$((unchecked + 1))
   keep="$(jq -c --arg p "$project" '. + [$p]' <<< "$keep")"

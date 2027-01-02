@@ -93,16 +93,17 @@ truncate_summary() {
 # newline-separated subjects, for commits the feed withholds. The prompt forbids a whole
 # subject but asks for lowercase, so the comparison ignores case, punctuation, a leading
 # "project:" and the "type(scope):" prefix. The prompt's fixed "maintenance" gives nothing
-# away and always passes. The subjects go to jq through a file descriptor: any account can
-# read a process's arguments.
+# away and always passes. ascii_downcase leaves letters outside A-Z alone, so the keys are
+# compared by a case-insensitive regex, which folds them all; a key holds only letters,
+# digits and spaces, so it needs no escaping. The subjects go to jq through a file
+# descriptor: any account can read a process's arguments.
 drop_subject_echoes() {
     jq -Rrn --arg project "$1" --rawfile subjects <(printf '%s' "$2") '
       def key: ascii_downcase | sub("^\\s+"; "") | ltrimstr(($project | ascii_downcase) + ":")
         | sub("^\\s*[a-z]+(\\([^)]*\\))?!?:"; "")
         | gsub("[^\\p{L}\\p{N}]+"; " ") | ltrimstr(" ") | rtrimstr(" ");
-      ($subjects | split("\n") | map(key | select(. != "" and . != "maintenance") | {key: ., value: true})
-        | from_entries) as $withheld
-      | inputs | select($withheld[key] | not)
+      ($subjects | split("\n") | map(key | select(. != "" and . != "maintenance"))) as $withheld
+      | inputs | select(key as $line | any($withheld[]; . as $subject | $line | test("^(?:\($subject))$"; "i")) | not)
     '
 }
 

@@ -71,6 +71,16 @@ describe('mase-fi-withhold-commits', () => {
     expect(readJson(store).entries.map((e) => e.text)).toEqual(['old']);
   });
 
+  // The names to ask about arrive on the loop's stdin, which the helm call must not inherit.
+  it('asks about every project even when helm reads its stdin', () => {
+    const HELM_BIN = join(dir, 'helm-reads-stdin');
+    writeFileSync(HELM_BIN, '#!/usr/bin/env bash\ncat >/dev/null\n[[ "$3" != closed ]] || exit 3\n', { mode: 0o755 });
+    const rows = [log('one', '2026-10-10', 'public'), log('two', '2026-10-10', 'public')];
+    writeJson(file, { projects: [], entries: [...rows, log('closed', '2026-10-10', 'a')] });
+    expect(run({}, { HELM_BIN }).status).toBe(0);
+    expect(readJson(file).entries).toEqual([...rows, counted('closed', '2026-10-10', 1)]);
+  });
+
   it('counts a row stamped with a time of day with the other rows of its day', () => {
     writeJson(file, { projects: [], entries: [log('closed', '2026-10-10T14:05', 'b'), log('closed', '2026-10-10', 'a')] });
     expect(run({ notPublic: ['closed'] }).status).toBe(0);
