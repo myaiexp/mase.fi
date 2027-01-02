@@ -151,6 +151,15 @@ describe('compact_updates_json — strip commits + archive old logs (finding #88
     });
   });
 
+  it('counts a row whose count is not a positive number as one commit', () => {
+    const rows = Object.entries({ text: '3', zero: 0, negative: -2 })
+      .map(([project, count]) => ({ date: '2026-08-20', category: 'log', project, text: 'x', count }));
+    writeFileSync(hotSrc, JSON.stringify({ projects: [], entries: rows }));
+    writeFileSync(archSrc, JSON.stringify({ entries: [] }));
+    expect(compactViaShell(hotSrc, archSrc, hotDst, archDst, '2026-06-01').status).toBe(0);
+    expect(readOut(hotDst).stats).toMatchObject({ totalCommits: 3, commitsByProject: { text: 1, zero: 1, negative: 1 } });
+  });
+
   // An object key must be a string: one numeric project used to fail the whole compact,
   // and with it the purge, which left the private rows public.
   it('keeps rows whose project is not a string and counts them with the project-less ones', () => {

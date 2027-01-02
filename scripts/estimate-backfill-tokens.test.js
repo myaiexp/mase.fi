@@ -86,6 +86,12 @@ describe('estimate-backfill-tokens — population', () => {
     expect(r.stdout).toContain('1 multi-commit project-days, 2 commits total');
   });
 
+  it('counts withheld commits from the private store, not their count rows in the feed', () => {
+    seed([2, 3].map((count) => ({ date: '2026-01-01', project: 'closed', text: `${count} commits`, category: 'log', count })));
+    writeJson(join(dir, 'commits.json'), { entries: day('closed', 2) });
+    expect(run(['--no-empirical']).stdout).toContain('1 multi-commit project-days, 2 commits total');
+  });
+
   it.each(['--sample', '--calib'])('refuses %s 0 as a usage error', (flag) => {
     seed(day('alpha', 3));
     const r = run([flag, '0']);

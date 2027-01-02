@@ -140,6 +140,14 @@ describe('autocomplete render', () => {
     expect(el.getAttribute('aria-activedescendant')).toBe('cc-opt-1');
   });
 
+  it('the prompt shows the mode, and ">" again once the input is no longer in it', () => {
+    const prompt = byId('cmd-prompt');
+    for (const [value, shown] of [['/exp', '/'], ['words', '>'], ['?', '?'], ['', '>']]) {
+      type(value);
+      expect(prompt.textContent).toBe(shown);
+    }
+  });
+
   it('hides the popup when nothing matches', () => {
     type('/zzz');
     expect(cc().hidden).toBe(true);

@@ -1,0 +1,9 @@
+# Breaks that change nothing, so `helm code mutants` leaves them out (added by `helm code judge`).
+# An entry stops counting when its source line or one next to it changes. Delete a line to have the break run again.
+# id, file, break, reason
+fa12f12d	src/components/tabs/tabs.js	tabEl.getAttribute('label') || '' -> tabEl.getAttribute('label')	textContent = null empties the button like the empty string does
+0b62163c	src/components/text-fit/text-fit-layout.js	> -> >=	non-empty text always wraps to at least one line, so lineCount <= 0 is false when maxLines is 0
+4a80a999	src/components/text-fit/text-fit-layout.js	> -> >=	with no spaces the division gives Infinity or NaN, which the range check below rejects like the 0
+aa5f80ed	src/components/text-fit/text-fit-layout.js	maxLines > 0 && stats.lineCount <= maxLines -> stats.lineCount <= maxLines	non-empty text always wraps to at least one line, so lineCount <= 0 is false when maxLines is 0
+1f8de56c	src/feed.js	< -> <=	with every row shown and the archive settled, revealOlder only drops the sentinel, as the else branch does
+eb8ea0aa	src/feed.js	seamDay !== null && dayOf(older[older.length - 1].date) ===… -> dayOf(older[older.length - 1].date) === seamDay	dayOf returns a string, which never equals a null seamDay

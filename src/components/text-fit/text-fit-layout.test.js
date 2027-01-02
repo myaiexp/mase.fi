@@ -13,8 +13,10 @@ let truncate;
 let wrapOptimal;
 /** @type {typeof import('./text-fit-layout.js').doPrepare} */
 let doPrepare;
+/** @type {ReturnType<typeof stubTextMeasure>} */
+let measure;
 beforeAll(async () => {
-  stubTextMeasure(); // 8px per character
+  measure = stubTextMeasure(); // 8px per character
   ({ doPrepare, justifyLines, truncate, wrapOptimal } = await import('./text-fit-layout.js'));
 });
 
@@ -73,6 +75,13 @@ describe('truncate', () => {
   it('keeps the longest prefix that fits beside the ellipsis', () => {
     // 200px holds 25 chars: 24 of text plus the ellipsis.
     expect(truncate(prep('A'.repeat(50)), 200, 1)).toBe('A'.repeat(24) + '…');
+  });
+
+  it('measures the cut in the font the text was prepared in', () => {
+    const font = '26px monospace';
+    measure.fontWidths[font] = 16;
+    // 200px holds 12 of these: 11 of text plus the ellipsis.
+    expect(truncate(doPrepare('A'.repeat(50), font), 200, 1)).toBe('A'.repeat(11) + '…');
   });
 
   it('returns only the ellipsis when nothing fits beside it', () => {

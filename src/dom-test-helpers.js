@@ -126,14 +126,18 @@ export function unstubRect(el) {
  * Stub OffscreenCanvas, which jsdom and node lack, so the real pretext library measures
  * every character as `charWidth` px wide. Call it before the first layout: pretext keeps
  * the first canvas context it gets for the life of the module. Assign the returned
- * object's `charWidth` to change what later measurements see, as a font swap does.
+ * object's `charWidth` to change what later measurements see, as a font swap does; an
+ * entry in `fontWidths` is the width in that font alone.
  * @param {number} [charWidth]
- * @returns {{ charWidth: number }}
+ * @returns {{ charWidth: number, fontWidths: Record<string, number> }}
  */
 export function stubTextMeasure(charWidth = 8) {
-  const measure = { charWidth };
+  /** @type {{ charWidth: number, fontWidths: Record<string, number> }} */
+  const measure = { charWidth, fontWidths: {} };
   const ctx = {
-    measureText: (/** @type {string} */ text) => ({ width: text.length * measure.charWidth }),
+    measureText: (/** @type {string} */ text) => ({
+      width: text.length * (measure.fontWidths[ctx.font] ?? measure.charWidth),
+    }),
     font: '',
   };
   vi.stubGlobal('OffscreenCanvas', class {

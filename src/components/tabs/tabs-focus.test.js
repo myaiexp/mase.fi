@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Keyboard focus on a <base-tabs> tab button survives every update of the tablist, and an
 // update never takes focus from elsewhere.
-import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createTabs, tabButtons } from './tabs-test-helpers.js';
 import { nextTask, press, shadow } from '../../dom-test-helpers.js';
 
@@ -91,6 +91,14 @@ describe('base-tabs focus on a tab button', () => {
     expect(focusedLabel(tabs)).toBe('B');
   });
 
+  it('does not scroll the page when an update moves it', async () => {
+    const { tabs, tabEls } = focusedTabs(2);
+    const focus = vi.spyOn(tabButtons(tabs)[1], 'focus');
+    tabEls[2].remove();
+    await nextTask();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
   it('moves to the selected tab when its own tab is disabled', () => {
     const { tabs, tabEls } = focusedTabs();
     tabEls[0].setAttribute('disabled', '');
@@ -119,8 +127,9 @@ describe('base-tabs updates with focus outside the tablist', () => {
 describe('base-tabs buttons updated in place', () => {
   it('an enabled tab loses every trace of having been disabled', () => {
     const { tabs, tabEls } = createTabs([{ label: 'A' }, { label: 'B', disabled: true }]);
-    tabEls[1].removeAttribute('disabled');
     const button = tabButtons(tabs)[1];
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    tabEls[1].removeAttribute('disabled');
     expect(button.hasAttribute('disabled')).toBe(false);
     expect(button.hasAttribute('aria-disabled')).toBe(false);
     button.click();

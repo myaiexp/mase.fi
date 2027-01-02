@@ -84,6 +84,17 @@ describe('write_updates_json — atomic branch (dir writable)', () => {
     expect(readdirSync(dir).sort()).toEqual(['bin', 'cand.json', 'updates.json']);
   });
 
+  // A plain mv would move the candidate into the directory and report success.
+  it('fails when a directory is in the target\'s place, and puts nothing in it', () => {
+    const target = join(dir, 'updates.json');
+    const cand = join(dir, 'cand.json');
+    mkdirSync(target);
+    writeFileSync(cand, '{"entries":[]}');
+    expect(writeViaShell(cand, target).status).not.toBe(0);
+    expect(readdirSync(target)).toEqual([]);
+    expect(readdirSync(dir).sort()).toEqual(['cand.json', 'updates.json']);
+  });
+
   it('refuses a malformed candidate without touching the target', () => {
     const target = join(dir, 'updates.json');
     const cand = join(dir, 'cand.json');

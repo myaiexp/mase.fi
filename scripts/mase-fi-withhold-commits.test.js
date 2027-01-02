@@ -60,6 +60,23 @@ describe('mase-fi-withhold-commits', () => {
     expect(readJson(file).stats).toMatchObject({ totalCommits: 7, totalEntries: 8, archivedLogs: 3, commitsByProject: { closed: 5, open: 2 }, archivedByProject: { closed: 2, open: 1 } });
   });
 
+  // A project that was not asked about counts as not public, and its text would go.
+  it('asks about a project whose only log rows are archived, and keeps its text if it is public', () => {
+    const kept = log('open', '2025-01-01', 'y');
+    writeJson(file, { projects: [], entries: [] });
+    writeJson(archive, { entries: [kept, log('closed', '2025-01-01', 'old')] });
+    expect(run({ notPublic: ['closed'] }).status).toBe(0);
+    expect(readJson(archive).entries).toHaveLength(2);
+    expect(readJson(archive).entries).toEqual(expect.arrayContaining([kept, counted('closed', '2025-01-01', 1)]));
+    expect(readJson(store).entries.map((e) => e.text)).toEqual(['old']);
+  });
+
+  it('counts a row stamped with a time of day with the other rows of its day', () => {
+    writeJson(file, { projects: [], entries: [log('closed', '2026-10-10T14:05', 'b'), log('closed', '2026-10-10', 'a')] });
+    expect(run({ notPublic: ['closed'] }).status).toBe(0);
+    expect(readJson(file).entries).toEqual([counted('closed', '2026-10-10T14:05', 2)]);
+  });
+
   it('adds later text to a day that already has a count row', () => {
     writeJson(store, { entries: [log('closed', '2026-10-10', 'a'), log('closed', '2026-10-10', 'b')] });
     writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'c'), counted('closed', '2026-10-10', 2)] });
@@ -187,6 +204,23 @@ describe('mase-fi-withhold-commits', () => {
     expect(readJson(lockedStore).entries).toEqual([]);
   });
 
+  // The nightly run alerts on the exit status, so text that is still public must fail it.
+  it('exits non-zero when the feed files cannot be written after the store was', () => {
+    const ro = join(dir, 'ro');
+    mkdirSync(ro);
+    const lockedArchive = join(ro, 'updates-archive.json');
+    writeJson(lockedArchive, { entries: [] });
+    lockFile(lockedArchive);
+    writeJson(file, { projects: [], entries: [log('closed', '2026-10-10', 'a')] });
+    const before = readFileSync(file, 'utf8');
+    const r = run({ notPublic: ['closed'] }, { ARCHIVE_FILE: lockedArchive });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain('withhold: archive install failed');
+    expect(r.stdout).not.toContain('withheld the text');
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    expect(readJson(store).entries.map((e) => e.text)).toEqual(['a']);
+  });
+
   it('keeps the text and exits 1 when helm does not answer within HELM_TIMEOUT', () => {
     writeJson(file, { projects: [], entries: [log('slow', '2026-10-10', 'kept')] });
     const started = Date.now();
@@ -212,6 +246,13 @@ describe('mase-fi-withhold-commits', () => {
       expect(readHelmCalls(join(dir, 'helm-stub'))).toEqual(['project repo-public my-solver']);
       expect(readJson(file).entries).toEqual([counted('solver', '2026-10-10', 1)]);
       expect(readJson(store).entries.map((e) => e.text)).toEqual(['secret']);
+    });
+
+    it('belongs to the project with that slug when it is another project\'s channel too', () => {
+      writeJson(extra, [{ slug: 'first', channel: 'solver' }, { slug: 'solver', channel: 'second' }]);
+      expect(run({ notPublic: ['first'] }, { SHOWCASE_EXTRA: extra }).status).toBe(0);
+      expect(readHelmCalls(join(dir, 'helm-stub'))).toEqual(['project repo-public solver']);
+      expect(readJson(file).entries).toEqual([log('solver', '2026-10-10', 'secret')]);
     });
 
     it('keeps its text and exits 1 when the alias list cannot be read', () => {

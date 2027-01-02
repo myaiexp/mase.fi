@@ -76,6 +76,16 @@ describe('formatRelativeActivity (cc-last column)', () => {
     expect(lastCell()).toBe('3d');
   });
 
+  it.each([
+    ['59m', '2026-06-13T14:01'],
+    ['1h', '2026-06-13T14:00'],
+    ['24h', '2026-06-12T15:01'],
+    ['1d', '2026-06-12T15:00'],
+  ])("renders '%s' at the edge of its unit", (label, iso) => {
+    vi.mocked(data.entriesFor).mockReturnValue(entryAt(iso));
+    expect(lastCell()).toBe(label);
+  });
+
   it("renders '—' when the channel has no entries", () => {
     expect(lastCell()).toBe('—');
   });

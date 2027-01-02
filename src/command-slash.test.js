@@ -89,6 +89,21 @@ describe('slash commands', () => {
     expect(channels.navigate).not.toHaveBeenCalled();
   });
 
+  it('scrolls to the lines a command printed', () => {
+    const feed = byId('feed');
+    Object.defineProperty(feed, 'scrollHeight', { value: 900 });
+    feed.scrollTop = 100;
+    press(type('/help'), 'Enter');
+    expect(feed.scrollTop).toBe(900);
+  });
+
+  it.each([['a command', '/help'], ['a channel jump', '/explorer']])('%s leaves the input', (_what, line) => {
+    const input = type(line);
+    input.focus();
+    press(input, 'Enter');
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('/clear removes existing notices', () => {
     let input = type('/help');
     press(input, 'Enter');

@@ -193,6 +193,14 @@ describe('mase-fi-purge-private', () => {
       expectExpired(paths);
     });
 
+    it('leaves a copy someone moved into a subdirectory', () => {
+      writeJson(file, { projects: [BETA_PROJECT], entries: [KEPT_LOG] });
+      mkdirSync(join(backup, 'keep'), { recursive: true });
+      const moved = agedCopy(join('keep', OLD_HOT), 400);
+      expect(run({ PRIVATE_API: setApi({ private: [] }) }).status).toBe(0);
+      expect(existsSync(moved)).toBe(true);
+    });
+
     it('warns and carries on when a copy cannot be removed', () => {
       writeJson(file, { projects: [BETA_PROJECT], entries: [KEPT_LOG] });
       const oldHot = agedCopy(OLD_HOT, 32);

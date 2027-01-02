@@ -49,6 +49,10 @@ const failFetch = () => {
 };
 
 describe('historyState', () => {
+  it('is complete for a feed that was never rendered', () => {
+    expect(state()).toBe('complete');
+  });
+
   it('is complete when every row fits in the first window', () => {
     render(makeData(20));
     expect(state()).toBe('complete');

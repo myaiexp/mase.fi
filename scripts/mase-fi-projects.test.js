@@ -134,6 +134,15 @@ describe('mase-fi-projects — extras held back from the feed', () => {
     expect(readHelmCalls(HELM_BIN)).toEqual(['project embargo my-solver']);
   });
 
+  // The slugs to check arrive on the loop's stdin, which the helm call must not inherit.
+  it('checks every extra even when helm reads its stdin', () => {
+    const HELM_BIN = join(dir, 'helm-reads-stdin');
+    writeFileSync(HELM_BIN, '#!/usr/bin/env bash\ncat >/dev/null\n[[ "$3" != held ]] || exit 3\n', { mode: 0o755 });
+    const extras = setExtra([EXTRA, { ...EXTRA, slug: 'held', channel: 'held' }]);
+    expect(run({ SHOWCASE_API: setApi([ALPHA]), SHOWCASE_EXTRA: extras, HELM_BIN }).status).toBe(0);
+    expect(slugs()).toEqual(['alpha', 'my-solver']);
+  });
+
   it('takes a slug in the reply as cleared, without asking helm again', () => {
     const HELM_BIN = writeHelmStub(dir, { unknown: ['my-solver'] });
     const SHOWCASE_API = setApi([ALPHA, { name: 'S', slug: 'my-solver', url: null, tagline: '' }]);
@@ -155,6 +164,7 @@ describe('mase-fi-projects — extras held back from the feed', () => {
     ['nothing', ''],
     ['an object instead of an array', '{"slug":"my-solver","channel":"solver"}'],
     ['a row without a channel', '[{"slug":"my-solver"}]'],
+    ['two documents', '[][{"slug":"my-solver","channel":"solver"}]'],
   ])('leaves .projects unchanged and exits 1 when the extras file holds %s', (_what, content) => {
     const before = readFileSync(file, 'utf8');
     writeFileSync(extraFile, content);

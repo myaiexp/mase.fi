@@ -12,12 +12,12 @@ let TODAY;
 beforeEach(() => { dir = makeTempDir(); TODAY = todayHelsinki(); });
 afterEach(() => cleanup(dir));
 
-/** @param {string[]} subjects @param {{ output?: string, exitCode?: number, prelude?: string }} claude */
-function summarize(subjects, claude) {
+/** @param {string[]} subjects @param {{ output?: string, exitCode?: number, prelude?: string }} claude @param {string} [project] */
+function summarize(subjects, claude, project = 'closed') {
   const file = join(dir, 'updates.json');
   const n = subjects.length;
-  writeJson(file, { projects: [], entries: [{ date: TODAY, project: 'closed', text: `${n} commits`, category: 'log', count: n }] });
-  writeJson(join(dir, 'commits.json'), { entries: subjects.map((text) => ({ date: TODAY, project: 'closed', text, category: 'log' })) });
+  writeJson(file, { projects: [], entries: [{ date: TODAY, project, text: `${n} commits`, category: 'log', count: n }] });
+  writeJson(join(dir, 'commits.json'), { entries: subjects.map((text) => ({ date: TODAY, project, text, category: 'log' })) });
   const r = runScript('mase-fi-daily-summary', [], { UPDATES_FILE: file, CLAUDE_BIN: writeClaudeStub(dir, claude) });
   expect(r.status).toBe(0);
   return readJson(file).entries.filter((e) => e.category === 'daily').map((e) => e.summary);
@@ -57,6 +57,21 @@ describe('mase-fi-daily-summary — withheld commits', () => {
   ])('never posts a subject the summarizer repeats %s', (_label, subject, output) => {
     expect(summarize([subject], { output })).toEqual([]);
     expect(summarize(['fix: another', subject], { output })).toEqual([]);
+  });
+
+  it('never posts a repeated subject behind a project name with capitals', () => {
+    expect(summarize(['feat: add a CSV button'], { output: 'Closed-App: add a csv button' }, 'Closed-App')).toEqual([]);
+  });
+
+  // A repo that turned private during the day has commits of both kinds on it.
+  it('never posts a repeated subject when the project also has public commits that day', () => {
+    const file = join(dir, 'updates.json');
+    writeJson(file, { projects: [], entries: [{ date: TODAY, project: 'mixed', text: 'fix: a public one', category: 'log' }] });
+    writeJson(join(dir, 'commits.json'), { entries: [{ date: TODAY, project: 'mixed', text: 'feat: add a CSV button', category: 'log' }] });
+    const r = runScript('mase-fi-daily-summary', [], { UPDATES_FILE: file, CLAUDE_BIN: writeClaudeStub(dir, { output: 'add a csv button' }) });
+    expect(r.status).toBe(0);
+    expect(readClaudeStdin(dir)).toContain('fix: a public one\nfeat: add a CSV button');
+    expect(readJson(file).entries.filter((e) => e.category === 'daily')).toEqual([]);
   });
 
   it('keeps the other lines of a reply that repeats a subject', () => {
