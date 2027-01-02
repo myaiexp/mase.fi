@@ -65,7 +65,11 @@ ${code}
 `]);
 
 /** @param {Record<string, unknown>} usage */
-const claudeReply = (usage, cost = 0) => JSON.stringify([{ type: 'result', usage, total_cost_usd: cost }]);
+const claudeReply = (usage, cost = 0) => JSON.stringify([
+  // Other events come first, and carry usage of their own.
+  'a stray string', { type: 'assistant', usage: { input_tokens: 999 } },
+  { type: 'result', usage, total_cost_usd: cost },
+]);
 
 describe('estimate-backfill-tokens — population', () => {
   it('stops after the population line when no day has two commits', () => {
@@ -83,6 +87,14 @@ describe('estimate-backfill-tokens — population', () => {
     writeJson(join(dir, 'updates-archive.json'), { entries: day('beta', 2) });
     const r = run(['--no-empirical']);
     expect(r.status).toBe(0);
+    expect(r.stdout).toContain('1 multi-commit project-days, 2 commits total');
+  });
+
+  it('leaves daily and feature rows out', () => {
+    const row = { date: '2026-01-01', project: 'alpha' };
+    seed([...day('alpha', 2), { ...row, category: 'feature', text: 'f' }, { ...row, category: 'daily', summary: 's' }]);
+    const r = run(['--no-empirical']);
+    expect(r.stderr).toBe('');
     expect(r.stdout).toContain('1 multi-commit project-days, 2 commits total');
   });
 
@@ -114,6 +126,23 @@ print(json.dumps([e["preamble"], e["ratio"], e["sampled"], e["total_in"] == 2 * 
 `);
     expect(r.stderr).toBe('');
     expect(JSON.parse(r.stdout)).toEqual([100, 0.5, 1, true]);
+  });
+
+  it('asks for the count of the prompt together with its system prompt', () => {
+    const r = withModule(`
+import io
+def answer(req, timeout):
+    print(json.dumps([req.full_url, json.loads(req.data)]))
+    return io.BytesIO(b'{"input_tokens": 42}')
+m.urllib.request.urlopen = answer
+print(m.count_tokens("the prompt", "t", "the system prompt"))
+`);
+    expect(r.stderr).toBe('');
+    const [request, count] = r.stdout.trim().split('\n').map((line) => JSON.parse(line));
+    expect(request).toEqual(['https://api.anthropic.com/v1/messages/count_tokens', {
+      model: 'claude-sonnet-5-6', messages: [{ role: 'user', content: 'the prompt' }], system: 'the system prompt',
+    }]);
+    expect(count).toBe(42);
   });
 
   it('prints one input cost, at the price of the model it names', () => {

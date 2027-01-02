@@ -111,6 +111,15 @@ describe('base-dropdown', () => {
     expect(received).toHaveLength(0);
   });
 
+  it('greys a disabled item out, and follows the attribute', () => {
+    const el = createDropdown({ items: [{ value: 'nope', label: 'Nope', disabled: true }] });
+    const item = $('base-dropdown-item', el);
+    const label = $shadow('span', item);
+    expect(label.classList.contains('disabled')).toBe(true);
+    item.removeAttribute('disabled');
+    expect(label.classList.contains('disabled')).toBe(false);
+  });
+
   it('disabled item stays open on click', () => {
     const el = createDropdown({ items: [{ value: 'nope', label: 'Nope', disabled: true }] });
     getTrigger(el).click();

@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, symlinkSync, mkdirSync, lstatSync, existsSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeHelmStub, readHelmCalls } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, FAR_TIMEZONES, writeHelmStub, readHelmCalls } from './test-helpers.js';
 
 /** @type {string} */
 let dir;
@@ -46,12 +46,11 @@ describe('mase-fi-update — write + prepend', () => {
     expect(readJson(file).entries.map((e) => e.text)).toEqual(['newer', 'older']);
   });
 
-  it('defaults the date to Helsinki today, ignoring host TZ', () => {
+  // Helsinki is the site's date. runScript pins it too, so the override is what tests
+  // the script's own pin.
+  it.each(FAR_TIMEZONES)('defaults the date to Helsinki today, ignoring host TZ %s', (TZ) => {
     seed();
-    // Hostile TZ: the script must not inherit the host calendar. Helsinki is
-    // the site's date, matching mase-fi-daily-summary. runScript also pins
-    // Helsinki by default; this override proves the script itself is pinned.
-    update(['p', 'no-date-given'], { TZ: 'Pacific/Kiritimati' });
+    update(['p', 'no-date-given'], { TZ });
     expect(readJson(file).entries[0].date).toBe(todayHelsinki());
   });
 
@@ -76,6 +75,12 @@ describe('mase-fi-update — legacy category argument', () => {
     seed();
     expect(update(['feature', 'p', 'legacy']).status).toBe(0);
     expect(readJson(file).entries[0]).toMatchObject({ project: 'p', text: 'legacy', category: 'feature' });
+  });
+
+  it('takes the word as the project name when only a text follows it', () => {
+    seed();
+    expect(update(['feature', 'a text']).status).toBe(0);
+    expect(readJson(file).entries[0]).toMatchObject({ project: 'feature', text: 'a text' });
   });
 
   it('names the removed category argument when another word sits in its place', () => {

@@ -2,7 +2,7 @@
 // base-context-menu rendering and viewport positioning
 import { describe, it, expect } from 'vitest';
 import { installMenuHooks, createMenu, menuOf, makeSampleItems } from './context-menu-test-helpers.js';
-import { $, HOSTILE_MARKUP, expectLiteralMarkup, stubRect } from '../../dom-test-helpers.js';
+import { $, press, HOSTILE_MARKUP, expectLiteralMarkup, stubRect } from '../../dom-test-helpers.js';
 
 describe('base-context-menu render', () => {
   installMenuHooks();
@@ -20,6 +20,25 @@ describe('base-context-menu render', () => {
     expect(spans.length).toBe(2);
     expect(spans[0].textContent).toBe('Copy');
     expect(spans[1].textContent).toBe('Paste');
+  });
+
+  it('show() on an open menu replaces its items and drops the highlight', () => {
+    const cm = createMenu();
+    cm.show(100, 100, makeSampleItems());
+    press(document, 'ArrowDown');
+    expect(menuOf(cm).querySelector('.highlighted')).not.toBeNull();
+
+    cm.show(50, 50, [{ label: 'First', action: () => {} }, { label: 'Second', action: () => {} }]);
+    expect([...menuOf(cm).children].map((item) => item.textContent)).toEqual(['First', 'Second']);
+    press(document, 'ArrowDown');
+    expect(menuOf(cm).querySelector('.highlighted')?.textContent).toBe('First');
+  });
+
+  it('closes when it is removed from the page', () => {
+    const cm = createMenu();
+    cm.show(100, 100, makeSampleItems());
+    cm.remove();
+    expect(cm.isOpen).toBe(false);
   });
 
   it('shows markup in an item label as text', () => {

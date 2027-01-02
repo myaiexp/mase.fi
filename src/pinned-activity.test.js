@@ -151,6 +151,11 @@ describe('renderPinned — activity stream art (finding #11019)', () => {
     expect(pinnedEl().innerHTML).toContain('11737 commits \xb7 2 updates');
   });
 
+  it('shows 0 for a category that has no rows', () => {
+    renderPinned('activity', appData({ entries: [entry('log', 'activity')] }));
+    expect(artCounts()).toEqual([1, 0, 0]);
+  });
+
   it('keeps the box borders aligned however wide the counts grow', () => {
     const data = { projects: [], entries: [entry('log', 'activity')], stats: { archivedLogs: 123456 } };
     renderPinned('activity', appData(data));

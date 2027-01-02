@@ -6,7 +6,7 @@
 // -alerts suite.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeHelmStub, readHelmCalls } from './test-helpers.js';
 import { writeClaudeStub, readClaudeArgv, readClaudeStdin } from './claude-stub.js';
 
@@ -179,11 +179,13 @@ describe('mase-fi-daily-summary — fallback + skip paths', () => {
 
   it('kills a claude call that hangs and ignores SIGTERM, and still writes the rest', () => {
     seed([log('beta', 'c1'), log('beta', 'c2'), log('gamma', 'chore: solo')]);
-    // The sleep inherits the ignored SIGTERM, so only `timeout -k`'s SIGKILL ends it.
-    // A call left running past that would publish its late reply.
-    const CLAUDE_BIN = writeClaudeStub(dir, { output: 'too late', prelude: "trap '' TERM\nsleep 20" });
+    // Only `timeout -k`'s SIGKILL, 5 s after the SIGTERM, ends the stub before its marker.
+    // The reply alone proves nothing: timeout fails the call however late the stub ends.
+    const marker = join(dir, 'outlived-sigkill');
+    const CLAUDE_BIN = writeClaudeStub(dir, { output: 'too late', prelude: `trap '' TERM\nsleep 12\ntouch '${marker}'` });
     const r = run({ CLAUDE_BIN, CLAUDE_TIMEOUT: '1' });
     expect(r.status).toBe(0);
+    expect(existsSync(marker)).toBe(false);
     expect(dailies().map((e) => e.summary)).toEqual(['chore: solo']);
     expect(r.stdout).toMatch(/Degraded run: 1\/1/);
   }, 60_000);

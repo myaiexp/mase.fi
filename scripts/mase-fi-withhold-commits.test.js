@@ -160,11 +160,14 @@ describe('mase-fi-withhold-commits', () => {
     });
   });
 
-  it('withholds rows whose project is missing, which no repo can vouch for', () => {
-    writeJson(file, { projects: [], entries: [log(undefined, '2026-10-10', 'whose')] });
-    expect(run({}).status).toBe(0);
-    expect(readJson(file).entries[0].text).toBe('1 commit');
-  });
+  it.each([['missing', undefined], ['an empty string', '']])(
+    'withholds rows whose project is %s, which no repo can vouch for',
+    (_label, project) => {
+      writeJson(file, { projects: [], entries: [log(project, '2026-10-10', 'whose')] });
+      expect(run({}).status).toBe(0);
+      expect(readJson(file).entries[0].text).toBe('1 commit');
+    },
+  );
 
   it('keeps the text of a project it could not check, moves the others, and exits 1', () => {
     writeJson(file, { projects: [], entries: [log('odd', '2026-10-10', 'kept'), log('closed', '2026-10-10', 'gone')] });

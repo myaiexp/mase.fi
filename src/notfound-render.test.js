@@ -92,6 +92,14 @@ describe('renderFuzzy / renderNone / applyRealStatus / renderConfident', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // start() does not await this probe, so a throw would be an unhandled rejection.
+  it('applyRealStatus keeps the 404 look when the probe gets no answer', async () => {
+    fetchMock.mockRejectedValue(new TypeError('network down'));
+    await expect(applyRealStatus('/secret')).resolves.toBeUndefined();
+    expect(byId('badge').classList.contains('warn')).toBe(false);
+    expect(byId('ghost').textContent).toBe('404');
+  });
+
   it('renderConfident wires the suggestion and starts the countdown', () => {
     vi.useFakeTimers();
     renderConfident('/explorer/operator', { ...PLAN, state: 'confident', tail: '/operator', diff: true });

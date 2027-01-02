@@ -124,6 +124,9 @@ describe('base-modal Tab stops', () => {
     ['the first enabled radio when the checked one is disabled', radio('a') + radio('b', 'checked disabled'), ['a']],
     ['no radio when the checked one has a negative tabindex', radio('a') + radio('b', 'checked tabindex="-1"'), []],
     ['one radio per form', `<form>${radio('a', 'checked')}</form><form>${radio('b') + radio('c', 'checked')}</form>${radio('d')}`, ['a', 'c', 'd']],
+    ['one radio per name', radio('a', 'checked') + radio('b', 'checked').replace('name="r"', 'name="s"'), ['a', 'b']],
+    ['a control in a container with a negative tabindex', '<div tabindex="-1"><button id="a">x</button></div>', ['a']],
+    ['no control marked aria-disabled', '<button id="a" aria-disabled="true">x</button><button id="b">x</button>', ['b']],
     ['every radio without a name', '<input type="radio" id="a" checked><input type="radio" id="b" name="">', ['a', 'b']],
   ])('counts %s', (_, html, ids) => {
     expect(stopsOf(html)).toEqual(ids);

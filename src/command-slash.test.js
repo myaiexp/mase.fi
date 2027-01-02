@@ -43,11 +43,16 @@ describe('slash commands', () => {
   });
 
   it('surfaces a matching command in the "/" popup, tagged is-cmd', () => {
-    type('/whoami'); // no channel matches "whoami"
+    type('/WhoAmI'); // no channel matches "whoami", and case does not count
     const list = items();
     expect(list).toHaveLength(1);
     expect(list[0].classList.contains('is-cmd')).toBe(true);
     expect($('.cc-ch', list[0]).textContent).toContain('whoami');
+  });
+
+  it('prints a notice as a prefix and a body, each with the class that colours it', () => {
+    press(type('/whoami'), 'Enter');
+    expect([...notices()[0].children].map((el) => el.className)).toEqual(['sys-prefix', 'sys-body']);
   });
 
   // Commands match by name prefix, not the fuzzy subsequence channels use.

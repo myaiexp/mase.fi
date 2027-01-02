@@ -186,6 +186,11 @@ function writeNoExtras(dir, name) {
   return path;
 }
 
+// UTC+14 and UTC-12 (the POSIX names have the sign reversed). At any moment at least one
+// of them has another calendar day than Helsinki, so a script that takes the host's day
+// fails under one of the two whatever the time. One zone alone agrees half of the day.
+export const FAR_TIMEZONES = ['Etc/GMT-14', 'Etc/GMT+12'];
+
 // The exact date string the scripts use for "today" (each writer forces
 // `TZ="Europe/Helsinki" date +%Y-%m-%d`; runScript pins the same TZ so a
 // fixture seeded before spawn cannot drift). Shell out so there is zero chance

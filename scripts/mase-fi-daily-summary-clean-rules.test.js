@@ -74,6 +74,22 @@ describe('clean_lines drops', () => {
   });
 });
 
+describe('clean_lines unwraps', () => {
+  it.each([
+    ['a dash', '- parser rewrite'],
+    ['an asterisk', '* parser rewrite'],
+    ['a bullet', '• parser rewrite'],
+    ['an em dash', '— parser rewrite'],
+    ['a number with a dot', '2. parser rewrite'],
+    ['a number with a parenthesis', '2) parser rewrite'],
+    ['double quotes', '"parser rewrite"'],
+    ['backticks', '`parser rewrite`'],
+    ['single quotes', "'parser rewrite'"],
+  ])('%s', (_wrapper, line) => {
+    expect(clean(`${line}\n`)).toBe('parser rewrite\n');
+  });
+});
+
 describe('clean_lines keeps', () => {
   // Lines that contain a rule's words outside the shape it drops; published, but for the last ones.
   it.each([
@@ -93,6 +109,9 @@ describe('clean_lines keeps', () => {
     "today's workout opens from the home screen",
     '12 characters rebalanced for the arena',
     '40 lines of dead css removed',
+    // A list marker is followed by a space.
+    '3.5x faster feed search',
+    '-webkit prefixes removed from the sheet',
   ])('%s', (line) => {
     expect(clean(`${line}\n`)).toBe(`${line}\n`);
   });

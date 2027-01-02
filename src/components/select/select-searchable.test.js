@@ -134,6 +134,7 @@ describe('base-select searchable', () => {
 
     const noMatch = $('.no-matches', getMenu(el));
     expect(noMatch.style.display).not.toBe('none');
+    expect(noMatch.textContent).toBe('No matches');
   });
 
   it('Tab closes a searchable select showing no matches', () => {
@@ -217,7 +218,25 @@ describe('base-select searchable', () => {
     el.close();
     el.open();
     expect(visibleLabels(el)).toEqual(['Apple', 'Banana']);
+  });
+
+  it('close takes back the no-matches row of an abandoned search', () => {
+    const el = createSelect({ searchable: true, options: [{ value: 'a', label: 'Apple' }] });
+    el.open();
+    typeQuery(el, 'zzz');
+    expect($('.no-matches', getMenu(el)).style.display).toBe('');
+
+    el.close();
+    el.open();
     expect($('.no-matches', getMenu(el)).style.display).toBe('none');
+  });
+
+  // They attach observers to any text field they might fill, which slowed pages with
+  // many selects. Each manager reads an attribute of its own.
+  it('opts its filter input out of password managers and autofill', () => {
+    const input = getTrigger(createSelect({ searchable: true }));
+    const attrs = ['autocomplete', 'data-bwignore', 'data-lpignore', 'data-1p-ignore', 'data-form-type'];
+    expect(attrs.map((name) => input.getAttribute(name))).toEqual(['off', 'true', 'true', '', 'other']);
   });
 
   it('close resets hidden group headers after a filtered search', () => {

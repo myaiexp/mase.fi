@@ -168,6 +168,26 @@ describe('mountBeam', () => {
     expect(host.querySelector('.ascii-beam')).toBeNull();
   });
 
+  it('shows the logo from the start, before the first sweep', () => {
+    stubReducedMotion(false);
+    const host = makeHost();
+    mountBeam(host, 'AB\nC');
+    expect(charsOf(host)).toBe('ABC');
+  });
+
+  it('unmountBeam during a sweep stops it and leaves the host as it was', () => {
+    stubReducedMotion(false);
+    const host = makeHost();
+    mountBeam(host, 'AB');
+    vi.advanceTimersByTime(FIRST_DELAY_MS + 3 * FRAME_MS);
+    expect(host.style.width).not.toBe('');
+
+    unmountBeam();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(host.style.width).toBe('');
+    expect(host.style.height).toBe('');
+  });
+
   it('unmountBeam is a no-op when nothing is mounted', () => {
     expect(() => unmountBeam()).not.toThrow();
     unmountBeam();

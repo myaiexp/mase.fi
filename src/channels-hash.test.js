@@ -54,6 +54,7 @@ describe('applyInitialChannel', () => {
     window.history.replaceState(null, '', '/');
     channels.applyInitialChannel();
     expect(channels.getCurrentChannelId()).toBe('home');
+    expect(location.hash).toBe(''); // only an unknown hash is rewritten
   });
 
   it('bare "#" hash → defaults to home', () => {

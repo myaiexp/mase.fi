@@ -263,6 +263,17 @@ describe('mase-fi-daily-summary — notify transport', () => {
     expect(r.stderr).toMatch(/notify failed \(non-fatal\)/);
   }, 40_000);
 
+  // The alert can come from the EXIT trap, where a surviving notify would keep the run alive.
+  it('kills a notify command that ignores SIGTERM', () => {
+    seedSkip();
+    const cmd = join(dir, 'stubborn-mase-notify');
+    const marker = join(dir, 'outlived-sigkill');
+    writeFileSync(cmd, `#!/usr/bin/env bash\ntrap '' TERM\nsleep 12\ntouch '${marker}'\n`);
+    chmodSync(cmd, 0o755);
+    expect(run({ NOTIFY_CMD: cmd, NOTIFY_TIMEOUT: '1', ARCHIVE_FILE: tornArchive() }).status).toBe(0);
+    expect(existsSync(marker)).toBe(false);
+  }, 40_000);
+
   it('survives a missing notify command', () => {
     seedSkip();
     const r = run({ NOTIFY_CMD: join(dir, 'does-not-exist'), ARCHIVE_FILE: tornArchive() });

@@ -64,6 +64,14 @@ describe('base-modal Tab before a trailing element the browser may stop on', () 
     expect(pressTab()).toBe(false);
   });
 
+  it('content that overflows an element which does not scroll is not a stop', () => {
+    const { modal, closeBtn } = openModal('<button id="before">b</button><div id="x">text</div>');
+    makeOverflow($('#x', modal));
+    $('#before', modal).focus();
+    expect(pressTab()).toBe(true);
+    expect(focused()).toBe(closeBtn);
+  });
+
   it('the body of a dialog with only long text is such a scroller', () => {
     const { modal, closeBtn } = openModal('long text');
     const body = $shadow('[data-body]', modal);

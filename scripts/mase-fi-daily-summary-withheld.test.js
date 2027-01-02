@@ -82,7 +82,7 @@ describe('mase-fi-daily-summary — withheld commits', () => {
   });
 
   it('posts a line that only contains a subject, or differs from it by a letter', () => {
-    const output = 'add a csv button to the export page\nhaku loytaa nimet';
+    const output = 'add a csv button to the export page\nexports now also add a csv button\nhaku loytaa nimet';
     expect(summarize(['feat: add a CSV button', 'feat: Haku löytää nimet'], { output })).toEqual(output.split('\n'));
   });
 

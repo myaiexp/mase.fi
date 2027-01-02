@@ -86,6 +86,12 @@ describe('fetchData project links', () => {
     expect(await linksFor('\\\\evil.com')).toEqual([]);
   });
 
+  it('takes the origin from the page when there is one', async () => {
+    vi.stubGlobal('location', { origin: 'https://preview.example' });
+    expect(await linksFor('//preview.example/explorer')).toEqual([{ label: 'open', href: '/explorer' }]);
+    expect(await linksFor('//mase.fi/explorer')).toEqual([]);
+  });
+
   it('keeps an absolute http(s) URL even when the host is not mase.fi', async () => {
     expect(await linksFor('https://github.com/mase/explorer')).toEqual([
       { label: 'github.com', href: 'https://github.com/mase/explorer' },

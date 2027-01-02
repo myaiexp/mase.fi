@@ -32,10 +32,10 @@ describe('fetchData with malformed rows', () => {
     expect(String(warn.mock.calls[0][0])).toContain('3');
   });
 
-  it('skips a null project and one without a string channel', async () => {
+  it('skips a null project, a string and one without a string channel', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     stubFetch({
-      projects: [null, { name: 'Bad', channel: 7 }, { name: 'Helm', channel: 'helm', slug: 'helm' }],
+      projects: [null, 'not-an-object', { name: 'Bad', channel: 7 }, { name: 'Helm', channel: 'helm', slug: 'helm' }],
       entries: [good],
     });
     const data = await fetchData();
@@ -60,6 +60,11 @@ describe('fetchData with malformed rows', () => {
     ]);
     expect(entriesFor('helm', data).map((e) => e.text)).toEqual(['shipped', 'day']);
     expect(entriesFor('home', data).map((e) => e.text)).toEqual(['day']);
+  });
+
+  it('gives an entry with neither text nor summary an empty text', async () => {
+    stubFetch({ projects: [], entries: [{ category: 'daily', date: '2026-01-03' }] });
+    expect((await fetchData()).entries.map((e) => e.text)).toEqual(['']);
   });
 
   it('keeps an entry whose project is null, as one without a project', async () => {

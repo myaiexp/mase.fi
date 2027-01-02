@@ -1,9 +1,59 @@
 # Breaks that change nothing, so `helm code mutants` leaves them out (added by `helm code judge`).
 # An entry stops counting when its source line or one next to it changes. Delete a line to have the break run again.
 # id, file, break, reason
+51ee49b9	src/beam.js	> -> >=	an empty logo gives NaN, which the check below rejects like the 0
+690ae0ed	src/beam.js	< -> <=	the charge formula gives 0 at that boundary too
+58b38305	src/channels.js	!currentId || !demos.includes(currentId) -> !demos.includes(currentId)	the demos list holds strings only, so it never includes null
+5af11868	src/channels.js	feed.removeEventListener('feed:archive', onFeedArchive); -> ;	addEventListener ignores a listener that is already registered
+d3aefaaa	src/channels.js	location.hash || '' -> location.hash	location.hash is always a string
+26fa77d1	src/command-complete.js	=== -> !==	markListbox sets aria-selected on every row right after the render
+5889da55	src/command.js	searchTerm && /^[/?]/.test(v) -> /^[/?]/.test(v)	an empty search over rows that carry no marks changes nothing
+fb31a463	src/command.js	$cmdInput.value = ''; -> ;	runCommand resets the input after every command
+24a61ada	src/components/context-menu/context-menu.js	|| -> &&	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
+3b6815ca	src/components/context-menu/context-menu.js	> -> >=	at equality the flipped position is clamped back to the same place
+93425399	src/components/context-menu/context-menu.js	> -> >=	at equality the flipped position is clamped back to the same place
+981114fc	src/components/context-menu/context-menu.js	!item || item.separator || item.disabled -> item.disabled	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
+a01765a1	src/components/context-menu/context-menu.js	!item || item.separator -> !item	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
+b4e37df8	src/components/context-menu/context-menu.js	this.#onPointerDown = null; -> ;	connecting again assigns a new listener
+c8163945	src/components/context-menu/context-menu.js	this.#onContextMenu = null; -> ;	connecting again assigns a new listener
+de02190e	src/components/context-menu/context-menu.js	this.#onKeyDown = null; -> ;	connecting again assigns a new listener
+f6380d3d	src/components/context-menu/context-menu.js	!item || item.separator -> item.separator	only item elements get a click listener and Enter needs a highlight, so the item exists and is no separator
+1cd239dc	src/components/dropdown/dropdown-item.js	this.#syncClasses(); -> ;	attributeChangedCallback has run for each attribute present before the element connects
+af61cfa0	src/components/dropdown/dropdown.js	!!activeElement && activeElement !== this -> activeElement !== this	contains(null) is false
+5c981754	src/components/modal/modal.js	this.#open && this.#ownsFocus() -> this.#ownsFocus()	a closed modal has no opener, so there is nothing to return focus to
+74d160b7	src/components/select/letter-jump.js	!stale && lastKey === lower && cycleIdx >= 0 -> !stale && lastKey === lower	lastKey and cycleIdx are set together
+ce7acb17	src/components/select/letter-jump.js	cycleIdx = -1; -> ;	any one of the three resets makes the next press start at the first match
+db3c3249	src/components/select/letter-jump.js	lastAt = 0; -> ;	any one of the three resets makes the next press start at the first match
+f310a4be	src/components/select/letter-jump.js	lastKey = ''; -> ;	any one of the three resets makes the next press start at the first match
+c199f21b	src/components/select/select-menu.js	btn.type = 'button'; -> ;	a button in a shadow root has no form outside it to submit
+72f18020	src/components/select/select-trigger.js	input.setAttribute('type', 'text'); -> ;	text is the default type of an input
+d7412e20	src/components/select/select-trigger.js	btn.setAttribute('type', 'button'); -> ;	a button in a shadow root has no form outside it to submit
+463c5f05	src/components/tabs/pick-tab.js	i !== index && isMarked(el) -> i !== index	the caller removes the active attribute, which does nothing to a tab without one
 fa12f12d	src/components/tabs/tabs.js	tabEl.getAttribute('label') || '' -> tabEl.getAttribute('label')	textContent = null empties the button like the empty string does
 0b62163c	src/components/text-fit/text-fit-layout.js	> -> >=	non-empty text always wraps to at least one line, so lineCount <= 0 is false when maxLines is 0
 4a80a999	src/components/text-fit/text-fit-layout.js	> -> >=	with no spaces the division gives Infinity or NaN, which the range check below rejects like the 0
 aa5f80ed	src/components/text-fit/text-fit-layout.js	maxLines > 0 && stats.lineCount <= maxLines -> stats.lineCount <= maxLines	non-empty text always wraps to at least one line, so lineCount <= 0 is false when maxLines is 0
+268eed83	src/data-archive.js	e.projectRef || '' -> e.projectRef	both sides of the comparison use this key, so "undefined" stands for a missing project as well as "" does
+aef84ab5	src/data-archive.js	> -> >=	assigning an equal maximum changes nothing
+b7dae08d	src/data-archive.js	throw new Error(ARCHIVE_URL + ' has no entries array'); -> ;	without the throw, filter on a non-array throws inside the same try
+2901ed82	src/data-normalize.js	!('project' in e) || e.project == null -> e.project == null	a missing property reads as undefined, which == null covers
+b424a9b0	src/data-normalize.js	!!p && typeof p === 'object' && 'channel' in p -> !!p && typeof p === 'object'	without the property p.channel is undefined, which the typeof check rejects
+de2dd0cd	src/data-normalize.js	e.category === 'log' && typeof n === 'number' -> e.category === 'log'	Number.isInteger is false for anything that is not a number
+e6692d79	src/data-normalize.js	channelKey && !refToChannel.has(channelKey) -> !refToChannel.has(channelKey)	an empty channel name would map "" to "", which routes like no mapping
+71c834eb	src/data.js	!raw || typeof raw !== 'object' -> !raw	a string or number has none of the properties read below, so the result is the same as {}
+a67a427e	src/data.js	> -> >=	assigning an equal maximum changes nothing
+b706f027	src/data.js	> -> >=	assigning an equal maximum changes nothing
+e2abc681	src/data.js	lastActivity.get(channel) || 0 -> 0	entries are sorted by date, so the last one seen is the newest
+e6c967d5	src/entry-order.js	< -> <=	the two dates are known to differ here
+669892ab	src/feed-wiring.js	|| -> &&	the listener is on the feed, so a chip found from a click is always inside it
+8e64492f	src/feed-wiring.js	!chip || !$feed.contains(chip) -> !$feed.contains(chip)	contains(null) is false
 1f8de56c	src/feed.js	< -> <=	with every row shown and the archive settled, revealOlder only drops the sentinel, as the else branch does
 eb8ea0aa	src/feed.js	seamDay !== null && dayOf(older[older.length - 1].date) ===… -> dayOf(older[older.length - 1].date) === seamDay	dayOf returns a string, which never equals a null seamDay
+42b0eeff	src/font-load.js	listening = true; -> ;	addEventListener ignores a listener that is already registered
+4a403308	src/font-load.js	!listening && document.fonts -> document.fonts	addEventListener ignores a listener that is already registered
+484528f0	src/log-stats.js	> -> >=	two log rows that compare equal have the same date, which is all that is read of first and last
+efc5d5bf	src/log-stats.js	< -> <=	two log rows that compare equal have the same date, which is all that is read of first and last
+b747256d	src/notfound-page.js	$('staybtn').addEventListener('click', cancel, on); -> ;	the click reaches the document listener, which cancels the same way
+e7ab3050	src/notfound-page.js	r.kind === 'path' && r.href.replace(/\/$/, '') === prefix -> r.href.replace(/\/$/, '') === prefix	a subdomain href is a full URL, which never equals a path
+1510d5b2	src/transition.js	safetyTimer = 0; -> ;	the variable is assigned again before the function returns
+a347cf76	src/transition.js	midTimer = 0; -> ;	the variable is assigned again before the function returns

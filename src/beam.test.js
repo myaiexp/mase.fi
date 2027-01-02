@@ -106,6 +106,15 @@ describe('paintChar', () => {
     expect(span.textContent).toBe('▓');
   });
 
+  it('steps through the decay ramp and ends blank', () => {
+    const span = document.createElement('span');
+    const glyphs = [0.73, 0.79, 0.85, 0.91, 0.97].map((dest) => {
+      paintChar(span, 'A', dest);
+      return span.textContent;
+    });
+    expect(glyphs).toEqual(['▓', '▒', '░', '·', ' ']);
+  });
+
   it('does rewrite when dest crosses into a new bucket', () => {
     const span = document.createElement('span');
     paintChar(span, 'A', 0.50); // peak → █

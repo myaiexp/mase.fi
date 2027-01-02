@@ -2,7 +2,7 @@
 // missed while the VPS was down fires at the next boot, usually on a later day.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { makeTempDir, cleanup, writeJson, readJson, runScript } from './test-helpers.js';
 
@@ -62,6 +62,25 @@ describe('mase-fi-daily-summary — started by its timer', () => {
   it('after an outage of several days goes back to the last day that has logs', () => {
     runAt('2026-12-10 06:10', [log('2026-12-07', 'feat: before the outage'), log('2026-12-06', 'feat: older')], TIMER);
     expect(dailies()).toEqual([['2026-12-07', 'feat: before the outage']]);
+  });
+
+  it('takes that day from the logs, not from a later row of another kind', () => {
+    const feature = { date: '2026-12-09', project: 'alpha', text: 'posted by hand', category: 'feature' };
+    runAt('2026-12-10 06:10', [feature, log('2026-12-07', 'feat: last commit')], TIMER);
+    expect(dailies()).toEqual([['2026-12-07', 'feat: last commit']]);
+  });
+
+  // The store is read for the day before the alert on a failed run is in place.
+  it('still alerts when the store cannot be read', () => {
+    const alert = join(dir, 'alert');
+    const notify = join(dir, 'notify');
+    writeFileSync(notify, `#!/usr/bin/env bash\nprintf '%s' "$1" > '${alert}'\n`);
+    chmodSync(notify, 0o755);
+    const torn = join(dir, 'torn.json');
+    writeFileSync(torn, '{"entries":[');
+    expect(runAt('2026-12-10 06:10', [], { ...TIMER, UPDATES_FILE: torn, NOTIFY_CMD: notify }).status).not.toBe(0);
+    expect(readFileSync(alert, 'utf8')).toMatch(/^mase\.fi daily-summary FAILED/);
+    expect(readFileSync(torn, 'utf8')).toBe('{"entries":[');
   });
 
   it('adds nothing when that day has its summaries', () => {

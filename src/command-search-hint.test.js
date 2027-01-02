@@ -33,6 +33,24 @@ const hint = () => byId('cmd-hint').textContent;
 const PARTIAL = 'no matches yet · scroll up for older · esc clear';
 const NONE = 'no matches · esc clear';
 
+describe('the command bar in each mode', () => {
+  it('marks a search on the bar, which colours the prompt', () => {
+    render(makeData(1));
+    for (const [value, mode] of [['x', 'mode-search'], ['?', 'mode-help'], ['/h', 'mode-slash'], ['', undefined]]) {
+      type(/** @type {string} */ (value));
+      expect([...byId('cmd').classList].filter((c) => c.startsWith('mode-'))).toEqual(mode ? [mode] : []);
+    }
+  });
+
+  it('takes the key hint of the "/" popup away when "?" opens help', () => {
+    render(makeData(1));
+    type('/h');
+    expect(hint()).toContain('jump');
+    type('?');
+    expect(hint()).toBe('');
+  });
+});
+
 describe('search hint while the feed has older rows to reveal', () => {
   it('points up instead of claiming there is no match, until the row is revealed', () => {
     render(makeData(450));

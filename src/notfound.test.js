@@ -83,6 +83,10 @@ describe('buildRoutes', () => {
     const long = buildRoutes({ projects: [{ name: 'Wander', slug: 'wander', url: 'https://mase.fi/wander', desc: 'x'.repeat(49) }] });
     expect(long[0].caption).toBe('wander');
   });
+  it('captions with the name when the desc is empty, as for a project without a tagline', () => {
+    const [blank] = buildRoutes({ projects: [{ name: 'Wander', slug: 'wander', url: 'https://mase.fi/wander', desc: '' }] });
+    expect(blank.caption).toBe('wander');
+  });
   it('captions with a desc of up to 48 characters, and with the slug when there is no name', () => {
     const [short, nameless] = buildRoutes({ projects: [
       { name: 'Wander', slug: 'wander', url: 'https://mase.fi/wander', desc: 'x'.repeat(48) },

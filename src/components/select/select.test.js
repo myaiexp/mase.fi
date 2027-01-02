@@ -2,7 +2,7 @@
 // <base-select> core: open/close, selection and value, dynamic options, size variant
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createSelect, getMenu, getTrigger, getOptions, typeQuery, visibleLabels } from './select-test-helpers.js';
-import { trackDocumentListeners, nextTask, press } from '../../dom-test-helpers.js';
+import { $, trackDocumentListeners, nextTask, press } from '../../dom-test-helpers.js';
 
 beforeAll(async () => {
   await import('./select.js');
@@ -77,7 +77,7 @@ describe('base-select', () => {
   it('trigger shows placeholder when empty', () => {
     const el = createSelect({ placeholder: 'Pick one', options: [{ value: 'a', label: 'A' }] });
     const trigger = getTrigger(el);
-    expect(trigger.textContent).toContain('Pick one');
+    expect($('.placeholder', trigger).textContent).toBe('Pick one'); // the class dims it
   });
 
   it('selectedOption returns matching element', () => {

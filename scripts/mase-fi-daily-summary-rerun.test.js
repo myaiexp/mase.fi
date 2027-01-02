@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, writeHelmStub, readHelmCalls } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, todayHelsinki, FAR_TIMEZONES, writeHelmStub, readHelmCalls } from './test-helpers.js';
 import { writeClaudeStub } from './claude-stub.js';
 
 /** @type {string} */
@@ -95,12 +95,28 @@ describe('mase-fi-daily-summary — rerun fills the gaps', () => {
   });
 });
 
+describe('mase-fi-daily-summary — a daily row of another day', () => {
+  // Both checks for an existing summary, before grouping and under the lock, are per day.
+  it('does not count as the summary of this one', () => {
+    const before = { ...daily('alpha', 'an earlier day'), date: '2026-12-01' };
+    seed([log('alpha', 'feat: now'), before]);
+    expect(run().status).toBe(0);
+    expect(dailies()).toEqual([expect.objectContaining({ date: TODAY, summary: 'feat: now' }), before]);
+  });
+});
+
 describe('mase-fi-daily-summary — TODAY override', () => {
   it('summarizes the day TODAY names instead of the current one', () => {
     seed([log('alpha', 'feat: now'), log('alpha', 'feat: that night', '2026-12-01')]);
     const r = run({ TODAY: '2026-12-01' });
     expect(r.status).toBe(0);
     expect(dailies()).toEqual([{ date: '2026-12-01', category: 'daily', project: 'alpha', summary: 'feat: that night' }]);
+  });
+
+  it.each(FAR_TIMEZONES)('without it, takes the Helsinki day under host TZ %s', (TZ) => {
+    seed([log('alpha', 'feat: now')]);
+    expect(run({ TZ }).status).toBe(0);
+    expect(dailies().map((e) => [e.date, e.summary])).toEqual([[TODAY, 'feat: now']]);
   });
 
   it.each(['yesterday', '2026-02-30', '2999-01-01'])('refuses TODAY=%s without touching the file', (bad) => {

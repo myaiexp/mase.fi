@@ -54,6 +54,13 @@ describe('base-tabs children changed after connect', () => {
     expect(visiblePanels([...tabEls, late])).toEqual([2]);
   });
 
+  it('removing the active last tab counts at once, before slotchange', () => {
+    const { tabs, tabEls } = createTabs([{ label: 'One' }, { label: 'Two' }]);
+    tabs.selectTab(1);
+    tabEls[1].remove();
+    expect(tabs.activeIndex).toBe(0);
+  });
+
   it('removing the active last tab selects the new last tab', async () => {
     const { tabs, tabEls } = createTabs([{ label: 'One' }, { label: 'Two' }, { label: 'Three' }]);
     tabs.selectTab(2);

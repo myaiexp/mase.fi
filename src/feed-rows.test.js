@@ -49,6 +49,14 @@ describe('buildRows', () => {
     ]);
   });
 
+  // feed.css styles and sizes each part by its class.
+  it('draws a rule on both sides of the day label', () => {
+    const header = $('.feed-day', buildRows([older], 'home').frag);
+    expect([...header.children].map((el) => [el.className, el.textContent])).toEqual([
+      ['d-rule', '──'], ['d-label', '2026-06-20'], ['d-rule-after', ''],
+    ]);
+  });
+
   describe('project-chip data', () => {
     const mapped = entry('log', 'activity', { projectRef: 'Helm', projectChannel: 'helm' });
     const unmapped = entry('log', 'activity', { projectRef: 'secret-tool' });

@@ -74,6 +74,18 @@ describe('mase-fi-purge-private — mention report', () => {
     expect(mentioned(run(['acme']))).toEqual(['still mentioned: home 2026-10-02 (daily)']);
   });
 
+  it('finds a name right after a line break or a tab', () => {
+    writeJson(file, { projects: [], entries: [
+      daily('2026-10-01', 'first line\nacme shipped'), daily('2026-10-02', 'one\tacme'), daily('2026-10-03', 'two\r\nacme'),
+    ] });
+    writeJson(archive, { entries: [] });
+    expect(mentioned(run(['acme']))).toEqual([
+      'still mentioned: home 2026-10-01 (daily)',
+      'still mentioned: home 2026-10-02 (daily)',
+      'still mentioned: home 2026-10-03 (daily)',
+    ]);
+  });
+
   it('matches a name with regex characters literally', () => {
     writeJson(file, { projects: [], entries: [daily('2026-10-01', 'a.b landed'), daily('2026-10-02', 'axb landed')] });
     writeJson(archive, { entries: [] });
