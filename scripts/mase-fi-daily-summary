@@ -161,6 +161,7 @@ UNCHECKED_COUNT=0         # projects skipped because their feed embargo could no
 for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
     project=$(jq -r ".[$i].project" "$GROUPS_JSON")
     count=$(jq -r ".[$i].commits | length" "$GROUPS_JSON")
+    withheld=$(jq -r ".[$i].withheld" "$GROUPS_JSON")
 
     # Per-project feed embargo (feed_embargo_gate in updates-write.sh). The log writer
     # already refuses an embargoed project, but log rows written before its .embargo file
@@ -173,14 +174,15 @@ for i in $(jq -r 'range(length)' "$GROUPS_JSON"); do
         continue
     fi
 
-    if [[ "$count" -eq 1 && "$(jq -r ".[$i].withheld" "$GROUPS_JSON")" == false ]]; then
+    if [[ "$count" -eq 1 && "$withheld" == false ]]; then
         summaries=$(jq -r ".[$i].commits[0]" "$GROUPS_JSON")   # one public commit → verbatim, one line
     else
         commits_text=$(jq -r ".[$i].commits[]" "$GROUPS_JSON")
         SUMMARY_ATTEMPT_COUNT=$((SUMMARY_ATTEMPT_COUNT + 1))
-        # Non-zero when claude failed, timed out, or replied with nothing usable, twice:
+        # Non-zero when claude failed, timed out, or replied with nothing usable (only
+        # withheld subjects repeated back included), twice:
         # this project gets no daily entry, and the run alerts once below.
-        if ! summaries=$(generate_summary "$project" "$commits_text"); then   # 1..MAX_LINES lines
+        if ! summaries=$(generate_summary "$project" "$commits_text" "$withheld"); then   # 1..MAX_LINES lines
             FAILED_SUMMARY_COUNT=$((FAILED_SUMMARY_COUNT + 1))
             continue
         fi

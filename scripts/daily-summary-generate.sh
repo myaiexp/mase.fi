@@ -89,6 +89,23 @@ truncate_summary() {
     printf '%s' "$cut"
 }
 
+# drop_subject_echoes <project> <subjects> — drop each stdin line that is one of the
+# newline-separated subjects, for commits the feed withholds. The prompt forbids a whole
+# subject but asks for lowercase, so the comparison ignores case, punctuation, a leading
+# "project:" and the "type(scope):" prefix. The prompt's fixed "maintenance" gives nothing
+# away and always passes. The subjects go to jq through a file descriptor: any account can
+# read a process's arguments.
+drop_subject_echoes() {
+    jq -Rrn --arg project "$1" --rawfile subjects <(printf '%s' "$2") '
+      def key: ascii_downcase | sub("^\\s+"; "") | ltrimstr(($project | ascii_downcase) + ":")
+        | sub("^\\s*[a-z]+(\\([^)]*\\))?!?:"; "")
+        | gsub("[^\\p{L}\\p{N}]+"; " ") | ltrimstr(" ") | rtrimstr(" ");
+      ($subjects | split("\n") | map(key | select(. != "" and . != "maintenance") | {key: ., value: true})
+        | from_entries) as $withheld
+      | inputs | select($withheld[key] | not)
+    '
+}
+
 # Summarize a project's day into 1..MAX_LINES legible lines via the Claude Code
 # CLI (`claude -p`, Sonnet) in headless print mode. The model judges how many
 # distinct notable threads the day held — most days are one line; a day that
@@ -99,9 +116,12 @@ truncate_summary() {
 # retried once, which absorbs most transient failures; after the second it
 # prints nothing and returns 1: a commit count is not a changelog line, so the
 # main loop posts no daily for that project and counts it for the alert.
+# <withheld> is true when the commits' text must not be published: lines that repeat a
+# subject are then dropped, before truncation could hide the match.
 generate_summary() {
     local project="$1"
     local commits_text="$2"
+    local withheld="$3"
 
     # "What did the developer do today" for a semi-technical reader — terse and
     # technical is fine, just legible. Output is one line per genuinely distinct
@@ -137,9 +157,13 @@ ${commits_text}
             --system-prompt "$system_prompt" --model "$CLAUDE_MODEL" --tools "" \
             --setting-sources "" --strict-mcp-config --effort low < <(printf '%s' "$prompt") 2>/dev/null) || response=""
         lines=$(printf '%s' "$response" | clean_lines)
+        if [[ "$withheld" == true && -n "$lines" ]]; then
+            # A failed check drops the whole reply; it must not publish an unchecked line.
+            lines=$(printf '%s\n' "$lines" | drop_subject_echoes "$project" "$commits_text") || lines=""
+        fi
         [[ -n "$lines" ]] && break
         # Journal each failure, so a day that needed the retry is visible too.
-        echo "generate_summary: empty/failed claude reply for '${project}' (attempt ${attempt}/2)" >&2
+        echo "generate_summary: no usable claude reply for '${project}' (attempt ${attempt}/2)" >&2
     done
 
     if [[ -n "$lines" ]]; then

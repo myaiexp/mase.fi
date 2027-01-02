@@ -12,7 +12,7 @@ let TODAY;
 beforeEach(() => { dir = makeTempDir(); TODAY = todayHelsinki(); });
 afterEach(() => cleanup(dir));
 
-/** @param {string[]} subjects @param {{ output?: string, exitCode?: number }} claude */
+/** @param {string[]} subjects @param {{ output?: string, exitCode?: number, prelude?: string }} claude */
 function summarize(subjects, claude) {
   const file = join(dir, 'updates.json');
   const n = subjects.length;
@@ -43,6 +43,44 @@ describe('mase-fi-daily-summary — withheld commits', () => {
 
   it('posts nothing when that summary fails', () => {
     expect(summarize(['feat: the only one'], { exitCode: 1 })).toEqual([]);
+  });
+
+  const LONG = 'feat(export): write the nightly report as a table with one row per account, a total row, a footer and a link to the page it came from';
+
+  it.each([
+    ['verbatim', 'feat(export): add a CSV button', 'feat(export): add a CSV button'],
+    ['lowercased', 'Add a CSV button', 'add a csv button'],
+    ['without its type prefix', 'feat(export)!: add a CSV button', 'add a csv button'],
+    ['behind the project name', 'feat: add a CSV button', 'closed: feat: add a CSV button'],
+    ['repunctuated', 'fix: quote `name` in the CSV', 'quote name in the csv.'],
+    ['long enough to be truncated', LONG, LONG.toLowerCase()],
+  ])('never posts a subject the summarizer repeats %s', (_label, subject, output) => {
+    expect(summarize([subject], { output })).toEqual([]);
+    expect(summarize(['fix: another', subject], { output })).toEqual([]);
+  });
+
+  it('keeps the other lines of a reply that repeats a subject', () => {
+    expect(summarize(['feat: add a CSV button', 'fix: two'], { output: 'add a csv button\nreworked the import' }))
+      .toEqual(['reworked the import']);
+  });
+
+  it('asks again when the whole reply was repeated subjects', () => {
+    const again = join(dir, 'asked-once');
+    const prelude = `if [[ -e '${again}' ]]; then echo 'exports gained a format'; exit 0; fi; touch '${again}'`;
+    expect(summarize(['feat: add a CSV button'], { output: 'add a csv button', prelude })).toEqual(['exports gained a format']);
+  });
+
+  // The prompt's fixed answer for a day with nothing to report, so it gives nothing away.
+  it('posts "maintenance" even when a subject says the same', () => {
+    expect(summarize(['chore: maintenance'], { output: 'maintenance' })).toEqual(['maintenance']);
+  });
+
+  it('lets the summary of public commits repeat a subject', () => {
+    const file = join(dir, 'updates.json');
+    writeJson(file, { projects: [], entries: ['feat: add a CSV button', 'fix: two'].map((text) => ({ date: TODAY, project: 'open', text, category: 'log' })) });
+    const r = runScript('mase-fi-daily-summary', [], { UPDATES_FILE: file, CLAUDE_BIN: writeClaudeStub(dir, { output: 'add a csv button' }) });
+    expect(r.status).toBe(0);
+    expect(readJson(file).entries.filter((e) => e.category === 'daily').map((e) => e.summary)).toEqual(['add a csv button']);
   });
 
   // The store keeps every withheld subject ever moved, so the day filter is what keeps a
