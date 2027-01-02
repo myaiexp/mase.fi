@@ -3,13 +3,15 @@
 // custom element in text-fit.js imports these and owns lifecycle/rendering.
 // All three take `maxLines` as a whole number, where 0 means no limit.
 
-/** @import { LayoutCursor, PreparedTextWithSegments } from '@chenglou/pretext' */
+/** @import { LayoutLine, PreparedTextWithSegments } from '@chenglou/pretext' */
 /** @typedef {PreparedTextWithSegments & { _font?: string }} Prepared A prepared text with the font stashed by doPrepare. */
 /** @typedef {{ text: string, wordSpacing?: number }} JustifiedLine */
 
-import { measureLineStats, layoutNextLine, materializeLineRange, walkLineRanges, measureNaturalWidth, prepareWithSegments } from '@chenglou/pretext';
+import { measureLineStats, materializeLineRange, walkLineRanges, measureNaturalWidth, prepareWithSegments } from '@chenglou/pretext';
 
 export const DEFAULT_FONT = '13px monospace';
+
+const ELLIPSIS = '…';
 
 // How many spaces' width justifying may add to each gap of a line. Past that the holes read
 // worse than a ragged edge: a narrow column has few gaps to share the slack of a long word.
@@ -39,22 +41,6 @@ function fullTextOf(prepared) {
   return prepared.segments.join('');
 }
 
-// Wrap `prepared` at `width`, returning each line's text as an array. Callers
-// join with '\n' (single-render) or slice before joining (overflow truncation).
-/**
- * @param {Prepared} prepared
- * @param {number} width
- * @returns {string[]}
- */
-function collectLines(prepared, width) {
-  /** @type {string[]} */
-  const lines = [];
-  walkLineRanges(prepared, width, (range) => {
-    lines.push(materializeLineRange(prepared, range).text);
-  });
-  return lines;
-}
-
 // Built on first use: most texts are never cut.
 /** @type {Intl.Segmenter | undefined} */
 let graphemes;
@@ -73,15 +59,12 @@ function splitCharacters(text) {
 /**
  * @param {string} lineText
  * @param {number} maxWidth
- * @param {string} ellipsis
  * @param {string} font
  */
-function truncateLastLine(lineText, maxWidth, ellipsis, font) {
-  const ellipsisPrep = doPrepare(ellipsis, font);
-  const ellipsisWidth = measureNaturalWidth(ellipsisPrep);
-  const availWidth = maxWidth - ellipsisWidth;
+function truncateLastLine(lineText, maxWidth, font) {
+  const availWidth = maxWidth - measureNaturalWidth(doPrepare(ELLIPSIS, font));
 
-  if (availWidth <= 0) return ellipsis;
+  if (availWidth <= 0) return ELLIPSIS;
 
   // ends[j] is where the prefix of j graphemes stops. Its trimmed width is
   // monotonic non-decreasing in j, so binary search for the largest fitting
@@ -103,7 +86,33 @@ function truncateLastLine(lineText, maxWidth, ellipsis, font) {
       hi = mid - 1;
     }
   }
-  return lineText.slice(0, ends[best]).trimEnd() + ellipsis;
+  return lineText.slice(0, ends[best]).trimEnd() + ELLIPSIS;
+}
+
+// Wrap `prepared` at `width`, keeping at most `maxLines` lines. When that drops lines, the
+// last one kept is cut to end in an ellipsis; its `width` stays that of the uncut line.
+/**
+ * @param {Prepared} prepared
+ * @param {number} width
+ * @param {number} maxLines
+ * @returns {LayoutLine[]}
+ */
+function wrapLines(prepared, width, maxLines) {
+  /** @type {LayoutLine[]} */
+  const lines = [];
+  const lineCount = walkLineRanges(prepared, width, (range) => {
+    if (maxLines === 0 || lines.length < maxLines) lines.push(materializeLineRange(prepared, range));
+  });
+  if (lineCount > lines.length) {
+    const last = lines[lines.length - 1];
+    last.text = truncateLastLine(last.text, width, getFont(prepared));
+  }
+  return lines;
+}
+
+/** @param {LayoutLine[]} lines */
+function joinLines(lines) {
+  return lines.map((line) => line.text).join('\n');
 }
 
 // Width of one space. Measured between letters, as a trailing space has no paint width.
@@ -113,8 +122,8 @@ function spaceWidth(font) {
 }
 
 // Break text into justified lines: non-last lines get a `wordSpacing` (px) that
-// stretches them to maxWidth, unless that takes more than MAX_ADDED_SPACES a gap; the last line is left-aligned (or truncated with
-// an ellipsis when the line count overflows maxLines).
+// stretches them to maxWidth, unless that takes more than MAX_ADDED_SPACES a gap;
+// the last line is left-aligned (wrapLines cuts it when the text overflows maxLines).
 /**
  * @param {Prepared} prepared
  * @param {number} maxWidth
@@ -124,41 +133,17 @@ function spaceWidth(font) {
 export function justifyLines(prepared, maxWidth, maxLines) {
   if (!fullTextOf(prepared)) return [];
 
-  // One walk yields each line's text AND its paint width, avoiding a per-line
-  // prepareWithSegments re-measure. The width here is identical to
-  // measureNaturalWidth(doPrepare(line.text, font)) — same paint-width engine,
-  // trailing whitespace excluded the same way — so reusing it is safe.
-  /** @type {{ text: string, width: number }[]} */
-  const allLines = [];
-  walkLineRanges(prepared, maxWidth, (range) => {
-    const line = materializeLineRange(prepared, range);
-    allLines.push({ text: line.text, width: line.width });
+  const lines = wrapLines(prepared, maxWidth, maxLines);
+  const maxSpacing = MAX_ADDED_SPACES * spaceWidth(getFont(prepared));
+
+  return lines.map(({ text, width }, i) => {
+    if (i === lines.length - 1) return { text };
+    // The space the line broke at is still in `text`, but it collapses when
+    // painted and `width` excludes it, so it takes no share of the slack.
+    const spaceCount = (text.trimEnd().match(/ /g) || []).length;
+    const wordSpacing = spaceCount > 0 ? (maxWidth - width) / spaceCount : 0;
+    return wordSpacing > 0 && wordSpacing <= maxSpacing ? { text, wordSpacing } : { text };
   });
-
-  const linesToShow = maxLines > 0 ? allLines.slice(0, maxLines) : allLines;
-  const isOverflow = maxLines > 0 && allLines.length > maxLines;
-  const font = getFont(prepared);
-  const maxSpacing = MAX_ADDED_SPACES * spaceWidth(font);
-
-  /** @type {JustifiedLine[]} */
-  const result = [];
-  for (let i = 0; i < linesToShow.length; i++) {
-    const { text, width: naturalWidth } = linesToShow[i];
-    const isLast = i === linesToShow.length - 1;
-
-    if (isLast && isOverflow) {
-      result.push({ text: truncateLastLine(text, maxWidth, '…', font) });
-    } else if (isLast) {
-      result.push({ text });
-    } else {
-      // The space the line broke at is still in `text`, but it collapses when
-      // painted and `width` excludes it, so it takes no share of the slack.
-      const spaceCount = (text.trimEnd().match(/ /g) || []).length;
-      const wordSpacing = spaceCount > 0 ? (maxWidth - naturalWidth) / spaceCount : 0;
-      result.push(wordSpacing > 0 && wordSpacing <= maxSpacing ? { text, wordSpacing } : { text });
-    }
-  }
-  return result;
 }
 
 // Truncate to at most `maxLines` lines at `maxWidth`, appending an ellipsis to
@@ -167,32 +152,14 @@ export function justifyLines(prepared, maxWidth, maxLines) {
  * @param {Prepared} prepared
  * @param {number} maxWidth
  * @param {number} maxLines
- * @param {string} [ellipsis]
  */
-export function truncate(prepared, maxWidth, maxLines, ellipsis = '…') {
+export function truncate(prepared, maxWidth, maxLines) {
   const fullText = fullTextOf(prepared);
   if (!fullText) return '';
 
   if (maxLines === 0 || measureLineStats(prepared, maxWidth).lineCount <= maxLines) return fullText;
 
-  // Walk lines, collecting all visible lines
-  /** @type {string[]} */
-  const lines = [];
-  /** @type {LayoutCursor | undefined} */
-  let cursor;
-  for (let i = 0; i < maxLines; i++) {
-    const line = layoutNextLine(prepared, maxWidth, cursor);
-    if (!line) break;
-    if (i < maxLines - 1) {
-      lines.push(line.text);
-    } else {
-      // Last line: truncate to fit with ellipsis
-      lines.push(truncateLastLine(line.text, maxWidth, ellipsis, getFont(prepared)));
-    }
-    cursor = line.end;
-  }
-
-  return lines.join('\n');
+  return joinLines(wrapLines(prepared, maxWidth, maxLines));
 }
 
 // Wrap text to minimize ragged width. When it fits within maxLines, binary-
@@ -218,18 +185,9 @@ export function wrapOptimal(prepared, maxWidth, maxLines) {
       if (midStats.lineCount <= stats.lineCount) hi = mid;
       else lo = mid + 1;
     }
-    return collectLines(prepared, lo).join('\n');
+    return joinLines(wrapLines(prepared, lo, 0));
   }
 
-  // Text exceeds maxLines at maxWidth — wrap and truncate last line
-  if (maxLines > 0 && stats.lineCount > maxLines) {
-    const kept = collectLines(prepared, maxWidth).slice(0, maxLines);
-    kept[maxLines - 1] = truncateLastLine(
-      kept[maxLines - 1], maxWidth, '…', getFont(prepared)
-    );
-    return kept.join('\n');
-  }
-
-  // No limit: plain wrap at maxWidth
-  return collectLines(prepared, maxWidth).join('\n');
+  // No limit, or more lines than it allows
+  return joinLines(wrapLines(prepared, maxWidth, maxLines));
 }
