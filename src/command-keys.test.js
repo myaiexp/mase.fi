@@ -124,6 +124,7 @@ describe('Tab-complete', () => {
     press(el, 'ArrowDown');
     press(el, 'Tab');
     expect(el.value).toBe('/explorer');
+    expect(cc().querySelector('[data-ch="home"]')).toBeNull(); // the list follows the new query
   });
 });
 

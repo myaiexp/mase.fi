@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeTempDir, cleanup, writeJson, readJson, runScript, lockFile, SCRIPTS_DIR } from './test-helpers.js';
+import { makeTempDir, cleanup, writeJson, readJson, runScript, lockFile, todayHelsinki, FAR_TIMEZONES, SCRIPTS_DIR } from './test-helpers.js';
 import { runBash } from './test-spawn.js';
 
 /** @type {string} */
@@ -140,6 +140,13 @@ describe('mase-fi-compact-updates — exit status', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/Compacted .* \(cutoff 2026-06-01,/);
     expect(logTexts(join(dir, 'updates-archive.json'))).toEqual(['ancient', 'undated']);
+  });
+
+  it.each(FAR_TIMEZONES)('counts the retention window from the Helsinki day under host TZ %s', (TZ) => {
+    const hot = join(dir, 'updates.json');
+    writeJson(hot, FIXTURE);
+    const r = runScript('mase-fi-compact-updates', [], { UPDATES_FILE: hot, LOG_HOT_DAYS: '0', TZ });
+    expect(r.stdout).toContain(`(cutoff ${todayHelsinki()},`);
   });
 
   it('exits 3 on the degraded path', () => {

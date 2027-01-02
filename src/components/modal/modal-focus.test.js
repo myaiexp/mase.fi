@@ -74,7 +74,7 @@ describe('base-modal focus', () => {
 
   it('focus trap excludes hidden controls (#1789)', () => {
     // The trap must skip controls the user can't see: the hidden attribute,
-    // display:none, and visibility:hidden all disqualify an element.
+    // display:none, and visibility hidden or collapse all disqualify an element.
     const modal = createModal();
     const visible = appendButton(modal, 'V');
     const hidden = appendButton(modal, 'H', { hidden: true });
@@ -83,12 +83,15 @@ describe('base-modal focus', () => {
     displayNone.style.display = 'none';
     const invisible = appendButton(modal, 'I');
     invisible.style.visibility = 'hidden';
+    const collapsed = appendButton(modal, 'C');
+    collapsed.style.visibility = 'collapse';
 
     const stops = modal._tabStops();
     expect(stops).toContain(visible);
     expect(stops).not.toContain(hidden);
     expect(stops).not.toContain(displayNone);
     expect(stops).not.toContain(invisible);
+    expect(stops).not.toContain(collapsed);
   });
 
   it('focus trap excludes a disabled control that carries a tabindex (#1789)', () => {

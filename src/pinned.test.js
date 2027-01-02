@@ -31,6 +31,14 @@ afterEach(() => {
 
 const pinnedEl = () => $('#pinned');
 
+describe('the last push on the home card', () => {
+  it.each([['explorer', 'explorer'], [undefined, '—']])('names project %s as %s', (projectRef, shown) => {
+    renderPinned('home', appData({ entries: [entry('log', 'activity', { date: '2026-06-01T08:30', projectRef })] }));
+    const label = [...pinnedEl().querySelectorAll('dt')].find((dt) => dt.textContent === 'last push');
+    expect(label?.nextElementSibling?.textContent).toBe(`2026-06-01 \xb7 08:30 \xb7 ${shown}`);
+  });
+});
+
 describe('cardHead', () => {
   it('escapes chip keys, values, and the right-hand slot (no live markup)', () => {
     const html = cardHead(

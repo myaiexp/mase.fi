@@ -26,7 +26,8 @@ describe('loadArchive', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const data = appData({ hasArchive: true, archiveLoaded: true });
-    await loadArchive(data);
+    // The feed chains on the result here too, to pick up another render's merge.
+    await expect(loadArchive(data)).resolves.toBe(data);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

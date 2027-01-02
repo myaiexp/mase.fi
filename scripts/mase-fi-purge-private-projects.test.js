@@ -44,6 +44,16 @@ describe('mase-fi-purge-private — projects.json', () => {
     expect(readJson(list)).toEqual({ projects: [BETA] });
   });
 
+  it('drops a row that has the private name only as its slug', () => {
+    const hidden = { ...ACME, channel: 'acme-app' };
+    writeJson(file, { entries: [], projects: [hidden, BETA] });
+    const r = run();
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('purged 1 row(s) for: acme\n');
+    expect(readJson(file).projects).toEqual([BETA]);
+    expect(readJson(list)).toEqual({ projects: [BETA] });
+  });
+
   it('repairs a projects.json that still lists it when the feed is already clean', () => {
     writeJson(file, { entries: [], projects: [BETA] });
     writeJson(list, { projects: [ACME, BETA] });

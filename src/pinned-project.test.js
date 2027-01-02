@@ -4,6 +4,7 @@
 // shared cardHead/home coverage and jsdom harness note.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderPinned } from './pinned.js';
+import { PROJECT_ART } from './ascii.js';
 import { appData, entry } from './data-test-helpers.js';
 /** @import { Entry, Project } from './types.js' */
 import { $, mountIds, stubReducedMotion } from './dom-test-helpers.js';
@@ -47,6 +48,35 @@ describe('renderPinned — project', () => {
     expect(html).toContain('actively shipping');    // heat > 0.6 status text
     expect(html).toContain('href="https://mase.fi/explorer"');
     expect(html).toContain('>mase.fi</a>');
+  });
+
+  it('leaves the links row empty for a project without a demo or links', () => {
+    renderPinned('explorer', projectData({ channel: 'explorer', name: 'Explorer', heat: 0, links: [] }));
+    expect($('dd.links', pinnedEl()).innerHTML).toBe('');
+  });
+
+  it('takes the tagline from the description, then the name, then the channel', () => {
+    const tagline = (/** @type {Partial<Project>} */ p) => {
+      renderPinned('explorer', projectData({ channel: 'explorer', heat: 0, links: [], ...p }));
+      return $('.pin-tagline', pinnedEl()).textContent;
+    };
+    expect(tagline({ description: 'a file explorer', name: 'Explorer' })).toBe('a file explorer');
+    expect(tagline({ description: '', name: 'Explorer' })).toBe('Explorer');
+    expect(tagline({ description: '', name: '' })).toBe('explorer');
+  });
+
+  it("shows the project's own art, and none for a project without one", () => {
+    const art = (/** @type {string} */ channel) => {
+      renderPinned(channel, projectData({ channel, heat: 0, links: [] }));
+      return $('pre.ascii', pinnedEl()).textContent;
+    };
+    expect(art('wander')).toBe(PROJECT_ART.wander);
+    expect(art('no-art-for-this')).toBe('');
+  });
+
+  it.each([[0.61, '● shipping'], [0.6, '● steady'], [0.31, '● steady'], [0.3, '○ idle']])('labels heat %d as %s', (heat, label) => {
+    renderPinned('explorer', projectData({ channel: 'explorer', heat, links: [] }));
+    expect($('.card-head .right', pinnedEl()).textContent).toBe(label);
   });
 
   it('uses stats.commitsByProject when the hot file no longer holds all logs', () => {

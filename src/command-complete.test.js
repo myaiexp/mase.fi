@@ -96,6 +96,7 @@ describe('showHelp', () => {
     ac.showHelp();
     ac.render('ex');
     expect($popup.getAttribute('role')).toBe('listbox');
+    expect($popup.getAttribute('aria-label')).toBe('Channel and command matches');
     expect(ac.isOpen()).toBe(true);
   });
 });

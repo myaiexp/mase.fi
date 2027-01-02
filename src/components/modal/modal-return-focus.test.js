@@ -53,6 +53,18 @@ function clickBackdrop(modal) {
 }
 
 describe('base-modal closing returns focus', () => {
+  // The browser blurs a button that its own click handler disables or hides for a moment.
+  it('to an opener that lost it before the first frame', async () => {
+    const opener = addButton();
+    const modal = createModal('<button>field</button>');
+    opener.focus();
+    modal.open();
+    opener.blur();
+    await nextFrame();
+    modal.close();
+    expect(focused()).toBe(opener);
+  });
+
   it('without scrolling the page to the opener', async () => {
     const { opener, modal } = await openFromButton();
     const focus = vi.spyOn(opener, 'focus');

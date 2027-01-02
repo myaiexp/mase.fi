@@ -20,6 +20,12 @@ describe('runBoot finish', () => {
     setupBootDom();
   });
 
+  it('says how to skip', () => {
+    runBoot();
+    expect(document.querySelector('.boot-skip')?.textContent).toBe('click or press any key to skip');
+    byId('boot').click();
+  });
+
   it('click-skip writes the TTL stamp, unhides #app, and fires mase:booted', () => {
     const booted = vi.fn();
     window.addEventListener('mase:booted', booted);

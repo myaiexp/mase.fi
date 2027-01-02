@@ -30,6 +30,10 @@ describe('fuzzyScore', () => {
     expect(fuzzyScore('order', 'or')).toBeGreaterThan(fuzzyScore('world', 'or'));
   });
 
+  it('ranks one unbroken run above the same letters in two', () => {
+    expect(fuzzyScore('xabcd', 'abcd')).toBeGreaterThan(fuzzyScore('abxcd', 'abcd'));
+  });
+
   it('returns 0 when the query is not a subsequence', () => {
     expect(fuzzyScore('home', 'xyz')).toBe(0);
     // Order matters: a, c, b is not a subsequence of "abc".
