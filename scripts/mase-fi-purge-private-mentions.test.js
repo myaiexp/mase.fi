@@ -1,6 +1,6 @@
 // Golden-file tests for mase-fi-purge-private's mention report: which other rows
-// count as still naming a private project, and that the report finishes inside
-// helm's 60s purge timeout on a feed the size of production's.
+// count as still naming a private project, and that scanning 6,000 rows against
+// 25 names stays under 10s.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
